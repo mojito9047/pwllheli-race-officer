@@ -79,9 +79,13 @@ class TestPwllheliIsUnchanged:
         assert chart["start_shore_short_label"] == "Bridge"
         assert chart["start_shore_label"] == "CHPSC Bridge window"
 
-    def test_courses_are_measured_from_o(self):
+    def test_courses_are_measured_from_the_centre_of_the_club_line(self):
+        """Not from O: every course runs from the middle of its start line."""
+        from core import lines
         legs = courses.course_legs(appstate.COURSES[0])
-        assert legs[0]["from_mark"] == "O" and legs[0]["distance_nm"] is not None
+        first = courses.expand_course_points(appstate.COURSES[0])[0]
+        assert legs[0]["from_mark"] == "START" and legs[0]["distance_nm"] is not None
+        assert close((first["lat"], first["lon"]), lines.line_centre(lines.default_start_line()))
 
 
 class TestAnotherClubsLine:
@@ -91,10 +95,17 @@ class TestAnotherClubsLine:
     def test_the_shore_point_is_theirs(self, liverpool):
         assert close(startfinish.shore_point(), FLAGSTAFF)
 
-    def test_courses_are_measured_from_their_mark(self, liverpool):
+    def test_courses_are_measured_from_their_line(self, liverpool):
+        """From the middle of their own line, and in to it at the end -- never
+        Pwllheli's."""
         legs = courses.course_legs(LYC_COURSE)
-        assert [leg["from_mark"] for leg in legs] == ["PLK", "G11"]
+        assert [leg["from_mark"] for leg in legs] == ["START", "G11", "NEL"]
+        assert legs[-1]["to_mark"] == "FINISH"
         assert all(leg["distance_nm"] is not None for leg in legs)
+        first = courses.expand_course_points(LYC_COURSE)[0]
+        plk = (LYC_MARKS["PLK"]["lat"], LYC_MARKS["PLK"]["lon"])
+        assert close((first["lat"], first["lon"]),
+                     ((plk[0] + FLAGSTAFF[0]) / 2, (plk[1] + FLAGSTAFF[1]) / 2), tol=1e-5)
 
     def test_a_course_has_a_length(self, liverpool):
         """Blank before: the first leg ran from an O the river does not have."""

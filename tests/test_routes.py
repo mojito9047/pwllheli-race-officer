@@ -157,7 +157,7 @@ class TestPublicApiEndpoints:
         assert data["course"]["expanded_marks"]
         assert data["course"]["legs"]
         assert "O" in data["marks"]
-        assert data["course"]["expanded_marks"][0]["code"] == "O"
+        assert data["course"]["expanded_marks"][0]["code"] == "START"  # the start line's centre
 
     def test_api_current_race_course_expands_compound_manual_course(self, client):
         custom_course = {
@@ -191,7 +191,7 @@ class TestPublicApiEndpoints:
         assert [component["code"] for component in data["course"]["marks"][0]["expanded_components"]] == ["YA", "YB"]
         assert [component["code"] for component in data["course"]["marks"][1]["expanded_components"]] == ["AB", "AA"]
         expanded_codes = [mark["code"] for mark in data["course"]["expanded_marks"]]
-        assert expanded_codes[:5] == ["O", "YA", "YB", "AB", "AA"]
+        assert expanded_codes[:5] == ["START", "YA", "YB", "AB", "AA"]
         assert data["course"]["expanded_marks"][1]["parent_mark"] == "Y"
         assert data["course"]["expanded_marks"][3]["parent_mark"] == "A"
 

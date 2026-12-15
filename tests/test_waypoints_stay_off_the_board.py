@@ -125,7 +125,7 @@ class TestTheChartKnowsToo:
 
     def test_the_marker_loop_skips_them(self):
         src = JS.read_text(encoding="utf-8")
-        assert "if (p.waypoint) return;" in src
+        assert "if (p.waypoint || p.virtual) return;" in src
 
     def test_the_background_mark_layer_skips_them_too(self):
         """There is no buoy at a turning point. Drawing one faintly among the real

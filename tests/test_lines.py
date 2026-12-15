@@ -32,9 +32,21 @@ BRIDGE = (52.882063333333335, -4.401015)
 PLAS_HELI = (52.888933333333334, -4.403833333333333)
 
 
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "pwllheli_start_finish_legacy.json"
+
+
 def real_file():
-    return json.loads((Path(__file__).resolve().parent.parent / "data" / "start_finish.json")
-                      .read_text(encoding="utf-8"))
+    """Pwllheli's line file as it was before the editor: the club line and the
+    ISORA line, in the old shape. Fixed here rather than read from data/, which is
+    the dev box's working copy and changes whenever somebody tries the editor."""
+    return json.loads(FIXTURE.read_text(encoding="utf-8"))
+
+
+@pytest.fixture(autouse=True)
+def pwllheli_lines(monkeypatch):
+    cfg = real_file()
+    monkeypatch.setattr(appstate, "START_FINISH", cfg)
+    yield
 
 
 def make_race(minutes_ago=120, start_line_key="", finish_line_key="", name="Line test"):
@@ -48,6 +60,15 @@ def make_race(minutes_ago=120, start_line_key="", finish_line_key="", name="Line
              start_line_key, finish_line_key))
         db.commit()
         return int(cur.lastrowid)
+
+
+def made_up(race_id, marks, start_line_key=None, finish_line_key=None):
+    """Put a race on a made-up course, through the one save there is."""
+    from core.raceadmin import set_custom_course
+    seq = [{"mark": m, "rounding": "port"} for m in marks]
+    with ro.get_db() as db:
+        set_custom_course(db, race(race_id), seq, actor="test",
+                          start_line_key=start_line_key, finish_line_key=finish_line_key)
 
 
 def race(race_id):
@@ -253,8 +274,9 @@ class TestEachRaceHasItsOwnStartLine:
                 course_no=int(race(rid)["course_no"])), actor="test")
         assert race(rid)["start_line_key"] == "isora_plas_heli"
 
-    def test_the_race_sheet_offers_it(self, client, logged_in_client):
+    def test_the_race_sheet_offers_it_for_a_made_up_course(self, client, logged_in_client):
         rid = make_race(minutes_ago=-60)
+        made_up(rid, ["7", "O"])
         page = logged_in_client.get(f"/admin/race/{rid}").get_data(as_text=True)
         assert 'name="start_line_key"' in page
 
@@ -321,10 +343,11 @@ class TestTheRaceChartShowsItsOwnLines:
         assert (out["line_shore_lat"], out["line_shore_lon"]) == pytest.approx(PLAS_HELI)
 
     def test_the_legs_are_measured_from_its_own_start(self, client, logged_in_client):
-        rid = make_race(minutes_ago=-60, start_line_key="isora_plas_heli")
+        rid = make_race(minutes_ago=-60)
+        made_up(rid, ["7", "O"], start_line_key="isora_plas_heli")
         page = logged_in_client.get(f"/admin/race/{rid}").get_data(as_text=True)
         assert 'data-start-finish-mark="F"' in page
-        assert "using F as start/finish reference" in page
+        assert "from the centre of the start line to the centre of the finish line" in page
 
 
 class TestNothingIsPwllhelisByDefault:
@@ -346,11 +369,15 @@ class TestNothingIsPwllhelisByDefault:
 
     def test_a_race_course_is_walked_from_its_own_start(self, client):
         """The rounding walk GPS finishes depend on: the first mark's gate takes its
-        direction from the leg out of the start, so the start must be the race's."""
+        direction from the leg out of the start, so the start must be the race's --
+        the centre of its own start line."""
         rid = make_race(start_line_key="isora_plas_heli")
         from core.courses import course_for_race, expand_course_points
-        assert expand_course_points(course_for_race(race(rid)))[0]["mark"] == "F"
-        assert expand_course_points(course_for_race(race(make_race())))[0]["mark"] == "O"
+        first = expand_course_points(course_for_race(race(rid)))[0]
+        assert (first["lat"], first["lon"]) == pytest.approx(
+            lines.line_centre(lines.line_by_key("isora_plas_heli")))
+        usual = expand_course_points(course_for_race(race(make_race())))[0]
+        assert (usual["lat"], usual["lon"]) == pytest.approx(lines.line_centre(lines.line_by_key("psc")))
 
 
 class TestTheDeviceListsAndNewLines:
@@ -377,3 +404,274 @@ class TestTheDeviceListsAndNewLines:
         assert ok, msg
         keys = [l["key"] for l in lines.all_lines()]
         assert len(keys) == len(set(keys)) == 4
+
+
+def test_the_usual_line_choices_say_what_they_do():
+    """Two bare radios marked "Usual start line" left the reader guessing, and the
+    app-wide full-width input rule stretched them into ovals."""
+    root = Path(__file__).resolve().parent.parent
+    js = (root / "static" / "marks_editor.js").read_text(encoding="utf-8")
+    assert "unless their Course & start tab picks another line" in js
+    assert "class: 'checkbox-card'" in js
+    css = (root / "static" / "style.css").read_text(encoding="utf-8")
+    assert '.ml-line-form .checkbox-card input[type="radio"] { width: auto;' in css
+
+
+class TestAFinishCountsPastEitherEnd:
+    """A buoy swings, drags and is re-laid, so a finish just outside where it is
+    recorded has still crossed the line. Pwllheli's line has a buoy at one end and
+    a bridge window at the other; a line laid between two buoys has the problem at
+    both, and it used to be extended at the seaward end only."""
+
+    def buoy_line(self, **ext):
+        line = {"key": "pd", "name": "PD", "seaward": {"mark": "10"}, "shore": {"mark": "O"}}
+        line.update(ext)
+        return line
+
+    def test_a_line_between_two_buoys_extends_at_both(self):
+        line = self.buoy_line()
+        assert lines.end_extension_m(line, "seaward") == lines.DEFAULT_EXTENSION_M
+        assert lines.end_extension_m(line, "shore") == lines.DEFAULT_EXTENSION_M
+
+    def test_a_fixed_shore_end_is_not_extended(self):
+        club = lines.line_by_key("psc")
+        assert lines.end_extension_m(club, "seaward") == 150
+        assert lines.end_extension_m(club, "shore") == 0
+        assert lines.end_extension_m(lines.line_by_key("isora_plas_heli"), "seaward") == 250
+
+    def test_an_end_can_be_given_its_own(self):
+        assert lines.end_extension_m(self.buoy_line(shore_extension_m=40), "shore") == 40
+
+    def test_detection_sees_both_ends_pushed_out(self, client):
+        edited = editable()
+        edited.append(self.buoy_line())
+        assert lines.save_lines(edited, by="test")[0]
+        rid = make_race(finish_line_key="pd")
+        (s, h), (ds, dh) = track.race_finish_line_points(race(rid)), track.race_finish_line_for_detection(race(rid))
+        assert lines.metres_between(s, ds) == pytest.approx(150, abs=1)
+        assert lines.metres_between(h, dh) == pytest.approx(150, abs=1)
+        # Pushed outward, away from each other, along the same line.
+        assert lines.metres_between(ds, dh) == pytest.approx(lines.metres_between(s, h) + 300, abs=2)
+
+    def test_the_club_line_is_detected_as_it_was(self, client):
+        rid = make_race()
+        (s, h), (ds, dh) = track.race_finish_line_points(race(rid)), track.race_finish_line_for_detection(race(rid))
+        assert dh == h and lines.metres_between(s, ds) == pytest.approx(150, abs=1)
+
+    def test_saving_a_blank_puts_an_end_back_on_its_default(self, client):
+        edited = editable()
+        edited.append(self.buoy_line(shore_extension_m=40))
+        assert lines.save_lines(edited, by="test")[0]
+        edited = editable()
+        next(l for l in edited if l["key"] == "pd")["shore_extension_m"] = None
+        assert lines.save_lines(edited, by="test")[0]
+        assert lines.end_extension_m(lines.line_by_key("pd"), "shore") == lines.DEFAULT_EXTENSION_M
+
+    def test_the_editor_has_a_box_for_each_end(self):
+        js = (Path(__file__).resolve().parent.parent / "static" / "marks_editor.js").read_text(encoding="utf-8")
+        assert "'shore_extension_m' : 'seaward_extension_m'" in js
+        assert "Counts this far past it (m)" in js
+
+
+
+class TestAFixedCourseComesWithItsLines:
+    """A fixed course is fixed, lines and all. A made-up course chooses its lines,
+    and must end on the finish line."""
+
+    def test_a_course_naming_no_lines_is_sailed_on_the_usual_ones(self):
+        assert lines.course_line_keys(appstate.COURSE_BY_NO[1]) == ("", "")
+
+    def test_a_course_can_name_its_own(self):
+        assert lines.course_line_keys({"start_line": "isora_plas_heli", "finish_line": "psc"}) == (
+            "isora_plas_heli", "psc")
+
+    def test_a_race_on_a_fixed_course_is_on_its_lines_before_the_gun(self, client):
+        """Whatever was stored -- a choice made before this rule, say."""
+        rid = make_race(minutes_ago=-60, start_line_key="isora_plas_heli", finish_line_key="isora_plas_heli")
+        assert lines.race_start_line_key(race(rid)) == "psc"
+        assert lines.race_finish_line_key(race(rid)) == "psc"
+
+    def test_but_one_already_sailed_keeps_the_lines_it_was_sailed_on(self, client):
+        rid = make_race(minutes_ago=600, finish_line_key="isora_plas_heli")
+        assert lines.race_finish_line_key(race(rid)) == "isora_plas_heli"
+
+    def test_saving_the_tab_ignores_lines_posted_for_a_fixed_course(self, client):
+        from core.raceadmin import RaceSettings, update_race_settings
+        rid = make_race(minutes_ago=-60)
+        with ro.get_db() as db:
+            update_race_settings(db, race(rid), RaceSettings(
+                name="x", start_time=race(rid)["start_time"], course_no=1, choosing_course=True,
+                start_line_key="isora_plas_heli", finish_line_key="isora_plas_heli"), actor="test")
+        assert (race(rid)["start_line_key"], race(rid)["finish_line_key"]) == ("", "")
+
+    def test_saving_an_old_race_leaves_its_lines_alone(self, client):
+        from core.raceadmin import RaceSettings, update_race_settings
+        rid = make_race(minutes_ago=600, finish_line_key="isora_plas_heli")
+        with ro.get_db() as db:
+            update_race_settings(db, race(rid), RaceSettings(
+                name="renamed", start_time=race(rid)["start_time"], course_no=1), actor="test")
+        assert race(rid)["finish_line_key"] == "isora_plas_heli"
+
+    def test_the_race_sheet_shows_a_fixed_courses_lines_rather_than_offering_them(self, client, logged_in_client):
+        rid = make_race(minutes_ago=-60)
+        page = logged_in_client.get(f"/admin/race/{rid}").get_data(as_text=True)
+        assert 'name="finish_line_key"' not in page
+        assert 'id="fixedFinishLine"' in page and "Set by the fixed course" in page
+
+
+class TestEveryCourseFinishesAtTheCentreOfItsLine:
+    """A course runs from the centre of its start line to the centre of its
+    finish line. A last mark that is one of the line's buoys is the line; any
+    other last mark gets a leg in to it, counted and drawn like a shortened
+    course's -- which is how a finish between two points on a harbour wall, with
+    no buoy at all, is reached."""
+
+    def test_a_course_ending_on_the_lines_buoy_finishes_at_its_centre(self):
+        from core.courses import expand_course_points
+        pts = expand_course_points(appstate.COURSE_BY_NO[1])
+        assert [p["mark"] for p in pts][-3:] == ["9", "7", "FINISH"], "the closing O is the line"
+        assert "O" in [p["mark"] for p in pts], "O mid-course is still rounded"
+        assert (pts[-1]["lat"], pts[-1]["lon"]) == pytest.approx(lines.line_centre(lines.line_by_key("psc")))
+
+    def test_a_made_up_course_may_end_anywhere(self, client):
+        rid = make_race(minutes_ago=-60)
+        made_up(rid, ["O", "7"])
+        assert race(rid)["custom_course_json"]
+
+    def test_and_is_given_a_last_leg_in_to_the_line(self, client):
+        from core.courses import course_for_race, course_legs
+        rid = make_race(minutes_ago=-60)
+        made_up(rid, ["O", "7"])
+        course = course_for_race(race(rid))
+        last = course_legs(course)[-1]
+        assert (last["from_mark"], last["to_mark"]) == ("7", "FINISH") and last["distance_nm"]
+        assert course["ends_off_line"], "the board says -> Finish"
+
+    def test_a_finish_with_no_buoy_is_reached_the_same_way(self, client):
+        edited = editable()
+        edited.append({"key": "harbour", "name": "Harbour wall", "seaward": {"lat": 52.90, "lon": -4.40},
+                       "shore": {"lat": 52.901, "lon": -4.401}})
+        assert lines.save_lines(edited, by="test")[0]
+        rid = make_race(minutes_ago=-60)
+        made_up(rid, ["7", "4"], finish_line_key="harbour")
+        from core.courses import course_for_race, course_legs
+        legs = course_legs(course_for_race(race(rid)))
+        assert legs[-1]["to_mark"] == "FINISH"
+        assert legs[-1]["distance_nm"] == pytest.approx(
+            lines.metres_between((appstate.MARKS["4"]["lat"], appstate.MARKS["4"]["lon"]),
+                                 (52.9005, -4.4005)) / 1852.0, rel=0.01)
+
+    def test_the_rounding_walk_ends_at_the_centre_and_counts_as_before(self, client):
+        """Seven roundings on course 1 either way: the closing O is replaced, not added to."""
+        from core.track import course_rounding_sequence
+        rid = make_race(minutes_ago=-60)
+        with ro.get_db() as db:
+            db.execute("UPDATE races SET course_set = 1 WHERE id = ?", (rid,))
+            db.commit()
+        walk = course_rounding_sequence(race(rid))
+        assert len(walk) == len(appstate.COURSE_BY_NO[1]["marks"])
+        assert walk[-1]["code"] == "FINISH"
+        assert (walk[-1]["lat"], walk[-1]["lon"]) == pytest.approx(lines.line_centre(lines.line_by_key("psc")))
+
+    def test_the_builder_saves_a_course_ending_away_from_the_line(self, client, logged_in_client):
+        rid = make_race(minutes_ago=-60)
+        resp = logged_in_client.post(f"/admin/race/{rid}/course/builder", data={
+            "_csrf_token": csrf(logged_in_client), "finish_line_key": "psc",
+            "course_marks_json": json.dumps([{"mark": "O", "rounding": "port"}, {"mark": "7", "rounding": "port"}])})
+        assert resp.status_code in (302, 303) and "builder" not in resp.headers["Location"]
+        assert race(rid)["custom_course_json"]
+
+    def test_the_builder_offers_the_lines(self, client, logged_in_client):
+        rid = make_race(minutes_ago=-60)
+        page = logged_in_client.get(f"/admin/race/{rid}/course/builder").get_data(as_text=True)
+        assert 'name="start_line_key"' in page and 'id="builderFinishLine"' in page
+
+    def test_clearing_it_puts_the_race_back_on_its_fixed_courses_lines(self, client):
+        from core.raceadmin import clear_custom_course
+        rid = make_race(minutes_ago=-60)
+        made_up(rid, ["7", "F"], finish_line_key="isora_plas_heli")
+        with ro.get_db() as db:
+            clear_custom_course(db, race(rid), actor="test")
+        assert lines.race_finish_line_key(race(rid)) == "psc"
+
+
+
+class TestTheLiveLegTableMeasuresTheRacesOwnLines:
+    """The race page renders its leg table and then refreshes it with live wind
+    from an API. That API was never told which race it was for, so it measured
+    every course to the usual finish line: a passage race to a finish at Dún
+    Laoghaire read 5.76 nm for its last leg -- the run to Pwllheli -- while the
+    chart beside it drew the real one."""
+
+    def harbour_line(self):
+        edited = editable()
+        edited.append({"key": "harbour", "name": "Harbour wall", "seaward": {"lat": 53.30, "lon": -6.13},
+                       "shore": {"lat": 53.302, "lon": -6.127}})
+        assert lines.save_lines(edited, by="test")[0]
+        return (53.301, -6.1285)
+
+    def far_leg_nm(self, centre):
+        four = appstate.MARKS["4"]
+        return lines.metres_between((four["lat"], four["lon"]), centre) / 1852.0
+
+    def test_the_made_up_course_table_is_measured_for_the_race(self, client, logged_in_client):
+        centre = self.harbour_line()
+        rid = make_race(minutes_ago=-60)
+        made_up(rid, ["7", "4"], finish_line_key="harbour")
+        data = logged_in_client.post("/api/custom_leg_analysis", json={
+            "marks": [{"mark": "7", "rounding": "port"}, {"mark": "4", "rounding": "port"}],
+            "use_live": False, "race_id": rid}, headers={"X-CSRFToken": csrf(logged_in_client)}).get_json()
+        assert data["legs"][-1]["to"] == "Finish"
+        assert data["legs"][-1]["distance_nm"] == pytest.approx(self.far_leg_nm(centre), rel=0.01)
+
+    def test_the_builder_measures_on_the_lines_picked_before_saving(self, client, logged_in_client):
+        centre = self.harbour_line()
+        rid = make_race(minutes_ago=-60)
+        data = logged_in_client.post("/api/custom_leg_analysis", json={
+            "marks": [{"mark": "7", "rounding": "port"}, {"mark": "4", "rounding": "port"}],
+            "use_live": False, "race_id": rid, "start_line_key": "psc", "finish_line_key": "harbour"},
+            headers={"X-CSRFToken": csrf(logged_in_client)}).get_json()
+        assert data["legs"][-1]["distance_nm"] == pytest.approx(self.far_leg_nm(centre), rel=0.01)
+        assert data["length_nm"] > 50, "the course length is to the line picked, not the usual one"
+
+    def test_a_fixed_course_table_is_measured_for_the_race(self, client, logged_in_client):
+        rid = make_race(minutes_ago=-60)
+        data = logged_in_client.get(f"/api/course/1/leg_analysis?race_id={rid}").get_json()
+        assert data["legs"][0]["from"] == "Start" and data["legs"][-1]["to"] == "Finish"
+
+    def test_a_made_up_courses_length_is_to_its_own_finish(self, client):
+        self.harbour_line()
+        rid = make_race(minutes_ago=-60)
+        made_up(rid, ["7", "4"], finish_line_key="harbour")
+        from core.courses import course_for_race
+        assert course_for_race(race(rid))["length_nm"] > 50
+
+    def test_the_race_page_tells_the_api_which_race(self, client, logged_in_client):
+        rid = make_race(minutes_ago=-60)
+        made_up(rid, ["7", "O"])
+        page = logged_in_client.get(f"/admin/race/{rid}").get_data(as_text=True)
+        assert f'data-race-id="{rid}"' in page and "race_id: table.dataset.raceId" in page
+
+
+class TestEveryPageMeasuresOnTheRightLines:
+    """Found twice in one afternoon -- the race page's live leg table, then the
+    public page's -- and each time the server rendered the right figure and a
+    script then replaced it with one measured to the usual line."""
+
+    def test_the_public_race_page_tells_the_api_which_race(self, client):
+        rid = make_race(minutes_ago=-60)
+        made_up(rid, ["7", "O"])
+        page = client.get(f"/public/race/{rid}").get_data(as_text=True)
+        assert 'id="publicLegAnalysisTable" data-race-id="' in page
+        assert "race_id: table.dataset.raceId" in page
+        assert "url.searchParams.set('race_id'" in page
+
+    def test_a_fixed_course_naming_its_lines_is_measured_on_them_with_no_race(self, monkeypatch):
+        """The recommendations and "look up course N" have no race: a course card
+        is sailed on the lines it names, else the usual ones."""
+        from core.courses import expand_course_points
+        course = dict(appstate.COURSE_BY_NO[1], finish_line="isora_plas_heli")
+        last = expand_course_points(course)[-1]
+        assert (last["lat"], last["lon"]) == pytest.approx(lines.line_centre(lines.line_by_key("isora_plas_heli")))
+        plain = expand_course_points(appstate.COURSE_BY_NO[1])[-1]
+        assert (plain["lat"], plain["lon"]) == pytest.approx(lines.line_centre(lines.line_by_key("psc")))

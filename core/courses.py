@@ -103,25 +103,71 @@ def compound_mark_components(mark: str, rounding: str) -> List[str]:
     return [code]
 
 
+def _line_end_point(code: str, display: str, rounding: str,
+                    at: Optional[Tuple[float, float]]) -> Dict[str, Any]:
+    """A course point that is the centre of a line rather than a mark. It carries
+    its own position, because there is no mark to look it up by."""
+    return {"mark": code, "display_mark": display, "rounding": rounding, "token": code,
+            "parent_mark": code, "is_compound_component": False,
+            "virtual": True, "lat": at[0], "lon": at[1]}
+
+
+def point_position(point: Dict[str, Any], marks: Optional[Dict[str, Any]] = None
+                   ) -> Optional[Tuple[float, float]]:
+    """Where a course point is: its own position for a line centre, else its mark's."""
+    if point.get("virtual"):
+        return (float(point["lat"]), float(point["lon"]))
+    row = (appstate.MARKS if marks is None else marks).get(str(point.get("mark") or "")) or {}
+    if row.get("lat") is None or row.get("lon") is None:
+        return None
+    return (float(row["lat"]), float(row["lon"]))
+
+
+def _usual_line_ends(course: Optional[Dict[str, Any]] = None
+                     ) -> Tuple[Optional[Tuple[float, float]], Optional[Tuple[float, float]], List[str]]:
+    """The ends of a course measured for no particular race: the lines a fixed
+    course names in courses.json, else the club's usual ones."""
+    from core import lines
+    start_key, finish_key = lines.course_line_keys(course)
+    start = lines.line_by_key(start_key) or lines.default_start_line()
+    finish = lines.line_by_key(finish_key) or lines.default_finish_line()
+    return (lines.line_centre(start), lines.line_centre(finish), lines.line_marks(finish))
+
+
 def expand_course_points(course: Dict[str, Any], start_at_mark: Optional[str] = None) -> List[Dict[str, Any]]:
     """Expand a course sequence into physical points for geometry/charting.
 
     Compound parent marks remain in `course["marks"]` for course-board display,
     but this expanded list contains the actual corner coordinates used for leg
-    lengths, TWA analysis and chart plotting. It begins at ``start_at_mark``, else
-    the start mark the course carries (a race's own, from course_for_race), else
-    the usual start line's mark.
+    lengths, TWA analysis and chart plotting.
+
+    **Every course runs from the centre of its start line to the centre of its
+    finish line.** The ends are a race's own (``start_point`` / ``finish_point``,
+    stamped by course_for_race) or the club's usual lines. A course ending on a
+    buoy that is part of its finish line -- every fixed course ends "Op" -- has
+    that buoy replaced by the line's centre, because boats finish by crossing the
+    line there, not by going round it; a course ending anywhere else gets a last
+    leg to the line, exactly as a shortened course does. Either way the run in to
+    the finish is counted, which for a passage race to a line between two points
+    on a harbour wall is most of the race. ``start_at_mark`` is the old way of
+    starting from a buoy, still honoured where nothing better is known.
     """
     points: List[Dict[str, Any]] = []
-    start_code = str(start_at_mark or course.get("start_mark") or startfinish.start_mark()).strip().upper()
-    points.append({
-        "mark": start_code,
-        "display_mark": mark_display_code(start_code),
-        "rounding": "start",
-        "token": start_code,
-        "parent_mark": start_code,
-        "is_compound_component": False,
-    })
+    usual_start, usual_finish, usual_marks = _usual_line_ends(course)
+    start_at = course.get("start_point")
+    start_at = tuple(start_at) if start_at else (None if start_at_mark else usual_start)
+    if start_at:
+        points.append(_line_end_point("START", "Start", "start", start_at))
+    else:
+        start_code = str(start_at_mark or course.get("start_mark") or startfinish.start_mark()).strip().upper()
+        points.append({
+            "mark": start_code,
+            "display_mark": mark_display_code(start_code),
+            "rounding": "start",
+            "token": start_code,
+            "parent_mark": start_code,
+            "is_compound_component": False,
+        })
     for item in course.get("marks", []):
         parent = str(item.get("mark", "")).strip().upper()
         if is_waypoint(parent):
@@ -147,7 +193,30 @@ def expand_course_points(course: Dict[str, Any], start_at_mark: Optional[str] = 
                 "parent_display": mark_display_code(parent),
                 "is_compound_component": comp != parent,
             })
+    finish_at = course.get("finish_point")
+    finish_at = tuple(finish_at) if finish_at else usual_finish
+    on_line = course.get("finish_line_marks")
+    on_line = list(on_line) if on_line is not None else usual_marks
+    if finish_at:
+        # The last mark, if it is one of the finish line's buoys, is the line.
+        last = points[-1]["parent_mark"] if len(points) > 1 else ""
+        if last and str(last).upper() in {str(m).upper() for m in on_line}:
+            while len(points) > 1 and points[-1]["parent_mark"] == last:
+                points.pop()
+        points.append(_line_end_point("FINISH", "Finish", "finish", finish_at))
     return points
+
+
+def course_ends_off_line(course: Dict[str, Any]) -> bool:
+    """Whether a course's last mark is somewhere other than its finish line --
+    so the board shows "→ Finish", as it does for a shortened course."""
+    marks = course.get("lap_marks") or course.get("marks") or []
+    if not marks:
+        return False
+    last = str((marks[-1].get("mark") if isinstance(marks[-1], dict) else marks[-1]) or "").upper()
+    on_line = course.get("finish_line_marks")
+    on_line = list(on_line) if on_line is not None else _usual_line_ends(course)[2]
+    return last not in {str(m).upper() for m in on_line}
 
 
 def selectable_mark_names() -> List[str]:
@@ -398,14 +467,55 @@ def course_for_race(race: sqlite3.Row) -> Dict[str, Any]:
     on, the film -- has to begin there. Stamping it on the course rather than
     passing it to each of them means a path nobody remembered still gets it.
     """
-    course = _course_for_race(race)
+    return with_race_line_ends(_course_for_race(race), race)
+
+
+def with_line_ends(course: Dict[str, Any], start_line: Optional[Dict[str, Any]],
+                   finish_line: Optional[Dict[str, Any]], marks_at: Optional[Dict[str, Any]] = None,
+                   when: Any = None) -> Dict[str, Any]:
+    """A copy of a course that starts and finishes on these lines.
+
+    Stamps where it runs from and to -- the lines' centres -- and which buoys are
+    on its finish line, which is all expand_course_points needs. Every place that
+    measures a course for a particular race or line goes through here, so none of
+    them can quietly measure to the usual line instead: the race page's live leg
+    table once did, putting a passage to Dún Laoghaire at 5.76 nm.
+    """
     from core import lines
-    line = lines.race_start_line(race) or {}
-    mark = str((line.get("seaward") or {}).get("mark") or "").strip().upper()
+    course = dict(course)
+    mark = str(((start_line or {}).get("seaward") or {}).get("mark") or "").strip().upper()
     if mark:
-        course = dict(course)
         course["start_mark"] = mark
+    start_at = lines.line_centre(start_line, marks_at, when)
+    finish_at = lines.line_centre(finish_line, marks_at, when)
+    if start_at:
+        course["start_point"] = list(start_at)
+    if finish_at:
+        course["finish_point"] = list(finish_at)
+    course["finish_line_marks"] = lines.line_marks(finish_line)
+    # The board says "→ Finish" after a course that ends away from its line.
+    course["ends_off_line"] = course_ends_off_line(course)
+    # A made-up course's length was worked out when it was built, to the usual
+    # line; measure it again to these. A fixed course keeps the length printed
+    # on the club's course card.
+    if course.get("source") == "manual" and course.get("marks"):
+        length = course_length_nm(course, marks=marks_at)
+        course["length_nm"] = round(length, 2) if length is not None else "—"
     return course
+
+
+def race_line_ends(race: Any) -> Tuple[Any, Any, List[str]]:
+    """(start centre, finish centre, finish line buoys) for this race, as sailed."""
+    stamped = with_race_line_ends({"marks": []}, race)
+    return (stamped.get("start_point"), stamped.get("finish_point"), stamped.get("finish_line_marks") or [])
+
+
+def with_race_line_ends(course: Dict[str, Any], race: Any) -> Dict[str, Any]:
+    """A course measured on this race's own lines, as they stood when it was
+    sailed (a point end moved since keeps its old position)."""
+    from core import lines, track
+    return with_line_ends(course, lines.race_start_line(race), lines.race_finish_line(race),
+                          track.race_marks(race), track.race_ended_dt(race))
 
 
 def _course_for_race(race: sqlite3.Row) -> Dict[str, Any]:
@@ -498,8 +608,9 @@ def course_legs(course: Dict[str, Any], start_at_mark: Optional[str] = None,
     for i in range(len(points) - 1):
         a = points[i]
         b = points[i + 1]
-        ma = at.get(a["mark"])
-        mb = at.get(b["mark"])
+        pa, pb = point_position(a, at), point_position(b, at)
+        ma = {"lat": pa[0], "lon": pa[1]} if pa else None
+        mb = {"lat": pb[0], "lon": pb[1]} if pb else None
         leg = {
             "from": a["display_mark"],
             "to": b["display_mark"],
@@ -749,7 +860,8 @@ def _laps_to_try(shape: str, start: str, table: Dict[Tuple[str, str], Dict[str, 
 def suggest_made_up_courses(twd: float, tws: float, target_minutes: float,
                             polar_rows: List[Dict[str, Any]], sail_chart: Dict[str, Any],
                             shape: str = "any", limit: int = 3, start: Optional[str] = None,
-                            marks: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+                            marks: Optional[Dict[str, Any]] = None,
+                            ends: Optional[Tuple[Any, Any, List[str]]] = None) -> List[Dict[str, Any]]:
     """The made-up courses closest to `target_minutes` in this wind, best first.
 
     Every leg between every pair of usable marks is timed once with
@@ -769,17 +881,28 @@ def suggest_made_up_courses(twd: float, tws: float, target_minutes: float,
     if not candidates or target_minutes <= 0:
         return []
     points = [start] + candidates
+    # Timed the way the race sheet will time the built course: from the centre of
+    # the start line, and in to the centre of the finish line, a closing mark on
+    # that line being the line itself (expand_course_points). Otherwise a
+    # suggestion is a promise the race sheet then breaks by a minute or so.
+    start_at, finish_at, on_line = ends if ends is not None else _usual_line_ends()
+    on_line = {str(m).upper() for m in (on_line or [])}
+    where = {code: (at[code]["lat"], at[code]["lon"]) for code in points}
+    if start_at:
+        where["START"] = tuple(start_at)
+    if finish_at:
+        where["FINISH"] = tuple(finish_at)
     table: Dict[Tuple[str, str], Dict[str, Any]] = {}
-    for a in points:
-        for b in points:
-            if a == b:
+    for a in where:
+        for b in where:
+            if a == b or b == "START" or a == "FINISH":
                 continue
-            one, two = at[a], at[b]
+            (a_lat, a_lon), (b_lat, b_lon) = where[a], where[b]
             table[(a, b)] = analysed_leg({
                 "from": mark_display_code(a), "to": mark_display_code(b),
                 "from_mark": a, "to_mark": b,
-                "distance_nm": haversine_nm(one["lat"], one["lon"], two["lat"], two["lon"]),
-                "bearing_deg": bearing_deg(one["lat"], one["lon"], two["lat"], two["lon"]),
+                "distance_nm": haversine_nm(a_lat, a_lon, b_lat, b_lon),
+                "bearing_deg": bearing_deg(a_lat, a_lon, b_lat, b_lon),
             }, twd, tws, polar_rows, sail_chart)
 
     fixed = {tuple((m.get("mark"), str(m.get("rounding", ""))[:1]) for m in c.get("marks") or []):
@@ -788,10 +911,17 @@ def suggest_made_up_courses(twd: float, tws: float, target_minutes: float,
     for lap in _laps_to_try(shape, start, table, candidates):
         for laps in range(1, 7):
             sequence = lap * laps + ([] if lap[-1] == start else [start])
-            legs, prev = [], start
-            for mark in sequence:
+            legs, prev = [], ("START" if "START" in where else start)
+            for i, mark in enumerate(sequence):
+                last = i == len(sequence) - 1
+                if last and "FINISH" in where and mark.upper() in on_line:
+                    legs.append(table[(prev, "FINISH")])     # the closing mark is the line
+                    prev = "FINISH"
+                    continue
                 legs.append(table[(prev, mark)])
                 prev = mark
+            if prev != "FINISH" and "FINISH" in where:
+                legs.append(table[(prev, "FINISH")])         # a last leg in to the line
             if any(leg.get("leg_minutes") is None for leg in legs):
                 break
             minutes = sum(float(leg["leg_minutes"]) for leg in legs)

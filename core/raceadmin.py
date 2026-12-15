@@ -34,9 +34,10 @@ import threading
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Tuple, Any, Dict, List, Optional
 
 from core import appstate
+from core import lines
 from core.activitylog import log_activity
 from core.audio import queue_central_audio
 from core.boats import get_boat
@@ -198,8 +199,36 @@ class PursuitUpdated:
     warnings: List[str] = field(default_factory=list)
 
 
+def _race_has_started(race: sqlite3.Row) -> bool:
+    start = str(row_get(race, "start_time", "") or "")
+    return bool(start) and start <= datetime.now().isoformat(timespec="seconds")
+
+
+def _fixed_course_lines(race: sqlite3.Row, course: Optional[Dict[str, Any]]) -> Tuple[str, str]:
+    """The (start, finish) keys to store for a race on this fixed course.
+
+    The course's own -- a fixed course is fixed, lines and all -- unless the race
+    has already started, when it keeps the lines it was sailed on: re-saving an
+    old race must not move the line under it.
+    """
+    if _race_has_started(race):
+        return (str(row_get(race, "start_line_key", "") or ""),
+                str(row_get(race, "finish_line_key", "") or ""))
+    return lines.course_line_keys(course)
+
+
+def apply_fixed_course_lines(db: sqlite3.Connection, race: sqlite3.Row, course_no: int) -> None:
+    """Give a race the lines of the fixed course it has just been put on."""
+    start, finish = _fixed_course_lines(race, appstate.COURSE_BY_NO.get(int(course_no)))
+    db.execute("UPDATE races SET start_line_key = ?, finish_line_key = ? WHERE id = ?",
+               (start, finish, int(race["id"])))
+    db.commit()
+
+
 def set_custom_course(db: sqlite3.Connection, race: sqlite3.Row, sequence: List[Dict[str, str]],
-                      actor: str = "system", polar_file: str = "", laps: Any = 1) -> int:
+                      actor: str = "system", polar_file: str = "", laps: Any = 1,
+                      start_line_key: Optional[str] = None,
+                      finish_line_key: Optional[str] = None) -> int:
     """Save a made-up course on a race: the marks, in order, and which hand each
     is left on.
 
@@ -211,12 +240,18 @@ def set_custom_course(db: sqlite3.Connection, race: sqlite3.Row, sequence: List[
     race_id = int(race["id"])
     if not sequence:
         raise RaceValidationError("A made-up course needs at least one mark.", field="marks")
+    # A made-up course has its lines chosen with it; None keeps the race's own.
+    known = {l["key"] for l in lines.all_lines()}
+    start_key = str(row_get(race, "start_line_key", "") or "") if start_line_key is None else start_line_key.strip()
+    finish_key = str(row_get(race, "finish_line_key", "") or "") if finish_line_key is None else finish_line_key.strip()
+    start_key = start_key if start_key in known else ""
+    finish_key = finish_key if finish_key in known else ""
     laps = normalise_laps(laps)
     payload = {"marks": sequence, "laps": laps,
                "updated_at": datetime.now().isoformat(timespec="seconds")}
     db.execute("UPDATE races SET custom_course_json = ?, polar_file = COALESCE(NULLIF(?, ''),"
-               " polar_file), course_set = 1 WHERE id = ?",
-               (json.dumps(payload), (polar_file or "").strip(), race_id))
+               " polar_file), course_set = 1, start_line_key = ?, finish_line_key = ? WHERE id = ?",
+               (json.dumps(payload), (polar_file or "").strip(), start_key, finish_key, race_id))
     db.commit()
     log_activity("manual course saved",
                  f"#{race_id} · {len(sequence)} marks"
@@ -229,6 +264,11 @@ def clear_custom_course(db: sqlite3.Connection, race: sqlite3.Row, actor: str = 
     race_id = int(race["id"])
     db.execute("UPDATE races SET custom_course_json = NULL WHERE id = ?", (race_id,))
     db.commit()
+    # Back on its fixed course, and so on that course's lines.
+    try:
+        apply_fixed_course_lines(db, race, int(race["course_no"]))
+    except (TypeError, ValueError):
+        pass
     log_activity("manual course cleared", f"#{race_id}", user=actor)
 
 
@@ -353,10 +393,16 @@ def update_race_settings(db: sqlite3.Connection, race: sqlite3.Row, settings: Ra
     is_custom = bool(custom_course_from_race(race))
     if is_custom:
         course_no = int(race["course_no"])
+        if _race_has_started(race):
+            # Sailed already: its lines stay as they were, whatever else is saved.
+            start_line_key = str(row_get(race, "start_line_key", "") or "")
+            finish_line_key = str(row_get(race, "finish_line_key", "") or "")
     else:
         course_no = settings.course_no
         if course_no not in appstate.COURSE_BY_NO:
             raise RaceValidationError("Please select a valid course number.", field="course_no")
+        # A fixed course is fixed, lines and all: whatever the form posted.
+        start_line_key, finish_line_key = _fixed_course_lines(race, appstate.COURSE_BY_NO.get(course_no))
 
     # Blank and unusable are different answers and must not share a code path.
     # normalise_start_time_value returns "" for anything it cannot parse -- a

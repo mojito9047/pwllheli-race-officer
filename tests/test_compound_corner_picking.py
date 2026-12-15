@@ -77,11 +77,11 @@ class TestWhatItIsCalled:
 class TestTheGeometryIsUnaffected:
     def test_one_corner_expands_to_itself(self):
         c = {"marks": [{"mark": "YA", "rounding": "port"}, {"mark": "O", "rounding": "port"}]}
-        assert [p["mark"] for p in courses.expand_course_points(c)] == ["O", "YA", "O"]
+        assert [p["mark"] for p in courses.expand_course_points(c)] == ["START", "YA", "FINISH"]
 
     def test_the_parent_still_expands_to_both(self):
         c = {"marks": [{"mark": "Y", "rounding": "port"}, {"mark": "O", "rounding": "port"}]}
-        assert [p["mark"] for p in courses.expand_course_points(c)] == ["O", "YA", "YB", "O"]
+        assert [p["mark"] for p in courses.expand_course_points(c)] == ["START", "YA", "YB", "FINISH"]
 
     def test_a_course_to_one_corner_has_a_length(self):
         """It would be None if the corner had no position — the thing that made the

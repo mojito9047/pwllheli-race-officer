@@ -20,8 +20,8 @@ data/branding/                Public club/sponsor branding logos
 
 The start and finish lines, and the camera and weather station sited on them, are
 edited on **Marks & lines** and saved to `data/start_finish.json` (see
-`CLUB_CUSTOMISATION.md` for the shape). Courses are measured from the usual start
-line's seaward mark, the charts draw each race's own lines, and the Virtual Race
+`CLUB_CUSTOMISATION.md` for the shape). Courses run from the centre of a race's
+start line to the centre of its finish line, the charts draw each race's own lines, and the Virtual Race
 Officer's forecast is read at the start mark. A point end that is moved keeps its
 old position, so a race already sailed is drawn and scored against the line it was
 sailed on. Older hand-written files still read exactly as before.

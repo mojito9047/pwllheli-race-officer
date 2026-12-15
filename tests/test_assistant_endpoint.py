@@ -347,9 +347,13 @@ class TestChangingOneThingChangesOneThing:
         assert ro.get_race(done["race_id"])["series_id"] == series_id, \
             "changing the course dropped the race out of its series"
 
-    def test_and_it_keeps_the_finish_line_the_race_is_sailed_to(self, api):
-        """An ISORA race quietly moved back to the club line is a finish nobody
+    def test_and_says_so_when_the_course_moves_the_finish_line(self, api):
+        """A fixed course comes with its lines, so putting an ISORA race on course 1
+        moves its finish to the club line. That is right -- but never quietly: an
+        ISORA race moved back to the club line without a word is a finish nobody
         sees happen."""
+        from core import lines
+        from core.raceadmin import set_custom_course
         from core.track import default_finish_line_key, finish_lines
         race_id = self._race_at_eleven(api)
         keys = [str(line.get("key")) for line in finish_lines()]
@@ -357,11 +361,14 @@ class TestChangingOneThingChangesOneThing:
         if not other:
             pytest.skip("this club has only one finish line configured")
         with ro.get_db() as db:
-            db.execute("UPDATE races SET finish_line_key = ? WHERE id = ?", (other, race_id))
-            db.commit()
+            set_custom_course(db, ro.get_race(race_id), [{"mark": "7", "rounding": "port"}],
+                              actor="test", finish_line_key=other)
+        assert lines.race_finish_line_key(ro.get_race(race_id)) == other
         _, body = _say(api, "use course 1")
-        _confirm(api, body["pending_token"])
-        assert ro.get_race(race_id)["finish_line_key"] == other
+        _, done = _confirm(api, body["pending_token"])
+        assert lines.race_finish_line_key(ro.get_race(race_id)) == default_finish_line_key()
+        club = lines.line_by_key(default_finish_line_key())["name"]
+        assert f"now finishing on the {club}" in done["message"], done["message"]
 
     def test_and_changing_the_start_leaves_the_course_alone(self, api):
         race_id = self._race_at_eleven(api)
@@ -1726,7 +1733,8 @@ class TestTheLookUpsBehindTheQuestions:
 
     def test_a_course_is_timed_leg_by_leg(self, api, monkeypatch):
         said = _read(api, monkeypatch, "time_course", {"marks": "4p Op", "twd": 200, "tws": 12})
-        assert said.startswith("4p Op:") and "minutes" in said and "O-4" in said
+        # Legs run from the centre of the start line and in to the centre of the finish.
+        assert said.startswith("4p Op:") and "minutes" in said and "Start-4" in said and "4-Finish" in said
 
     def test_a_suggestion_says_how_to_set_it(self, api, monkeypatch):
         said = _read(api, monkeypatch, "suggest_course",
@@ -1879,7 +1887,7 @@ class TestACourseIsDrawnNotDescribed:
         _answers_with(monkeypatch, parse)
         _say(api, "how long is 4p Op")
         page = logged_in_client.get("/onwater").get_data(as_text=True)
-        assert "data-courses='" in page and '"leg": "O-4"' in page
+        assert "data-courses='" in page and '"leg": "Start-4"' in page
 
     def test_a_made_up_course_is_drawn_with_its_read_back(self, api, monkeypatch):
         from core.assistant import Intent

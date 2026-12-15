@@ -680,7 +680,9 @@ def build_scene(race_id: int, *, step_s: float = DEFAULT_STEP_S, lead_s: float =
 
     course_out = []
     for p in points:
-        rec = marks_at.get(p["mark"]) or {}
+        # The start and finish are the centres of the race's lines, which carry
+        # their own position; everything else is a mark.
+        rec = {"lat": p["lat"], "lon": p["lon"]} if p.get("virtual") else (marks_at.get(p["mark"]) or {})
         if rec.get("lat") is None:
             continue
         course_out.append({
@@ -694,10 +696,12 @@ def build_scene(race_id: int, *, step_s: float = DEFAULT_STEP_S, lead_s: float =
     if line:
         line_out = {"seaward_xy": xy(*line[0]), "shore_xy": xy(*line[1]),
                     "key": row_get(race, "finish_line_key", "") or "club"}
-        # The last leg is to the line, not to a mark: give the drawn path somewhere to end.
-        mid = [round((line_out["seaward_xy"][0] + line_out["shore_xy"][0]) / 2.0, 2),
-               round((line_out["seaward_xy"][1] + line_out["shore_xy"][1]) / 2.0, 2)]
-        course_out.append({"mark": "FINISH", "display": "Finish", "rounding": "finish", "xy": mid})
+        # The course already ends at the centre of the line (expand_course_points);
+        # only an older course without one needs the path given somewhere to end.
+        if not course_out or course_out[-1]["mark"] != "FINISH":
+            mid = [round((line_out["seaward_xy"][0] + line_out["shore_xy"][0]) / 2.0, 2),
+                   round((line_out["seaward_xy"][1] + line_out["shore_xy"][1]) / 2.0, 2)]
+            course_out.append({"mark": "FINISH", "display": "Finish", "rounding": "finish", "xy": mid})
     if start_out:
         start_out = {"seaward_xy": xy(*start_out["points"][0]),
                      "shore_xy": xy(*start_out["points"][1]),

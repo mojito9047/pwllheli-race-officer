@@ -47,6 +47,14 @@ FOLD_TOLERANCE_M = 25.0
 DEFAULT_CAMERA = {"key": "camera", "name": "Club camera"}
 DEFAULT_STATION = {"key": "station", "name": "Club weather station"}
 ENDS = ("seaward", "shore")
+# How far past an end a finish crossing still counts, in metres. Per end, because
+# what matters is what the end *is*: a buoy swings on its mooring, drags and gets
+# re-laid, so a boat passing just outside where it is recorded has still crossed
+# the line; a transit on the shore does not move. Left unset, an end on a mark
+# gets DEFAULT_EXTENSION_M and an end on a fixed point gets none. A line between
+# two buoys -- the club line between two laid marks -- therefore extends at both.
+DEFAULT_EXTENSION_M = 150.0
+EXTENSION_KEYS = {"seaward": "seaward_extension_m", "shore": "shore_extension_m"}
 POSITION_HISTORY_LIMIT = 50
 
 _KEY_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
@@ -358,14 +366,39 @@ def _race_value(race: Any, column: str) -> str:
         return ""
 
 
+def _fixed_course_keys(race: Any) -> Optional[Tuple[str, str]]:
+    """The lines of the fixed course a race not yet started is on, or None.
+
+    A fixed course is fixed, lines and all, so until the gun its lines are the
+    race's whatever is stored. A made-up course has its lines chosen with it, and
+    a race already started keeps the ones it was sailed on -- so for both of
+    those the stored choice stands.
+    """
+    if race is None:
+        return None
+    start = _race_value(race, "start_time")
+    if start and start <= datetime.now().isoformat(timespec="seconds"):
+        return None
+    try:
+        from core.courses import custom_course_from_race
+        if custom_course_from_race(race):
+            return None
+        course = (appstate.COURSE_BY_NO or {}).get(int(race["course_no"]))
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None
+    return course_line_keys(course) if course else None
+
+
 def race_start_line_key(race: Any) -> str:
-    """The start line this race uses: its own choice if that line still exists."""
-    key = _race_value(race, "start_line_key")
+    """The start line this race uses (see _fixed_course_keys for which choice)."""
+    fixed = _fixed_course_keys(race)
+    key = fixed[0] if fixed is not None else _race_value(race, "start_line_key")
     return key if line_by_key(key) else default_start_key()
 
 
 def race_finish_line_key(race: Any) -> str:
-    key = _race_value(race, "finish_line_key")
+    fixed = _fixed_course_keys(race)
+    key = fixed[1] if fixed is not None else _race_value(race, "finish_line_key")
     return key if line_by_key(key) else default_finish_key()
 
 
@@ -405,6 +438,19 @@ def line_points(line: Optional[Dict[str, Any]], marks_at: Optional[Dict[str, Any
     return (seaward, shore)
 
 
+def end_extension_m(line: Optional[Dict[str, Any]], which: str) -> float:
+    """How far past this end of the line a finish still counts, in metres."""
+    if not line:
+        return 0.0
+    raw = line.get(EXTENSION_KEYS[which])
+    if raw is not None and raw != "":
+        try:
+            return max(0.0, float(raw))
+        except (TypeError, ValueError):
+            pass
+    return DEFAULT_EXTENSION_M if (line.get(which) or {}).get("mark") else 0.0
+
+
 def end_label(line: Optional[Dict[str, Any]], which: str, short: bool = False) -> str:
     end = (line or {}).get(which) or {}
     if short and end.get("short_label"):
@@ -415,6 +461,44 @@ def end_label(line: Optional[Dict[str, Any]], which: str, short: bool = False) -
         row = (appstate.MARKS or {}).get(end["mark"]) or {}
         return str(row.get("name") or end["mark"])
     return "Shore end" if which == "shore" else "Seaward end"
+
+
+# ------------------------------------------------------------- courses --
+
+def course_line_keys(course: Optional[Dict[str, Any]]) -> Tuple[str, str]:
+    """The (start, finish) line keys a fixed course is sailed on.
+
+    A fixed course is fixed, lines and all: courses.json may name ``start_line``
+    and ``finish_line``, and a course that names neither is sailed on the club's
+    usual lines. "" means the usual line, so a course naming none follows the
+    usual line if that is ever changed, as a race that never chose one does.
+    """
+    course = course or {}
+    start = str(course.get("start_line") or "").strip()
+    finish = str(course.get("finish_line") or "").strip()
+    return (start if line_by_key(start) else "", finish if line_by_key(finish) else "")
+
+
+def line_marks(line: Optional[Dict[str, Any]]) -> List[str]:
+    """The codes of the marks at the ends of a line, seaward end first."""
+    return [str((line or {}).get(w, {}).get("mark") or "") for w in ENDS
+            if ((line or {}).get(w) or {}).get("mark")]
+
+
+def line_centre(line: Optional[Dict[str, Any]], marks_at: Optional[Dict[str, Any]] = None,
+                when: Any = None) -> Optional[Tuple[float, float]]:
+    """The middle of a line: where every course starts and finishes.
+
+    A course is measured from the centre of its start line to the centre of its
+    finish line, not from a buoy at one end. That works the same for a line with
+    a buoy at each end, one at one end, or none at all -- a finish between two
+    points on a harbour wall -- and it is where a fleet actually crosses.
+    """
+    points = line_points(line, marks_at, when)
+    if points is None:
+        return None
+    (a_lat, a_lon), (b_lat, b_lon) = points
+    return ((a_lat + b_lat) / 2.0, (a_lon + b_lon) / 2.0)
 
 
 # ------------------------------------------------------- cameras and wind --
@@ -564,11 +648,19 @@ def save_lines(edited: List[Dict[str, Any]], *, by: str = "",
                 if metres_between((before["lat"], before["lon"]), (end["lat"], end["lon"])) > 0.05:
                     _stamp(kept, end["lat"], end["lon"], by)
             line[which] = kept
-        try:
-            ext = float(raw.get("seaward_extension_m", line.get("seaward_extension_m", 150)))
-        except (TypeError, ValueError):
-            return False, f"{name}: the seaward extension must be a number of metres."
-        line["seaward_extension_m"] = max(0, min(1000, round(ext)))
+        # Sent blank, an end goes back to its default; not sent, it keeps its own.
+        for which, ext_key in EXTENSION_KEYS.items():
+            if ext_key not in raw:
+                continue
+            value = raw.get(ext_key)
+            if value is None or str(value).strip() == "":
+                line.pop(ext_key, None)
+                continue
+            try:
+                ext = float(value)
+            except (TypeError, ValueError):
+                return False, f"{name}: the extension past the {which} end must be a number of metres."
+            line[ext_key] = max(0, min(1000, round(ext)))
         line["default_start"] = bool(raw.get("default_start"))
         line["default_finish"] = bool(raw.get("default_finish"))
         cam = str(raw.get("camera") or "").strip()

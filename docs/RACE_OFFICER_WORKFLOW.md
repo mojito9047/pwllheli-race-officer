@@ -128,7 +128,8 @@ ends, and each end is either **on a mark** — it then follows the buoy when it 
 re-measured — or **a point** you drag on the map, for an end that is not a buoy at
 all: a bridge window, a flagstaff. Click a mark on the map to put the nearer point
 end on it. For each line set its name, the description from the sailing
-instructions, how far past the seaward end a finish still counts (the buoy swings),
+instructions, how far past each end a finish still counts (a buoy swings; left blank,
+150 m past an end on a mark and none past a fixed point),
 whether it is the **usual start** and **usual finish** line, and the **camera** and
 **weather station** located at it. Save writes the whole set. Only administrators
 can change lines, because every race refers to them.
@@ -146,20 +147,40 @@ Two guards stop an edit reaching back into races already sailed:
 ### Choosing the start and finish lines
 
 Almost every race starts and finishes on the club line between the CHPSC Bridge
-window and the ODM (mark **O**), and the **Start line** and **Finish line**
-selectors can be left alone. Both list every line laid out on **Marks & lines**
-(below); a race that never chooses uses the club's usual start and usual finish.
+window and the ODM (mark **O**).
+
+**A fixed course comes with its lines.** It is fixed, lines and all, so with a
+fixed course selected the tab shows its start and finish line rather than offering
+a choice. Every Pwllheli course is sailed on the club line; a club whose card has
+courses on other lines names them in `courses.json`. Until the gun a race on a fixed
+course is on that course's lines, whatever was chosen before; once it has started
+it keeps the lines it was sailed on, so re-saving an old race moves nothing.
+
+**A made-up course chooses its lines** — in **Build manual course**, and afterwards
+on this tab — from every line laid out on **Marks & lines** (below).
+
+**Every course runs from the centre of its start line to the centre of its finish
+line.** That is where the chart draws the route from and to, and what the length,
+the leg analysis, the predicted time and distance-to-go are measured on. A course
+whose last mark is one of the finish line's buoys — every fixed course ends *Op* —
+finishes at the line's centre rather than at the buoy: boats cross the line there,
+they do not round O. A course ending anywhere else gets a last leg in to the
+centre of the line, shown on the board as **→ Finish** and counted in its length,
+just as a shortened course is. That is also how a line with no buoy at all is
+finished — a line between two points on a harbour wall, at the end of a passage
+race.
 
 Some races are not sailed to it. An **ISORA** passage race finishes on the
 transit between the Pwllheli Fairway Buoy (mark **F**) and the bridge at Plas
 Heli, bearing 297 degrees magnetic — a line about 1.6 km long whose shore end is
 nearly 800 m from the club one, and which the ISORA instructions point out is
-*not* the line used for starts at Pwllheli. Pick it from the selector and
-everything follows: the chart draws it, GPS finishes are detected on it, and the
-competitor page and clubhouse display show it.
+*not* the line used for starts at Pwllheli. Build the race a made-up course and
+choose that line as its finish, and everything follows: the
+chart draws it, GPS finishes are detected on it, and the competitor page and
+clubhouse display show it.
 
-**A race can start somewhere else too.** Pick its start line and the chart draws
-it, the course is measured from its seaward mark, and the first leg starts there.
+**A race can start somewhere else too.** Give a made-up course another start line
+and the chart draws it, and the course is measured from that line's centre.
 With different start and finish lines the chart draws both, marked *Start line*
 and *Finish line*.
 
@@ -170,11 +191,10 @@ does not cut to it. The race sheet says why — *No camera at the ISORA line* �
 rather than leaving *clip pending* for ever. Footage of the wrong stretch of water
 filed as the evidence of a finish would be worse than none.
 
-Boats **cross** the finish line rather than rounding the mark at the end of it.
-When a course's last mark is the finish line's own mark — O on the club line, F
-on the ISORA one — no rounding is required there; the boats sail to the line and
-cross it. A course that ends anywhere else, including a shortened one, still has
-to reach the line.
+Boats **cross** the finish line rather than rounding the mark at the end of it,
+and GPS takes the finish from the crossing — anywhere along the line, and a little
+past either end where that end is a buoy. The centre is where the course is
+*measured* to, not a point anyone has to sail through.
 
 The seaward end of each line is a mark, so **re-measuring it moves the line with
 it**: ping F from the water and the ISORA finish follows. The shore ends are

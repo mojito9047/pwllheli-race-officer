@@ -71,7 +71,7 @@
     {% if course_shown %}
     <p class="sequence">
       {% for m in (course.board_marks or course.marks) %}<span class="mark {{ m.rounding[0] }}">{{ m.mark }}{{ m.rounding[0] }}</span>{% endfor %}{% if (course.laps or 1) > 1 %}<span class="mark laps">&times;{{ course.laps }}</span>{% endif %}
-      {% if course_shortened %}<span class="mark" style="background:#664d03;color:#fff;">→ Finish</span>{% endif %}
+      {% if course_shortened or course.ends_off_line %}<span class="mark" style="background:#664d03;color:#fff;">→ Finish</span>{% endif %}
     </p>
     {% else %}
     <p class="small muted">The race officer has not set the course yet.</p>
@@ -313,7 +313,7 @@
           {% include 'partials/wind_gauge.html' %}
         {% endwith %}
         <p class="chart-wind-caption small" hidden>Wind at the hut</p>
-        <div class="course-map" data-base-tile-url="{{ course_chart.course_chart_tile_url }}" data-overlay-tile-url="{{ course_chart.course_chart_overlay_url }}" data-all-marks='{{ marks_data|tojson }}' data-course-marks='{{ (course.marks if course_shown else [])|tojson }}' data-wind-direction="{{ analysis_twd if analysis_twd is not none else '' }}" data-start-finish-mark="{{ course_chart.start_finish_mark }}" data-bridge-lat="{{ course_chart.bridge_window_lat }}" data-bridge-lon="{{ course_chart.bridge_window_lon }}" data-start-shore-label="{{ course_chart.start_shore_label }}" data-start-shore-short-label="{{ course_chart.start_shore_short_label }}" data-line-seaward-lat="{{ course_chart.line_seaward_lat }}" data-line-seaward-lon="{{ course_chart.line_seaward_lon }}" data-line-shore-lat="{{ course_chart.line_shore_lat }}" data-line-shore-lon="{{ course_chart.line_shore_lon }}" data-line-seaward-label="{{ course_chart.line_seaward_label }}" data-line-shore-label="{{ course_chart.line_shore_label }}" data-shortened="{{ 1 if course_shortened else 0 }}"></div>
+        <div class="course-map" data-base-tile-url="{{ course_chart.course_chart_tile_url }}" data-overlay-tile-url="{{ course_chart.course_chart_overlay_url }}" data-all-marks='{{ marks_data|tojson }}' data-course-marks='{{ (course.marks if course_shown else [])|tojson }}' data-wind-direction="{{ analysis_twd if analysis_twd is not none else '' }}" data-start-finish-mark="{{ course_chart.start_finish_mark }}" data-route-ends='{{ (course_chart.route_ends or {})|tojson }}' data-bridge-lat="{{ course_chart.bridge_window_lat }}" data-bridge-lon="{{ course_chart.bridge_window_lon }}" data-start-shore-label="{{ course_chart.start_shore_label }}" data-start-shore-short-label="{{ course_chart.start_shore_short_label }}" data-line-seaward-lat="{{ course_chart.line_seaward_lat }}" data-line-seaward-lon="{{ course_chart.line_seaward_lon }}" data-line-shore-lat="{{ course_chart.line_shore_lat }}" data-line-shore-lon="{{ course_chart.line_shore_lon }}" data-line-seaward-label="{{ course_chart.line_seaward_label }}" data-line-shore-label="{{ course_chart.line_shore_label }}" data-shortened="{{ 1 if course_shortened else 0 }}"></div>
         <p class="small muted course-map-message"></p>
         {# One boat, at the moment the chart is showing. Filled in and kept up to
            date by static/race_replay.js; what it may say about a boat comes from
@@ -408,7 +408,7 @@
     <h3>Course chart</h3>
     {% if wind_record %}<p class="small muted">Wind shown is the average over the race ({{ '%.0f°T'|format(wind_record.twd) if wind_record.twd is not none else '—' }}), not the wind now.</p>{% endif %}
       <div class="course-map-wrap">
-        <div class="course-map" data-base-tile-url="{{ course_chart.course_chart_tile_url }}" data-overlay-tile-url="{{ course_chart.course_chart_overlay_url }}" data-all-marks='{{ marks_data|tojson }}' data-course-marks='{{ (course.marks if course_shown else [])|tojson }}' data-wind-direction="{{ analysis_twd if analysis_twd is not none else '' }}" data-start-finish-mark="{{ course_chart.start_finish_mark }}" data-bridge-lat="{{ course_chart.bridge_window_lat }}" data-bridge-lon="{{ course_chart.bridge_window_lon }}" data-start-shore-label="{{ course_chart.start_shore_label }}" data-start-shore-short-label="{{ course_chart.start_shore_short_label }}" data-line-seaward-lat="{{ course_chart.line_seaward_lat }}" data-line-seaward-lon="{{ course_chart.line_seaward_lon }}" data-line-shore-lat="{{ course_chart.line_shore_lat }}" data-line-shore-lon="{{ course_chart.line_shore_lon }}" data-line-seaward-label="{{ course_chart.line_seaward_label }}" data-line-shore-label="{{ course_chart.line_shore_label }}" data-shortened="{{ 1 if course_shortened else 0 }}"></div>
+        <div class="course-map" data-base-tile-url="{{ course_chart.course_chart_tile_url }}" data-overlay-tile-url="{{ course_chart.course_chart_overlay_url }}" data-all-marks='{{ marks_data|tojson }}' data-course-marks='{{ (course.marks if course_shown else [])|tojson }}' data-wind-direction="{{ analysis_twd if analysis_twd is not none else '' }}" data-start-finish-mark="{{ course_chart.start_finish_mark }}" data-route-ends='{{ (course_chart.route_ends or {})|tojson }}' data-bridge-lat="{{ course_chart.bridge_window_lat }}" data-bridge-lon="{{ course_chart.bridge_window_lon }}" data-start-shore-label="{{ course_chart.start_shore_label }}" data-start-shore-short-label="{{ course_chart.start_shore_short_label }}" data-line-seaward-lat="{{ course_chart.line_seaward_lat }}" data-line-seaward-lon="{{ course_chart.line_seaward_lon }}" data-line-shore-lat="{{ course_chart.line_shore_lat }}" data-line-shore-lon="{{ course_chart.line_shore_lon }}" data-line-seaward-label="{{ course_chart.line_seaward_label }}" data-line-shore-label="{{ course_chart.line_shore_label }}" data-shortened="{{ 1 if course_shortened else 0 }}"></div>
         <p class="small muted course-map-message"></p>
       </div>
   {% endif %}
@@ -452,7 +452,7 @@
       Shape: <strong id="publicShape">{{ course_analysis.upwind_legs }} upwind · {{ course_analysis.reach_legs }} reach · {{ course_analysis.downwind_legs }} downwind</strong> ·
       Sail changes: <strong id="publicSailChanges">{{ course_analysis.sail_changes }}</strong>
     </div>
-    <table class="stack-table" id="publicLegAnalysisTable" data-custom="{{ 1 if is_custom_course else 0 }}" data-marks='{{ course.marks|tojson }}' data-api="{% if is_custom_course %}{{ url_for('api_custom_leg_analysis') }}{% else %}{{ url_for('api_course_leg_analysis', course_no=course.course_no) }}{% endif %}">
+    <table class="stack-table" id="publicLegAnalysisTable" data-race-id="{{ race.id }}" data-custom="{{ 1 if is_custom_course else 0 }}" data-marks='{{ course.marks|tojson }}' data-api="{% if is_custom_course %}{{ url_for('api_custom_leg_analysis') }}{% else %}{{ url_for('api_course_leg_analysis', course_no=course.course_no) }}{% endif %}">
       <thead><tr><th>Leg</th><th>Distance</th><th>Bearing</th><th>TWA</th><th>Side</th><th>Sail</th><th>Target</th><th>Time</th><th>Point</th></tr></thead>
       <tbody>
         {% for leg in legs %}
@@ -717,12 +717,14 @@ document.addEventListener('click', (ev) => {
     const polar = polarSelect ? polarSelect.value : {{ selected_polar|tojson }};
     let data;
     if (table.dataset.custom === '1') {
-      const res = await fetch(table.dataset.api, {method: 'POST', headers: {'Content-Type':'application/json','Accept':'application/json'}, body: JSON.stringify({use_live:true, polar_file:polar, marks: JSON.parse(table.dataset.marks || '[]')})});
+      const res = await fetch(table.dataset.api, {method: 'POST', headers: {'Content-Type':'application/json','Accept':'application/json'}, body: JSON.stringify({use_live:true, polar_file:polar, marks: JSON.parse(table.dataset.marks || '[]'), race_id: table.dataset.raceId})});
       data = await res.json();
     } else {
       const url = new URL(table.dataset.api, window.location.href);
       url.searchParams.set('use_live', '1');
       url.searchParams.set('polar_file', polar);
+      // Which race: its own start and finish lines, not the club's usual ones.
+      url.searchParams.set('race_id', table.dataset.raceId || '');
       const res = await fetch(url, {headers:{'Accept':'application/json'}});
       data = await res.json();
     }

@@ -40,6 +40,14 @@ def make_race(finish_line_key=None):
             return int(cur.lastrowid)
 
 
+def made_up(race_id):
+    """A made-up course chooses its lines; a fixed one is sailed on its own."""
+    from core.raceadmin import set_custom_course
+    with ro.app.app_context():
+        with ro.get_db() as db:
+            set_custom_course(db, race(race_id), [{"mark": "1", "rounding": "port"}], actor="test")
+
+
 def race(race_id):
     with ro.app.app_context():
         return ro.get_race(race_id)
@@ -132,13 +140,22 @@ class TestTheChartIsToldWhichLine:
 
 class TestThePage:
     def test_the_course_tab_offers_the_choice(self, logged_in_client):
+        """For a made-up course: a fixed course comes with its own lines."""
         race_id = make_race(None)
+        made_up(race_id)
         html = logged_in_client.get(f"/admin/race/{race_id}").get_data(as_text=True)
         assert 'name="finish_line_key"' in html
         assert "ISORA" in html
 
     def test_choosing_it_is_saved(self, logged_in_client, csrf_post):
+        """Before the gun: a race already started keeps the lines it was sailed on."""
         race_id = make_race(None)
+        later = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(NOW + 7200))
+        with ro.app.app_context():
+            with ro.get_db() as db:
+                db.execute("UPDATE races SET start_time = ? WHERE id = ?", (later, race_id))
+                db.commit()
+        made_up(race_id)
         csrf_post(f"/race/{race_id}/update", {"name": "ISORA", "course_no": "1",
                                               "finish_line_key": "isora_plas_heli"})
         assert track.race_finish_line_key(race(race_id)) == "isora_plas_heli"
@@ -174,35 +191,36 @@ class TestTheLastMarkIsCrossedNotRounded:
 
     def test_a_club_course_ending_at_o_is_not_given_another_o(self, client, monkeypatch):
         seq = self.sequence(make_race(None), ["1", "2", "O"], monkeypatch)
-        assert seq == ["1", "2", "O"]
+        assert seq == ["1", "2", "FINISH"], "O is the line here, crossed at its centre"
 
     def test_a_club_course_ending_elsewhere_still_reaches_the_line(self, client,
                                                                    monkeypatch):
         """A shortened course ends at the shorten mark and must still sail to O."""
         seq = self.sequence(make_race(None), ["1", "2"], monkeypatch)
-        assert seq == ["1", "2", "O"]
+        assert seq == ["1", "2", "FINISH"]
 
     def test_an_isora_course_ending_at_f_is_not_given_another_mark(self, client,
                                                                    monkeypatch):
         """The reported case: F is the last mark and is crossed, not rounded."""
         seq = self.sequence(make_race("isora_plas_heli"), ["1", "2", "F"], monkeypatch)
-        assert seq == ["1", "2", "F"]
+        assert seq == ["1", "2", "FINISH"], "F is the line here, not a mark to round first"
 
     def test_an_isora_course_reaches_f_and_not_o(self, client, monkeypatch):
         """The line to sail to is the one the race finishes on."""
         seq = self.sequence(make_race("isora_plas_heli"), ["1", "2"], monkeypatch)
-        assert seq == ["1", "2", "F"]
+        assert seq == ["1", "2", "FINISH"]
 
     def test_an_isora_course_still_rounds_o_when_it_is_mid_course(self, client,
                                                                   monkeypatch):
         """O is an ordinary rounding mark on a course that does not finish there."""
         seq = self.sequence(make_race("isora_plas_heli"), ["O", "2"], monkeypatch)
-        assert seq == ["O", "2", "F"]
+        assert seq == ["O", "2", "FINISH"]
 
     def test_the_finish_element_sits_on_the_line(self, client, monkeypatch):
         monkeypatch.setattr(track, "_effective_course", lambda r: {
             "marks": [{"mark": "1", "rounding": "port"}]})
         r = race(make_race("isora_plas_heli"))
         seq = track.course_rounding_sequence(r)
-        seaward = track.race_finish_line_points(r)[0]
-        assert (seq[-1]["lat"], seq[-1]["lon"]) == seaward
+        (s_lat, s_lon), (h_lat, h_lon) = track.race_finish_line_points(r)
+        # The centre of the race's own line -- the ISORA one, not the club's.
+        assert (seq[-1]["lat"], seq[-1]["lon"]) == pytest.approx(((s_lat + h_lat) / 2, (s_lon + h_lon) / 2))

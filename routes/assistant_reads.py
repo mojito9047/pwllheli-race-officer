@@ -639,14 +639,25 @@ def suggest_course(resolved: Dict[str, Any]) -> str:
     shape = resolved.get("shape") or "any"
     path, polar_rows, sail_chart, which = _polar_and_chart(resolved.get("boat"),
                                                            resolved.get("race_polar", ""))
+    # Designed for the race being talked about: timed on that race's own lines.
+    ends = None
+    if resolved.get("race_id_for_course"):
+        from core.courses import race_line_ends
+        from core.races import get_race
+        race = get_race(int(resolved["race_id_for_course"]))
+        ends = race_line_ends(race) if race is not None else None
     found = suggest_made_up_courses(twd, tws, target, polar_rows, sail_chart, shape=shape,
-                                    start=resolved.get("race_start_mark") or None)
+                                    start=resolved.get("race_start_mark") or None, ends=ends)
     if not found:
         return (f"No {shape.replace('_', '-')} course from the club's marks comes near "
                 f"{round(target)} minutes in {round(twd)}°T {tws:.1f} kn.")
     said = []
     for n, item in enumerate(found, 1):
         course = course_from_sequence(item["sequence"])
+        if ends is not None:
+            # The card is the time that was quoted: the same lines, or they differ.
+            from core.courses import with_race_line_ends
+            course = with_race_line_ends(course, race)
         analysis = analyse_course_with_wind(course, twd, tws, path)
         minutes = analysis.get("predicted_minutes") or item["minutes"]
         _offer(course_card(item["sequence"], analysis, twd, tws, path.stem, item["laps"]))

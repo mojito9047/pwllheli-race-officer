@@ -3463,6 +3463,16 @@ def api_course_mark_payload(item: Dict[str, Any], marks: Optional[Dict[str, Any]
 
 def api_expanded_course_point_payload(point: Dict[str, Any], marks: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Return one physical course point after compound-mark expansion."""
+    if point.get("virtual"):
+        # The centre of the start or finish line: a place, not a mark.
+        # Same keys as a mark's payload, so a client that walks the points works.
+        return {"code": point["mark"], "display": point.get("display_mark"),
+                "name": point.get("display_mark"), "lat": point["lat"], "lon": point["lon"],
+                "lat_text": "", "lon_text": "", "buoy": "", "top_mark": "",
+                "rounding": point.get("rounding", ""), "token": point["mark"],
+                "parent_mark": point["mark"], "parent_display": point.get("display_mark"),
+                "sequence_mark": point["mark"], "sequence_display": point.get("display_mark"),
+                "is_compound_component": False, "waypoint": False, "line_centre": True}
     code = str(point.get("mark", "")).strip().upper()
     rounding = str(point.get("rounding") or "")
     parent = str(point.get("parent_mark") or code).strip().upper()
@@ -3475,6 +3485,31 @@ def api_expanded_course_point_payload(point: Dict[str, Any], marks: Optional[Dic
     return payload
 
 
+def api_expanded_points_payload(course: Dict[str, Any], marks: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The route points a client draws, ending at the course's last mark.
+
+    The course runs on to the centre of its finish line (expand_course_points),
+    but that point is not given here: it is ``finish``, and the last leg in
+    ``legs`` runs to it with ``"finish": true``. That is the shape this API has
+    always given a shortened course, now given every course -- so an app that
+    already draws a shortened course's run to the finish (the Mojito RTC
+    calculator appends it from ``sailed.finish``) draws every course's correctly,
+    with no change, and none gets the finish twice.
+    """
+    return [api_expanded_course_point_payload(point, marks=marks)
+            for point in expand_course_points(course)
+            if not (point.get("virtual") and point.get("mark") == "FINISH")]
+
+
+def api_finish_point_payload(course: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Where the course finishes: the centre of its finish line, or None."""
+    at = course.get("finish_point")
+    if not at:
+        return None
+    return {"lat": round(float(at[0]), 7), "lon": round(float(at[1]), 7),
+            "description": "Middle of the finish line"}
+
+
 def api_course_legs_payload(course: Dict[str, Any], marks: Dict[str, Any]) -> List[Dict[str, Any]]:
     """The legs of a course in the external API's shape.
 
@@ -3483,17 +3518,24 @@ def api_course_legs_payload(course: Dict[str, Any], marks: Dict[str, Any]) -> Li
     """
     legs = []
     for leg in course_legs(course, marks=marks):
-        legs.append({
+        # The last leg runs in to the centre of the finish line (expand_course_points):
+        # a place, not a mark, so it names no mark and says it is the finish -- the
+        # shape this payload always gave a shortened course's run in.
+        finish = leg.get("to_mark") == "FINISH"
+        item = {
             "from": leg.get("from"),
             "to": leg.get("to"),
             "from_mark": leg.get("from_mark"),
-            "to_mark": leg.get("to_mark"),
+            "to_mark": None if finish else leg.get("to_mark"),
             "from_parent_mark": leg.get("from_parent_mark"),
-            "to_parent_mark": leg.get("to_parent_mark"),
-            "to_rounding": leg.get("to_rounding", ""),
+            "to_parent_mark": None if finish else leg.get("to_parent_mark"),
+            "to_rounding": "" if finish else leg.get("to_rounding", ""),
             "distance_nm": round(float(leg["distance_nm"]), 3) if leg.get("distance_nm") is not None else None,
             "bearing_deg": round(float(leg["bearing_deg"]), 1) if leg.get("bearing_deg") is not None else None,
-        })
+        }
+        if finish:
+            item["finish"] = True
+        legs.append(item)
     return legs
 
 
@@ -3522,7 +3564,7 @@ def current_race_course_payload(race: sqlite3.Row) -> Dict[str, Any]:
     # mark corrected since does not move the buoys under a race already run.
     at_marks = track.race_marks(race)
     course_marks = [api_course_mark_payload(item, marks=at_marks) for item in course.get("marks", [])]
-    expanded_points = [api_expanded_course_point_payload(point, marks=at_marks) for point in expand_course_points(course)]
+    expanded_points = api_expanded_points_payload(course, at_marks)
     legs = api_course_legs_payload(course, at_marks)
 
     # What the race officer has decided, which the course above cannot say by
@@ -3553,34 +3595,10 @@ def current_race_course_payload(race: sqlite3.Row) -> Dict[str, Any]:
                 "time": str(row_get(race, "shortened_at_time", "") or ""),
             }
     sailed_legs = api_course_legs_payload(sailed_course, at_marks)
-    finish_point = None
-    if shortened_at:
-        # After the last rounding a shortened fleet goes straight to the finish
-        # line, and that leg is not in the course: the chart draws it dashed to
-        # the middle of the line, so this is the same point. The line is the
-        # race's own, at the race's own mark positions -- the one GPS finish
-        # detection uses -- so a race with a non-standard line is measured to it.
-        line = track.race_finish_line_points(race)
-        last = sailed_legs[-1] if sailed_legs else None
-        last_mark = at_marks.get(str((last or {}).get("to_mark") or "").strip().upper()) or {}
-        if line and last_mark.get("lat") is not None and last_mark.get("lon") is not None:
-            (s_lat, s_lon), (h_lat, h_lon) = line
-            f_lat, f_lon = (s_lat + h_lat) / 2.0, (s_lon + h_lon) / 2.0
-            m_lat, m_lon = float(last_mark["lat"]), float(last_mark["lon"])
-            finish_point = {"lat": round(f_lat, 7), "lon": round(f_lon, 7),
-                            "description": "Middle of the finish line"}
-            sailed_legs.append({
-                "from": last.get("to"),
-                "to": "Finish",
-                "from_mark": last.get("to_mark"),
-                "to_mark": None,
-                "from_parent_mark": last.get("to_parent_mark"),
-                "to_parent_mark": None,
-                "to_rounding": "",
-                "distance_nm": round(float(haversine_nm(m_lat, m_lon, f_lat, f_lon)), 3),
-                "bearing_deg": round(float(bearing_deg(m_lat, m_lon, f_lat, f_lon)), 1),
-                "finish": True,
-            })
+    # Every course finishes at the centre of its finish line -- the race's own,
+    # as it stood for this race -- and its last leg runs there. Given for every
+    # course, not only a shortened one as it used to be.
+    finish_point = api_finish_point_payload(sailed_course)
     sailed_length = sum(leg["distance_nm"] for leg in sailed_legs if leg.get("distance_nm") is not None)
 
     return {
@@ -3624,20 +3642,22 @@ def current_race_course_payload(race: sqlite3.Row) -> Dict[str, Any]:
             "marks": course_marks,
             "expanded_marks": expanded_points,
             "legs": legs,
+            # The centre of the finish line, where the last leg in `legs` ends.
+            "finish": api_finish_point_payload(course),
             "laps": int(course.get("laps") or 1),
             "shortened": shortened_at is not None,
             # Index into course.marks above: the last mark rounded.
             "shortened_at": shortened_at,
             # The course as the fleet is sailing it now. The same as the course
-            # above until it is shortened; then cut at the shorten mark, with a
-            # final leg to the finish flagged "finish": true. Read this for the
-            # route; read the course above for what was set.
+            # above until it is shortened; then cut at the shorten mark. Either
+            # way the last leg runs to `finish`, the centre of the finish line,
+            # flagged "finish": true. Read this for the route; read the course
+            # above for what was set.
             "sailed": {
                 "sequence_text": course_sequence_text(sailed_course),
                 "length_nm": round(sailed_length, 2) if sailed_legs else None,
                 "marks": [api_course_mark_payload(item, marks=at_marks) for item in sailed_course.get("marks", [])],
-                "expanded_marks": [api_expanded_course_point_payload(point, marks=at_marks)
-                                   for point in expand_course_points(sailed_course)],
+                "expanded_marks": api_expanded_points_payload(sailed_course, at_marks),
                 "legs": sailed_legs,
                 "finish": finish_point,
             },

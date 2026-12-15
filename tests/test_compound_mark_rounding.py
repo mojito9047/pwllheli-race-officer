@@ -52,7 +52,7 @@ def sequence(race_id, marks, monkeypatch):
 class TestTheCompoundMarkIsActuallyRounded:
     def test_a_course_to_the_gwylans_asks_for_both_corners(self, client, monkeypatch):
         seq = sequence(make_race(None), ["1", "Y", "O"], monkeypatch)
-        assert seq == ["1", "YA", "YB", "O"], (
+        assert seq == ["1", "YA", "YB", "FINISH"], (
             "Y carries no position; it has to expand to its corners or the walk "
             "asks for nothing at the Gwylans"
         )
@@ -97,7 +97,7 @@ class TestItAgreesWithTheChart:
         walk = [s["code"] for s in track.course_rounding_sequence(race(make_race(None)))]
         # the chart's points, minus the leading start, minus anything unpositioned
         drawn = [p["mark"] for p in expand_course_points(course)[1:]
-                 if (appstate.MARKS.get(p["mark"]) or {}).get("lat") is not None]
+                 if p.get("virtual") or (appstate.MARKS.get(p["mark"]) or {}).get("lat") is not None]
         assert walk == drawn, "the chart and the GPS walk are sailing different courses"
 
     def test_a_starboard_rounding_takes_the_corners_in_the_other_order(self, client, monkeypatch):

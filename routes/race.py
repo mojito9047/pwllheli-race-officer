@@ -118,6 +118,17 @@ video_runtime_status = _app.video_runtime_status
 weather_runtime_status = _app.weather_runtime_status
 
 
+
+def fixed_course_line_names() -> dict:
+    """{course_no: {"start": name, "finish": name}} for every fixed course."""
+    out = {}
+    for course in appstate.COURSES or []:
+        start, finish = lines.course_line_keys(course)
+        s_line = lines.line_by_key(start) or lines.default_start_line() or {}
+        f_line = lines.line_by_key(finish) or lines.default_finish_line() or {}
+        out[str(course.get("course_no"))] = {"start": s_line.get("name", ""), "finish": f_line.get("name", "")}
+    return out
+
 @app.route("/admin/race/current")
 def current_race_sheet():
     """Redirect the race officer to the current race sheet."""
@@ -229,6 +240,15 @@ def race_detail(race_id: int):
         marks_data=track.race_marks(race), mark_names=selectable_mark_names(),
         finish_lines=track.finish_lines(), race_finish_line_key=track.race_finish_line_key(race),
         race_start_line_key=track.race_start_line_key(race),
+        # A fixed course comes with its lines; the tab shows them rather than
+        # offering a choice, and follows the course list as it changes.
+        fixed_course_lines=fixed_course_line_names(),
+        # Once started, a race shows the lines it was sailed on, which saving
+        # will not change -- even where they are not its course's own.
+        sailed_lines=({"start": (lines.race_start_line(race) or {}).get("name", ""),
+                       "finish": (lines.race_finish_line(race) or {}).get("name", "")}
+                      if race["start_time"] and str(race["start_time"]) <= datetime.now().isoformat(timespec="seconds")
+                      else None),
         # A line with no camera gets no clips (core.lines); the sheet says why
         # rather than leaving "clip pending" for ever.
         no_start_camera=lines.no_camera_reason(race, "start"),

@@ -1020,16 +1020,20 @@ test does not save you, because that measures against the *infinite* line and is
 perfectly content; only the segment bound refuses the crossing. That is exactly what
 happened on an ISORA night race: the third boat to finish got no automatic finish.
 
-So each line projects its seaward end outward, by `seaward_extension_m` in
-`data/start_finish.json`:
+So each line projects its ends outward — `seaward_extension_m` and
+`shore_extension_m` in `data/start_finish.json`, set per end on **Marks & lines**:
 
 | line | extension | line length | used for detection |
 |------|-----------|-------------|--------------------|
 | Pwllheli SC — Bridge window to ODM | 150 m | 347 m | 497 m |
 | ISORA — Fairway Buoy to Plas Heli | 250 m | 1510 m | 1760 m |
 
-Only the seaward end. Extending the shore end would project the line inland over the
-harbour wall and cover nothing that can move.
+On these two lines only the seaward end is extended: their shore ends are fixed
+points, and extending one would project the line inland over the harbour wall and
+cover nothing that can move. An end left unset follows that rule — 150 m past an end
+on a mark, none past a fixed point — so a line laid between **two buoys** is extended
+at both ends, since either can swing. Each extension is measured from the true end,
+so neither lengthens the other.
 
 **Why this is safe.** The extension is *collinear*, so the infinite line is unchanged and
 the finishing-direction test cannot be affected by it. And a finish still requires every

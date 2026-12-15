@@ -45,7 +45,10 @@ One entry per mark, keyed by the code the club uses on its course boards (`O`, `
 ### `courses.json`: fixed courses
 
 The club's course card, each course a list of marks with a rounding side, and the
-wind band it is set for. A club that sets every course on the day can leave the list
+wind band it is set for. A fixed course is sailed on the club's usual start and
+finish lines unless it names its own — `"start_line": "<key>"` and
+`"finish_line": "<key>"`, keys from `start_finish.json` — and a race on it cannot
+choose others. A club that sets every course on the day can leave the list
 empty: every race is then a **made-up course**, built on the race page or suggested
 by the Virtual Race Officer for the wind and the time available.
 
@@ -74,13 +77,16 @@ writes this file. What it writes:
   **point** with its own `lat`/`lon`, which keeps a `position_history` when it is
   moved, so races already sailed are drawn and scored against where it was.
 - `default_start` / `default_finish` mark the club's usual lines; exactly one of
-  each. Courses are measured from the usual start's seaward mark, and each race can
+  each. Every course runs from the centre of its start line to the centre of its
+  finish line, and each race can
   choose its own start and finish line.
 - `camera` and `weather_station` name the device at that line. A race starting or
   finishing on a line with no camera gets no clip for it. There is one of each
   today; the lists exist so a second can be sited at another line later.
-- `seaward_extension_m` lets a boat that passes inside a buoy that has swung still
-  be finished.
+- `seaward_extension_m` and `shore_extension_m` are how far past each end a finish
+  crossing still counts, so a boat that passes inside a buoy that has swung is still
+  finished. Left out, an end on a mark gets 150 m and an end on a fixed point none —
+  so a line laid between two buoys is extended at both ends.
 
 **Files written before the editor** describe the same thing as a `start_line`
 block, a `finish_lines` list and a `bridge_window` block. They are read exactly as

@@ -31,7 +31,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 
-from core import track
+from core import lines, track
 from core.boats import find_boat_ratings, insert_boat_from_listings
 from core.courses import (apply_course_shortening, custom_course_from_race,
                           validate_course_sequence_json)
@@ -1065,6 +1065,7 @@ def _read(name: str, arguments: dict, context: CommandContext) -> str:
         race = get_race(int(context.current_race_id))
         if race is not None:
             resolved["race_start_mark"] = track.race_start_mark(race)
+            resolved["race_id_for_course"] = int(race["id"])
     try:
         return str(_execute(answer.intent, resolved, current_actor()).get("message") or "")
     except RaceValidationError as exc:
@@ -1889,6 +1890,9 @@ def _execute(intent: str, resolved: dict, actor: str) -> dict:
         race_id = int(resolved["race_id"])
         with get_db() as db:
             race = get_race(race_id)
+            # Taken before anything moves: clearing a made-up course below already
+            # puts the race back on its fixed course's lines.
+            lines_before = (lines.race_start_line_key(race), lines.race_finish_line_key(race))
             if resolved.get("course_chosen") and custom_course_from_race(race):
                 # The race sheet's own course change does both: the number, and the
                 # made-up course cleared. The Course & start save keeps a made-up
@@ -1917,6 +1921,14 @@ def _execute(intent: str, resolved: dict, actor: str) -> dict:
                 bits.append(sailing)
             else:
                 bits.append(f"but the course could NOT be changed -- it is still {sailing}")
+        # A fixed course comes with its lines, so choosing one can move them -- an
+        # ISORA race put on course 1 now finishes on the club line. Never quietly:
+        # a finish line nobody knows about is a finish nobody sees happen.
+        lines_after = (lines.race_start_line_key(race), lines.race_finish_line_key(race))
+        if lines_after[0] != lines_before[0]:
+            bits.append(f"now starting on the {(lines.line_by_key(lines_after[0]) or {}).get('name', 'usual line')}")
+        if lines_after[1] != lines_before[1]:
+            bits.append(f"now finishing on the {(lines.line_by_key(lines_after[1]) or {}).get('name', 'usual line')}")
         if resolved.get("series_name"):
             bits.append(f"series {resolved['series_name']}")
         if resolved.get("polar_label"):

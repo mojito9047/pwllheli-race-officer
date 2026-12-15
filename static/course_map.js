@@ -71,11 +71,29 @@
   // course geometry. Compound marks such as Y/A are expanded into their
   // physical corner points so the chart matches the leg analysis while
   // course-board text remains compact.
-  function routePoints(allMarks, courseMarks, startMark) {
+  // Where the route starts and finishes: the centres of the race's start and
+  // finish lines (data-route-ends), the same ends the server measures the legs
+  // and walks the roundings between. Null where the page does not say.
+  function routeEnds(container) {
+    const ends = parseJson(container && container.dataset.routeEnds, {}) || {};
+    const at = p => (Array.isArray(p) && validLatLon({lat: p[0], lon: p[1]})) ? {lat: p[0], lon: p[1]} : null;
+    return {start: at(ends.start), finish: at(ends.finish),
+            finishMarks: (ends.finish_marks || []).map(m => String(m).toUpperCase())};
+  }
+
+  function routePoints(allMarks, courseMarks, startMark, container) {
     const route = [];
-    const startCode = startMark || MARK_START;
-    const start = allMarks[startCode];
-    if (validLatLon(start)) route.push({mark: startCode, label: markDisplayCode(allMarks, startCode), rounding: 'start', lat: start.lat, lon: start.lon, meta: start});
+    const ends = routeEnds(container);
+    // A line centre is a place, not a mark: it is drawn as the end of the route
+    // and gets no marker of its own (see `virtual` where markers are drawn).
+    if (ends.start) {
+      route.push({mark: 'START', label: 'Start', rounding: 'start', lat: ends.start.lat, lon: ends.start.lon,
+                  virtual: true, meta: {name: 'Centre of the start line'}});
+    } else {
+      const startCode = startMark || MARK_START;
+      const start = allMarks[startCode];
+      if (validLatLon(start)) route.push({mark: startCode, label: markDisplayCode(allMarks, startCode), rounding: 'start', lat: start.lat, lon: start.lon, meta: start});
+    }
     (courseMarks || []).map(normaliseMark).filter(Boolean).forEach((m) => {
       // A waypoint bends the leg and is not rounded. Taken from the mark record
       // rather than from the saved rounding, so a course stored before the mark
@@ -114,6 +132,19 @@
         }
       });
     });
+    if (ends.finish) {
+      // A last mark that is one of the finish line's buoys is the line itself:
+      // boats finish by crossing it there, so the route ends at the line's centre.
+      const last = route.length > 1 ? route[route.length - 1].parentMark : '';
+      if (last && ends.finishMarks.includes(String(last).toUpperCase())) {
+        while (route.length > 1 && route[route.length - 1].parentMark === last) route.pop();
+      }
+      // A shortened course draws its own dashed leg in to the finish.
+      if (!(container && container.dataset.shortened === '1')) {
+        route.push({mark: 'FINISH', label: 'Finish', rounding: 'finish', lat: ends.finish.lat, lon: ends.finish.lon,
+                    virtual: true, meta: {name: 'Centre of the finish line'}});
+      }
+    }
     return route;
   }
 
@@ -306,7 +337,7 @@
     state.layers.forEach(layer => state.map.removeLayer(layer));
     state.layers = [];
 
-    const route = routePoints(allMarks, courseMarks, startMarkOf(container));
+    const route = routePoints(allMarks, courseMarks, startMarkOf(container), container);
     const known = allKnownPoints(allMarks);
     const startFinish = startFinishPoints(container, allMarks);
     const separateFinish = finishLinePoints(container);
@@ -388,8 +419,8 @@
       // A waypoint exists to bend the leg round a headland. It is not a mark, it is
       // not on the course board, and drawing a labelled circle for it would put a
       // mark on the chart that nobody is being asked to round. The bend speaks for
-      // itself.
-      if (p.waypoint) return;
+      // itself. Nor for the centre of a line, where the route starts or ends.
+      if (p.waypoint || p.virtual) return;
       const cls = segmentClass(p.rounding);
       const icon = L.divIcon({
         className: `course-map-mark course-map-mark-route ${cls}`,
@@ -424,9 +455,11 @@
     // and boats proceed directly to the finish line. Draw that final leg as a
     // dashed line to the middle of the start/finish line so the chart matches
     // the "→ Finish" shown in the course sequence.
-    if (container.dataset.shortened === '1' && startFinish && route.length) {
+    const finishCentre = routeEnds(container).finish;
+    if (container.dataset.shortened === '1' && (finishCentre || startFinish) && route.length) {
       const last = route[route.length - 1];
-      const target = pointAlong(startFinish.shore, startFinish.seaward, 0.5);
+      // The centre of the race's finish line, which is not always the start line.
+      const target = finishCentre || pointAlong(startFinish.shore, startFinish.seaward, 0.5);
       const line = L.polyline([[last.lat, last.lon], [target.lat, target.lon]], {color: '#111827', weight: 2.2, opacity: 0.7, dashArray: '7 5'}).addTo(state.map);
       state.layers.push(line);
       const pos = pointAlong(last, target, 0.56);
@@ -534,7 +567,7 @@
 
   // SVG fallback for offline/test environments without Leaflet or web tiles.
   function makeSvgMap(container, allMarks, courseMarks) {
-    const route = routePoints(allMarks, courseMarks, startMarkOf(container));
+    const route = routePoints(allMarks, courseMarks, startMarkOf(container), container);
     const known = allKnownPoints(allMarks);
     const startFinish = startFinishPoints(container, allMarks);
     const fit = route.length ? route.slice() : known.slice();
@@ -584,9 +617,10 @@
     }
     // Shortened-course final leg: dashed line from the shorten mark to the
     // middle of the start/finish line (see the Leaflet renderer above).
-    if (container.dataset.shortened === '1' && startFinish && route.length) {
+    const svgFinish = routeEnds(container).finish;
+    if (container.dataset.shortened === '1' && (svgFinish || startFinish) && route.length) {
       const last = route[route.length - 1];
-      const target = pointAlong(startFinish.shore, startFinish.seaward, 0.5);
+      const target = svgFinish || pointAlong(startFinish.shore, startFinish.seaward, 0.5);
       const a = projectPoint(last, bounds, width, height, pad);
       const b = projectPoint(target, bounds, width, height, pad);
       const bearing = bearingDegrees(last, target);
@@ -602,6 +636,7 @@
       parts.push(`<text x="${width - 150}" y="22" fill="#7c2d12" font-size="13" font-weight="700">Wind from ${norm360(twd).toFixed(0)}°T</text>`);
     }
     route.forEach(p => {
+      if (p.virtual) return;
       const q = projectPoint(p, bounds, width, height, pad);
       parts.push(`<circle cx="${q.x}" cy="${q.y}" r="11" fill="#fde047" stroke="${segmentColour(p.rounding)}" stroke-width="3"/>`);
       parts.push(`<text x="${q.x}" y="${q.y + 4}" text-anchor="middle" fill="#0f172a" font-size="13" font-weight="800">${escapeHtml(p.label || p.mark)}</text>`);

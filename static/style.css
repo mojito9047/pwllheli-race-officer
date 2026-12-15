@@ -3807,10 +3807,12 @@ dialog.public-settings { width: min(26rem, calc(100vw - 2rem)); }
 .ml-line-form label.checkbox { display: flex; gap: 6px; align-items: center; }
 .ml-ends, .ml-devices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .ml-end-fields { border: 1px solid var(--line); padding: 8px 10px; margin: 0; display: grid; gap: 6px; }
-.ml-usual { display: flex; gap: 18px; flex-wrap: wrap; }
+.ml-usual { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ml-line-form label.checkbox-card { gap: 10px; cursor: pointer; }
+.ml-line-form .checkbox-card input[type="radio"] { width: auto; margin-top: 3px; }
 .ml-note { border-left: 3px solid #f79009; padding-left: 8px; }
 .ml-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
 @media (max-width: 760px) {
-  .ml-lines, .ml-ends, .ml-devices { grid-template-columns: 1fr; }
+  .ml-lines, .ml-ends, .ml-devices, .ml-usual { grid-template-columns: 1fr; }
   .marks-lines .ml-map { height: 20rem; }
 }

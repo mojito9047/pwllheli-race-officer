@@ -381,7 +381,7 @@ class TestCourseProgress:
         with ro.get_db() as db:
             race = db.execute("SELECT * FROM races WHERE id = ?", (race_id,)).fetchone()
         seq = track.course_rounding_sequence(race)
-        assert seq[-1]["code"] == "O" and any(m["code"] == "O" for m in seq[:-1])  # O reused mid-course
+        assert seq[-1]["code"] == "FINISH" and any(m["code"] == "O" for m in seq[:-1])  # O reused mid-course
         # Only round the marks up to and including the FIRST O, no final crossing.
         first_o = next(i for i, m in enumerate(seq) if m["code"] == "O")
         t = ro.race_first_start_dt(race).timestamp() + track.MIN_FINISH_ELAPSED_S + 30
@@ -411,7 +411,7 @@ class TestCourseProgress:
         with ro.get_db() as db:
             race = db.execute("SELECT * FROM races WHERE id = ?", (race_id,)).fetchone()
         seq = track.course_rounding_sequence(race)
-        assert [m["code"] for m in seq] == ["7", "F", "O", "1", "O"]  # truncated + finish O
+        assert [m["code"] for m in seq] == ["7", "F", "O", "1", "FINISH"]  # truncated + finish
         _seed_full_course_track(race_id, "IMEI-S")  # seeds the shortened seq's marks + crossing
         assert track.run_finish_detection() >= 1
         with ro.get_db() as db:

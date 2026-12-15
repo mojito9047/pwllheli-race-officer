@@ -144,8 +144,11 @@ class TestNotShortened:
         assert course["shortened"] is False and course["shortened_at"] is None
         assert course["sailed"]["legs"] == course["legs"]
         assert course["sailed"]["marks"] == course["marks"]
-        assert course["sailed"]["finish"] is None
-        assert not any(leg.get("finish") for leg in course["sailed"]["legs"])
+        # Every course ends with its run in to the centre of the finish line,
+        # described the way a shortened course always was.
+        assert course["legs"][-1].get("finish") is True
+        assert course["sailed"]["finish"]["description"] == "Middle of the finish line"
+        assert course["finish"] == course["sailed"]["finish"]
 
 
 class TestShortened:
@@ -282,3 +285,54 @@ class TestNothingExistingChanged:
         for key in ("source", "sequence_text", "length_nm", "marks", "expanded_marks", "legs"):
             assert key in body["course"], key
         assert body["marks"]
+
+
+
+class TestEveryCourseIsDescribedLikeAShortenedOne:
+    """The published shape (docs/PUBLIC_API.md): the route points end at the last
+    mark, the last leg runs to the centre of the finish line flagged "finish",
+    and `finish` names that point. A shortened course was always described this
+    way; since courses finish at the line's centre, every course is. Apps that
+    already draw a shortened course's run in -- the Mojito RTC calculator adds it
+    from `sailed.finish` -- then draw every course right with no change, and none
+    is given the finish twice."""
+
+    def route_like_an_app(self, course):
+        """The client recipe: sailed.expanded_marks, then sailed.finish."""
+        pts = [(p["code"], p["lat"], p["lon"]) for p in course["sailed"]["expanded_marks"]]
+        if course["sailed"]["finish"]:
+            f = course["sailed"]["finish"]
+            pts.append(("FIN", f["lat"], f["lon"]))
+        return pts
+
+    def test_no_route_point_is_the_finish(self, client):
+        _race(course_set=1)
+        course = _api(client)["course"]
+        assert not any(p["code"] == "FINISH" for p in course["expanded_marks"])
+        assert not any(p["code"] == "FINISH" for p in course["sailed"]["expanded_marks"])
+
+    def test_an_app_gets_each_course_once(self, client):
+        _race(course_set=1)
+        pts = self.route_like_an_app(_api(client)["course"])
+        assert all(a[1:] != b[1:] for a, b in zip(pts, pts[1:])), "a zero-length leg"
+        assert [p[0] for p in pts].count("FIN") == 1
+
+    def test_and_a_shortened_one_once_too(self, client):
+        rid = _race(course_set=1)
+        _update(rid, shortened_at_index=1, shortened_at_mark="4", shortened_at_time="2099-07-25T11:10:00")
+        pts = self.route_like_an_app(_api(client)["course"])
+        assert all(a[1:] != b[1:] for a, b in zip(pts, pts[1:])), "a zero-length leg"
+        assert [p[0] for p in pts].count("FIN") == 1
+
+    def test_the_legs_join_the_points_and_the_finish(self, client):
+        """One leg per pair of route points, then the run in to `finish`."""
+        _race(course_set=1)
+        course = _api(client)["course"]
+        assert len(course["legs"]) == len(course["expanded_marks"])
+        last = course["legs"][-1]
+        assert (last["to"], last["to_mark"], last["finish"]) == ("Finish", None, True)
+
+    def test_the_route_starts_at_the_centre_of_the_start_line(self, client):
+        _race(course_set=1)
+        first = _api(client)["course"]["expanded_marks"][0]
+        assert first["code"] == "START" and first["line_centre"] is True and first["rounding"] == "start"

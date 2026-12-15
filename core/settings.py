@@ -155,6 +155,14 @@ def club_config() -> Dict[str, Any]:
     }
 
 
+def _usual_route_ends() -> Dict[str, Any]:
+    from core import lines
+    start, finish = lines.default_start_line(), lines.default_finish_line()
+    s_at, f_at = lines.line_centre(start), lines.line_centre(finish)
+    return {"start": list(s_at) if s_at else None, "finish": list(f_at) if f_at else None,
+            "finish_marks": lines.line_marks(finish)}
+
+
 def course_chart_config() -> Dict[str, Any]:
     """Return configured tile URLs for course charts, and the start line they draw.
 
@@ -171,6 +179,9 @@ def course_chart_config() -> Dict[str, Any]:
         "bridge_window_lat": shore[0] if shore else "",
         "bridge_window_lon": shore[1] if shore else "",
         "start_finish_mark": startfinish.start_mark(),
+        # Where the drawn route starts and finishes: the centres of the usual
+        # lines. A race's own come from track.race_chart_line.
+        "route_ends": _usual_route_ends(),
         "start_shore_label": startfinish.shore_label(),
         "start_shore_short_label": startfinish.shore_short_label(),
     }

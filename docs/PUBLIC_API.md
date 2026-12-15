@@ -81,6 +81,14 @@ When there is no race at all it answers `404`:
 | `Started` | The first start has gone and nobody is entered. |
 | `Awaiting start time` | No warning time has been set and nobody is entered. |
 
+> **Changed in v1.022: every course finishes at the centre of its finish line.** Courses now run
+> from the centre of the race's start line to the centre of its finish line, and are described the
+> way a shortened course always was: `expanded_marks` start at `"START"` and end at the last mark,
+> the last leg runs to `finish` with `"finish": true`, and `finish` is given for every course. Before,
+> the first point was the start mark `O`, a fixed course ended at `O`, and `finish` was only given
+> once a course was shortened. An app that already drew a shortened course's run to the finish from
+> `sailed.finish` — the Mojito RTC calculator does — draws every course correctly with no change.
+
 ### `course` — the course as set
 
 | Field | Meaning |
@@ -93,8 +101,9 @@ When there is no race at all it answers `404`:
 | `length_nm` | For a **fixed** course, the published length from the course card. For a made-up course, measured from the legs. The two ways differ: course 3's card says 10.3, its legs add up to 10.65. |
 | `laps` | Times round. `marks` is already the expansion — a course sailed twice has every mark twice. |
 | `marks` | The course board, one entry per mark rounded, in order. See *Course marks*. |
-| `expanded_marks` | The physical points boats sail past, in order, from the start. See *Expanded marks*. **Draw the route from these.** |
-| `legs` | One per pair of consecutive `expanded_marks`. See *Legs*. |
+| `expanded_marks` | The physical points boats sail past, in order, from the centre of the start line to the last mark. See *Expanded marks*. **Draw the route from these, then on to `finish`.** |
+| `legs` | One per pair of consecutive `expanded_marks`, and then one more, in to `finish`. See *Legs*. |
+| `finish` | Where the course finishes: the centre of the race's finish line, `{"lat", "lon", "description": "Middle of the finish line"}`. The last leg in `legs` runs here. |
 | `shortened` | `true` once the course has been shortened. |
 | `shortened_at` | `null`, or where it was shortened — see below. |
 | `sailed` | The course as the fleet is sailing it now — see below. |
@@ -117,7 +126,11 @@ is one entry, `Y`, not its two corners.
 | `compound`, `components`, `rounding_order` | Only on a compound mark: `true`, its corners, and the order they are rounded each way. |
 
 **Expanded marks** (`course.expanded_marks[]`) are what the geometry is made of. The first is
-always the start mark `O`, with `"rounding": "start"`. A compound mark becomes its corners in the
+the **centre of the start line**: code `"START"`, `"rounding": "start"`, `"line_centre": true`, with
+its own `lat` and `lon` and no mark behind it (the text and buoy fields are `""`). They end at the
+course's **last mark**, never at the finish, which is `finish`. A last mark that is one of the
+finish line's own buoys — the closing `O` of every Pwllheli fixed course — is not listed: the line
+is the finish, and boats cross it rather than round it. A compound mark becomes its corners in the
 order they are rounded — `Y` to port is `YA` then `YB`, to starboard `YB` then `YA`. Each entry is a
 mark as above, plus:
 
@@ -129,18 +142,20 @@ mark as above, plus:
 | `is_compound_component` | `true` for a corner of a compound mark. |
 | `waypoint` | `true` for a turning point that bends a leg — the long courses west past the Llŷn have them so a leg does not cross land. **Bend the route there; do not draw it as a mark or count it as a rounding.** |
 | `token` | The board token of the mark it belongs to. |
+| `line_centre` | Only on the start point: `true`. It is a place, not a mark. |
 
-**Legs** (`course.legs[]`), one per consecutive pair of expanded marks, so there is always one
-fewer leg than expanded marks. The first leg starts at `O`.
+**Legs** (`course.legs[]`), one per consecutive pair of expanded marks, and then **one more, in
+to `finish`** — so there are as many legs as expanded marks. The first leg starts at the centre of
+the start line (`"from": "Start"`, `"from_mark": "START"`).
 
 | Field | Meaning |
 |---|---|
-| `from`, `to` | Display codes of the two ends: `"O"`, `"1"`, `"Ya"`. |
+| `from`, `to` | Display codes of the two ends: `"Start"`, `"1"`, `"Ya"`, `"Finish"`. |
 | `from_mark`, `to_mark` | Their codes: `"YA"`. |
 | `from_parent_mark`, `to_parent_mark` | The board marks they belong to: `"Y"`. |
 | `to_rounding` | How the end of the leg is left: `"port"`, `"starboard"`, `"via"`. |
 | `distance_nm`, `bearing_deg` | Length and bearing, e.g. `1.201`, `178.6`. `null` if either end has no position. |
-| `finish` | Only on the leg to the finish of a shortened course, in `course.sailed.legs`: `true`. |
+| `finish` | Only on the last leg, the run in to the centre of the finish line: `true`. That leg has `"to": "Finish"` and `"to_mark": null`. Draw it dashed, as the competitor chart does. |
 
 **`shortened_at`** is `null` until the course is shortened, then:
 
@@ -160,9 +175,9 @@ shortening: `shortened` is `false`.
 |---|---|
 | `sequence_text` | The board for what is being sailed: `"1p 4p"` once shortened at the second mark. |
 | `marks`, `expanded_marks` | As above, cut at the shorten mark once shortened. |
-| `legs` | As above, cut at the shorten mark, and then **one more leg, to the middle of the finish line**, with `"to": "Finish"`, `"to_mark": null` and `"finish": true`. That is the leg the competitor chart draws dashed. |
-| `finish` | `null`, or once shortened the point that last leg goes to: `{"lat", "lon", "description": "Middle of the finish line"}`. It is the race's own finish line, the one GPS finish detection uses. |
-| `length_nm` | Always **measured**, from `sailed.legs` — so once shortened it includes the run to the finish. |
+| `legs` | As above, cut at the shorten mark, and then **one more leg, to the middle of the finish line**, with `"to": "Finish"`, `"to_mark": null` and `"finish": true` — the same last leg every course has. |
+| `finish` | The point that last leg goes to: `{"lat", "lon", "description": "Middle of the finish line"}`. Always given. It is the race's own finish line, the one GPS finish detection uses. |
+| `length_nm` | Always **measured**, from `sailed.legs` — so it includes the run to the finish. |
 
 Until a shortening, `sailed.marks`, `sailed.expanded_marks` and `sailed.legs` are the same as the
 course's own. `sailed.length_nm` is not always the same as `course.length_nm`: a fixed course's is
@@ -235,23 +250,23 @@ Race 619, a fixed course shortened at mark 4 after the second rounding. Arrays a
     ],
     "expanded_marks": [
       {
-        "code": "O", "display": "O", "name": "Outer Distance Mark (Welsh Water)",
-        "lat": 52.8791166667, "lon": -4.3993333333,
-        "lat_text": "52° 52.747'N", "lon_text": "04° 23.960'W",
-        "buoy": "Large Yellow Barrel", "top_mark": "",
-        "rounding": "start", "token": "O",
-        "parent_mark": "O", "parent_display": "O",
-        "sequence_mark": "O", "sequence_display": "O",
-        "is_compound_component": false, "waypoint": false
+        "code": "START", "display": "Start", "name": "Start",
+        "lat": 52.88059, "lon": -4.4001742,
+        "lat_text": "", "lon_text": "", "buoy": "", "top_mark": "",
+        "rounding": "start", "token": "START",
+        "parent_mark": "START", "parent_display": "Start",
+        "sequence_mark": "START", "sequence_display": "Start",
+        "is_compound_component": false, "waypoint": false, "line_centre": true
       }
     ],
     "legs": [
       {
-        "from": "O", "to": "1", "from_mark": "O", "to_mark": "1",
-        "from_parent_mark": "O", "to_parent_mark": "1", "to_rounding": "port",
-        "distance_nm": 0.211, "bearing_deg": 257.1
+        "from": "Start", "to": "1", "from_mark": "START", "to_mark": "1",
+        "from_parent_mark": "START", "to_parent_mark": "1", "to_rounding": "port",
+        "distance_nm": 0.221, "bearing_deg": 232.2
       }
     ],
+    "finish": {"lat": 52.88059, "lon": -4.4001742, "description": "Middle of the finish line"},
     "laps": 1,
     "shortened": true,
     "shortened_at": {"index": 1, "mark": "4", "display": "4", "label": "4 (rounding 1)", "time": "2026-08-13T12:10:51"},
@@ -294,7 +309,8 @@ In full, `sailed.legs` is `O→1`, `1→4`, then `4→Finish`: 0.211 + 1.201 + 1
 3. **Hold the countdown while `race.postponed` is true**, and show `postponement_flag`.
 4. **Draw `course.sailed.expanded_marks` joined by `course.sailed.legs`.** Bend at a point with
    `waypoint: true` without marking it; colour a rounding by its `rounding`; draw the leg with
-   `finish: true` as the run to the finish.
+   `finish: true` as the run to the finish, from the last point to `course.sailed.finish`. Every
+   course has one. The first point is the centre of the start line, not a mark: draw no buoy there.
 5. Use `race.race_finished` to know when to stop. Do not read `status` alone for whether the
    race has started: it says `Racing` for boats entered to a race with no start time — compare
    `first_start_time` with the clock.

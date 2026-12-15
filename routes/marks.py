@@ -39,7 +39,7 @@ def _editor_data() -> dict:
                        "waypoint": bool(md.get("waypoint")),
                        "movable": core_marks.mark_edit_block(code) is None}
     doc = lines.document()
-    keep = ("key", "name", "description", "seaward", "shore", "seaward_extension_m",
+    keep = ("key", "name", "description", "seaward", "shore", "seaward_extension_m", "shore_extension_m",
             "default_start", "default_finish", "camera", "weather_station")
     out_lines = []
     for line in doc["lines"]:

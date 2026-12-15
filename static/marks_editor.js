@@ -19,6 +19,9 @@
   const canManageLines = root.dataset.canManageLines === '1';
   const BASE = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
   const SEAMARKS = 'https://tiles.openseamap.org/seamark/{z}/{x}/{y}.png';
+  // An end left blank counts this far past it if it is on a mark (a buoy swings)
+  // and not at all if it is a fixed point. The same rule as core.lines.
+  const DEFAULT_EXTENSION_M = 150;
 
   // --- small helpers ------------------------------------------------------
   function el(tag, attrs, children) {
@@ -321,10 +324,19 @@
       label.addEventListener('input', () => { end.label = label.value; setDirty(true); });
       const p = endPoint(end);
       const where = end.mark ? '' : (p ? p[0].toFixed(6) + ', ' + p[1].toFixed(6) : 'not placed');
+      const extKey = which === 'shore' ? 'shore_extension_m' : 'seaward_extension_m';
+      const own = line[extKey];
+      const ext = el('input', {type: 'number', min: '0', max: '1000', step: '10',
+                               value: (own === null || own === undefined) ? '' : String(own),
+                               placeholder: String(end.mark ? DEFAULT_EXTENSION_M : 0),
+                               disabled: !canManageLines});
+      // Blank sends null, which puts the end back on its default.
+      ext.addEventListener('input', () => { line[extKey] = ext.value === '' ? null : Number(ext.value); setDirty(true); });
       return el('fieldset', {class: 'ml-end-fields'}, [
         el('legend', {text: title}),
         field('On', select),
         field('Called', label),
+        field('Counts this far past it (m)', ext),
         where ? el('p', {class: 'small muted', text: 'At ' + where}) : document.createTextNode(''),
       ]);
     }
@@ -352,14 +364,15 @@
       const desc = el('textarea', {rows: '2', maxlength: '600', disabled: !canManageLines});
       desc.value = line.description || '';
       desc.addEventListener('input', () => { line.description = desc.value; setDirty(true); });
-      const ext = el('input', {type: 'number', min: '0', max: '1000', step: '10',
-                               value: line.seaward_extension_m ?? 150, disabled: !canManageLines});
-      ext.addEventListener('input', () => { line.seaward_extension_m = Number(ext.value); setDirty(true); });
 
-      function usual(flag, text) {
+      // The line a race uses when nobody has chosen one for it. One of each, so
+      // these are radios shared across every line: picking this one unpicks the
+      // line that had it.
+      function usual(flag, title, hint) {
         const radio = el('input', {type: 'radio', name: flag, checked: !!line[flag], disabled: !canManageLines});
         radio.addEventListener('change', () => { lines.forEach(l => { l[flag] = l === line; }); changed(); });
-        return el('label', {class: 'checkbox'}, [radio, document.createTextNode(' ' + text)]);
+        return el('label', {class: 'checkbox-card'}, [radio, el('span', {}, [
+          el('strong', {text: title}), el('small', {text: hint})])]);
       }
 
       const a = endPoint(line.seaward), b = endPoint(line.shore);
@@ -368,10 +381,15 @@
         field('Name', name),
         field('Description', desc, 'As the sailing instructions describe it.'),
         el('div', {class: 'ml-ends'}, [endEditor(line, 'seaward'), endEditor(line, 'shore')]),
-        el('p', {class: 'small muted', text: 'Length ' + length + '.'}),
-        field('Seaward extension (m)', ext, 'How far past the seaward end a finish still counts — the buoy swings.'),
-        el('div', {class: 'ml-usual'}, [usual('default_start', 'Usual start line'),
-                                         usual('default_finish', 'Usual finish line')]),
+        el('p', {class: 'small muted', text: 'Length ' + length + '. A finish just past either end still counts by ' +
+          'the distance given for it, because a buoy swings and drags. Left blank, an end on a mark counts ' +
+          DEFAULT_EXTENSION_M + ' m past it and a fixed point none.'}),
+        el('div', {class: 'ml-usual'}, [
+          usual('default_start', 'Usual start line',
+                'Races start here unless their Course & start tab picks another line. ' +
+                'Courses are measured from its seaward mark.'),
+          usual('default_finish', 'Usual finish line',
+                'Races finish here unless their Course & start tab picks another line.')]),
         el('div', {class: 'ml-devices'}, [
           field('Camera', deviceSelect(line, 'camera', data.cameras, 'No camera here')),
           field('Weather station', deviceSelect(line, 'weather_station', data.weather_stations, 'No weather station here')),
@@ -411,7 +429,7 @@
 
     if (addBtn) addBtn.addEventListener('click', () => {
       const a = mapCentre('seaward'), b = mapCentre('shore');
-      lines.push({key: '', name: 'New line', description: '', seaward_extension_m: 150,
+      lines.push({key: '', name: 'New line', description: '',
                   seaward: {lat: a[0], lon: a[1], label: ''}, shore: {lat: b[0], lon: b[1], label: ''},
                   default_start: false, default_finish: false, camera: '', weather_station: '', sailed: 0});
       selected = lines.length - 1;

@@ -96,13 +96,15 @@ class TestTheConfiguredValues:
         assert track.finish_line_extension_m("psc") == 0.0
 
     def test_rubbish_falls_back_rather_than_raising(self, client, monkeypatch):
+        # Falls back to the default for that end: 150 m past a mark (a point
+        # end would get none -- see test_lines.TestAFinishCountsPastEitherEnd).
         monkeypatch.setattr(track, "finish_line_by_key",
-                            lambda k: {"seaward_extension_m": "wide"})
+                            lambda k: {"seaward_extension_m": "wide", "seaward": {"mark": "O"}})
         assert track.finish_line_extension_m("psc") == track.DEFAULT_SEAWARD_EXTENSION_M
 
     def test_zero_means_the_true_line(self, client, monkeypatch):
         race = make_race("psc")
-        monkeypatch.setattr(track, "race_finish_line_extension_m", lambda r: 0.0)
+        monkeypatch.setattr(track, "race_finish_line_extension_m", lambda r, which="seaward": 0.0)
         assert track.race_finish_line_for_detection(race) == track.race_finish_line_points(race)
 
 

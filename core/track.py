@@ -707,6 +707,14 @@ def race_chart_line(race: Any) -> Dict[str, Any]:
                            "line_shore_lat": "", "line_shore_lon": "",
                            "line_seaward_label": "", "line_shore_label": ""}
     start_key, finish_key = race_start_line_key(race), race_finish_line_key(race)
+    # The drawn route runs from the centre of the race's start line to the centre
+    # of its finish line, as they stood when it was sailed -- the same ends the
+    # leg lengths and the rounding walk use (courses.expand_course_points).
+    marks_at, when = race_marks(race), race_ended_dt(race)
+    s_at = lines.line_centre(lines.race_start_line(race), marks_at, when)
+    f_at = lines.line_centre(lines.race_finish_line(race), marks_at, when)
+    out["route_ends"] = {"start": list(s_at) if s_at else None, "finish": list(f_at) if f_at else None,
+                         "finish_marks": lines.line_marks(lines.race_finish_line(race))}
     if start_key != lines.default_start_key():
         start_line = lines.line_by_key(start_key) or {}
         points = race_start_line_points(race)
@@ -732,12 +740,14 @@ def race_chart_line(race: Any) -> Dict[str, Any]:
     return out
 
 
-# How far past the seaward end of a finish line a crossing still counts, in metres.
-# Per line in data/start_finish.json as "seaward_extension_m"; this is the fallback.
+# How far past each end of a finish line a crossing still counts, in metres. Per
+# end since the Marks & lines editor (core.lines.end_extension_m): this is the
+# default for an end on a mark; an end on a fixed point gets none.
 #
-# The two ends of a line are not the same kind of thing. The shore end is a surveyed
-# transit — a bridge window — and does not move. The seaward end is a laid buoy on a
-# mooring, and it swings, drags and gets re-laid. A boat that passes inside the buoy
+# The two ends of a line need not be the same kind of thing. At Pwllheli the shore
+# end is a surveyed transit — a bridge window — and does not move, and the seaward
+# end is a laid buoy on a mooring, which swings, drags and gets re-laid. A line laid
+# between two buoys has that problem at both ends. A boat that passes inside the buoy
 # but outside where we think the buoy is falls off the end of the segment, and its
 # finish is never seen: the direction test uses the *infinite* line and is happy, and
 # only the segment bound refuses it.
@@ -753,22 +763,17 @@ def race_chart_line(race: Any) -> Dict[str, Any]:
 # collinear, so the infinite line — and therefore the finishing-direction test — is
 # unchanged. And a finish still requires every mark rounded first, which is what stops
 # a mid-course pass of the ODM counting.
-DEFAULT_SEAWARD_EXTENSION_M = 150.0
+DEFAULT_SEAWARD_EXTENSION_M = lines.DEFAULT_EXTENSION_M
 
 
-def finish_line_extension_m(line_key: str = "") -> float:
-    """How far to project the seaward end of this line, in metres."""
-    line = finish_line_by_key(line_key) or {}
-    try:
-        value = float(line.get("seaward_extension_m", DEFAULT_SEAWARD_EXTENSION_M))
-    except (TypeError, ValueError):
-        return DEFAULT_SEAWARD_EXTENSION_M
-    return max(0.0, value)
+def finish_line_extension_m(line_key: str = "", which: str = "seaward") -> float:
+    """How far to project this end of this line, in metres."""
+    return lines.end_extension_m(finish_line_by_key(line_key), which)
 
 
-def race_finish_line_extension_m(race: Any) -> float:
-    """The seaward extension for the line this race is sailed to."""
-    return finish_line_extension_m(race_finish_line_key(race))
+def race_finish_line_extension_m(race: Any, which: str = "seaward") -> float:
+    """The extension past this end of the line this race is sailed to."""
+    return finish_line_extension_m(race_finish_line_key(race), which)
 
 
 def _extend_away_from(keep: Tuple[float, float], move: Tuple[float, float],
@@ -792,7 +797,7 @@ def race_finish_line_for_detection(race: Any
                                    ) -> Optional[Tuple[Tuple[float, float], Tuple[float, float]]]:
     """The finish line as the crossing test should see it.
 
-    The true line, with the seaward end projected outward — see
+    The true line, with each end projected outward by its own extension — see
     DEFAULT_SEAWARD_EXTENSION_M. Deliberately separate from
     race_finish_line_points, which stays true: the chart must draw the line where
     it is, and distance-to-go must measure to the real mark rather than to a point
@@ -802,7 +807,9 @@ def race_finish_line_for_detection(race: Any
     if points is None:
         return None
     seaward, shore = points
-    return (_extend_away_from(shore, seaward, race_finish_line_extension_m(race)), shore)
+    # Both from the true ends, so neither extension lengthens the other.
+    return (_extend_away_from(shore, seaward, race_finish_line_extension_m(race, "seaward")),
+            _extend_away_from(seaward, shore, race_finish_line_extension_m(race, "shore")))
 
 
 def race_finish_line_points(race: Any
@@ -2536,17 +2543,25 @@ def course_rounding_sequence(race: Any) -> List[Dict[str, Any]]:
     at = race_marks(race)
     # Imported here rather than at the top for the same reason _effective_course
     # does it: core.courses is part of the same cycle.
-    from core.courses import expand_course_points
+    from core.courses import expand_course_points, point_position, with_race_line_ends
+    # On this race's own lines, however the course was come by. course_for_race
+    # stamps them; anything else -- an override, a course built elsewhere -- would
+    # otherwise be walked to the club's usual line, and a course ending at F on
+    # the ISORA line would be sent on to a finish at Pwllheli.
+    if "finish_point" not in course:
+        course = with_race_line_ends(course, race)
     # [1:] drops the leading start point: this is what has to be *rounded*, and the
-    # start is somewhere boats come from, not a mark they go round.
+    # start is somewhere boats come from, not a mark they go round. The course
+    # ends at the centre of its finish line (expand_course_points), which is the
+    # finish: reached by crossing the line, never rounded.
     expanded = expand_course_points(course)
     for position, point in enumerate(expanded[1:], start=1):
         prev_point = expanded[position - 1]
-        prev_mark = at.get(str(prev_point.get("mark") or ""))
-        from_point = ({"lat": float(prev_mark["lat"]), "lon": float(prev_mark["lon"])}
-                      if prev_mark and prev_mark.get("lat") is not None else None)
+        prev_at = point_position(prev_point, at)
+        from_point = {"lat": prev_at[0], "lon": prev_at[1]} if prev_at else None
         code = str(point.get("mark") or "")
-        mark = at.get(code) if code else None
+        here = point_position(point, at) if code else None
+        mark = ({"lat": here[0], "lon": here[1]} if point.get("virtual") else at.get(code)) if here else None
         if mark and mark.get("lat") is not None and mark.get("lon") is not None:
             seq.append({"code": code, "lat": float(mark["lat"]), "lon": float(mark["lon"]),
                         # The compound mark this corner belongs to, where there is
@@ -2575,22 +2590,10 @@ def course_rounding_sequence(race: Any) -> List[Dict[str, Any]]:
                         # which [1:] above has already dropped.
                         "from_point": from_point})
     # The last element of the sequence is the *finish*, and the walk never asks
-    # for it to be rounded — it is reached by crossing the line. So when a course
-    # already ends at the finish line's own mark, that mark is the finish and is
-    # left as it is: boats sail to the line and cross it rather than going round
-    # the buoy first. The club line's mark is O and an ISORA one's is F, and
-    # either way requiring a rounding there would leave every boat unfinished.
-    #
-    # Otherwise the line is appended: a full course ending elsewhere, or a
-    # shortened course ending at the shorten mark, still has to reach the line.
-    line_mark = finish_line_seaward_mark(race)
-    if seq and (not line_mark or seq[-1]["code"] != line_mark):
-        points = race_finish_line_points(race)
-        if points is not None:
-            end = at.get(line_mark) or {}
-            seq.append({"code": line_mark or "FINISH",
-                        "lat": points[0][0], "lon": points[0][1],
-                        "radius_m": marks.mark_rounding_radius(end)})
+    # for it to be rounded — it is reached by crossing the line. It is the centre
+    # of the race's finish line, put there by expand_course_points: in place of a
+    # last mark that is one of the line's buoys (O on the club line, F on the
+    # ISORA one), or after any other last mark, a shortened course's included.
     # How near a boat has to pass each mark for leaving it again to count as having
     # rounded it (see mark_neighbourhood_m). Worked out here, once, because it
     # depends on the legs either side and the sequence is what knows them — and so
@@ -3152,7 +3155,8 @@ def race_leg_model(race: Any, twd: Optional[float], tws: Optional[float]) -> Lis
     try:
         rows = load_polar(polar_path) if polar_path else load_polar()
         chart = load_sail_chart(resolve_sail_chart_path_for_polar(polar_path))
-        legs = course_leg_analysis(course, float(twd), float(tws), rows, chart)
+        from core.courses import with_race_line_ends
+        legs = course_leg_analysis(with_race_line_ends(course, race), float(twd), float(tws), rows, chart)
     except Exception:
         return []
     model = [{"distance_nm": float(l.get("distance_nm") or 0.0),

@@ -47,7 +47,7 @@ def course(*marks):
 class TestItIsInTheGeometry:
     def test_the_chart_route_goes_round_the_corner(self, waypoint):
         pts = [p["mark"] for p in courses.expand_course_points(course("2", WP, "Y", "O"))]
-        assert pts == ["O", "2", WP, "YA", "YB", "O"]
+        assert pts == ["START", "2", WP, "YA", "YB", "FINISH"]
 
     def test_the_course_gets_longer_by_the_corner_it_no_longer_cuts(self, waypoint):
         direct = courses.course_length_nm(course("2", "Y", "O"))

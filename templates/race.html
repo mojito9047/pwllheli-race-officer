@@ -25,7 +25,7 @@
     {% if course_shown %}
     <p class="sequence">
       {% for m in (course.board_marks or course.marks) %}<span class="mark {{ m.rounding[0] }}">{{ m.mark }}{{ m.rounding[0] }}</span>{% endfor %}{% if (course.laps or 1) > 1 %}<span class="mark laps">&times;{{ course.laps }}</span>{% endif %}
-      {% if course_shortened %}<span class="mark" style="background:#664d03;color:#fff;">→ Finish</span>{% endif %}
+      {% if course_shortened or course.ends_off_line %}<span class="mark" style="background:#664d03;color:#fff;">→ Finish</span>{% endif %}
     </p>
     {% endif %}
     <div class="summary-grid small">
@@ -119,7 +119,31 @@
           </select>
         </label>
         {% endif %}
-        {% if finish_lines %}
+        {% if finish_lines and not is_custom_course %}
+        {# A fixed course is fixed, lines and all. Shown, not offered; follows the
+           course list until the tab is saved. #}
+        {% set fl_names = sailed_lines or fixed_course_lines.get(race.course_no|string, {}) %}
+        <label>Start line
+          <input value="{{ fl_names.start or '' }}" readonly class="readonly-input" id="fixedStartLine">
+        </label>
+        <label>Finish line
+          <input value="{{ fl_names.finish or '' }}" readonly class="readonly-input" id="fixedFinishLine">
+          <span class="small muted">{% if sailed_lines %}The lines this race was sailed on.{% else %}Set by the fixed course. Build a manual course to sail on other lines.{% endif %}</span>
+        </label>
+        <script type="application/json" id="fixedCourseLines">{{ fixed_course_lines|tojson }}</script>
+        <script>
+          (function () {
+            const select = document.querySelector('select[name="course_no"]');
+            const data = JSON.parse(document.getElementById('fixedCourseLines').textContent || '{}');
+            if (!select || {{ 'true' if sailed_lines else 'false' }}) return;
+            select.addEventListener('change', () => {
+              const names = data[select.value] || {};
+              document.getElementById('fixedStartLine').value = names.start || '';
+              document.getElementById('fixedFinishLine').value = names.finish || '';
+            });
+          })();
+        </script>
+        {% elif finish_lines %}
         <label>Start line
           <select name="start_line_key">
             {% for fl in finish_lines %}
@@ -218,7 +242,7 @@
       <details open class="course-chart-details">
         <summary>Course chart</summary>
         <div class="course-map-wrap">
-          <div class="course-map" data-base-tile-url="{{ course_chart.course_chart_tile_url }}" data-overlay-tile-url="{{ course_chart.course_chart_overlay_url }}" data-all-marks='{{ marks_data|tojson }}' data-course-marks='{{ (course.marks if course_shown else [])|tojson }}' data-wind-direction="{{ latest_wind.twd if latest_wind and latest_wind.twd is not none else '' }}" data-start-finish-mark="{{ course_chart.start_finish_mark }}" data-bridge-lat="{{ course_chart.bridge_window_lat }}" data-bridge-lon="{{ course_chart.bridge_window_lon }}" data-start-shore-label="{{ course_chart.start_shore_label }}" data-start-shore-short-label="{{ course_chart.start_shore_short_label }}" data-line-seaward-lat="{{ course_chart.line_seaward_lat }}" data-line-seaward-lon="{{ course_chart.line_seaward_lon }}" data-line-shore-lat="{{ course_chart.line_shore_lat }}" data-line-shore-lon="{{ course_chart.line_shore_lon }}" data-line-seaward-label="{{ course_chart.line_seaward_label }}" data-line-shore-label="{{ course_chart.line_shore_label }}" data-shortened="{{ 1 if course_shortened else 0 }}"></div>
+          <div class="course-map" data-base-tile-url="{{ course_chart.course_chart_tile_url }}" data-overlay-tile-url="{{ course_chart.course_chart_overlay_url }}" data-all-marks='{{ marks_data|tojson }}' data-course-marks='{{ (course.marks if course_shown else [])|tojson }}' data-wind-direction="{{ latest_wind.twd if latest_wind and latest_wind.twd is not none else '' }}" data-start-finish-mark="{{ course_chart.start_finish_mark }}" data-route-ends='{{ (course_chart.route_ends or {})|tojson }}' data-bridge-lat="{{ course_chart.bridge_window_lat }}" data-bridge-lon="{{ course_chart.bridge_window_lon }}" data-start-shore-label="{{ course_chart.start_shore_label }}" data-start-shore-short-label="{{ course_chart.start_shore_short_label }}" data-line-seaward-lat="{{ course_chart.line_seaward_lat }}" data-line-seaward-lon="{{ course_chart.line_seaward_lon }}" data-line-shore-lat="{{ course_chart.line_shore_lat }}" data-line-shore-lon="{{ course_chart.line_shore_lon }}" data-line-seaward-label="{{ course_chart.line_seaward_label }}" data-line-shore-label="{{ course_chart.line_shore_label }}" data-shortened="{{ 1 if course_shortened else 0 }}"></div>
           <p class="small muted course-map-message"></p>
         </div>
       </details>
@@ -246,14 +270,14 @@
       {% endif %}
       {% if course_shown %}
       <details open>
-        <summary>Leg analysis using {{ course_chart.start_finish_mark }} as start/finish reference</summary>
+        <summary>Leg analysis, from the centre of the start line to the centre of the finish line</summary>
         <div class="analysis-summary small muted">
           Predicted time: <strong id="racePredictedTime">{{ course_analysis.predicted_display }}</strong> ·
           First leg: <strong id="raceFirstLeg">{{ course_analysis.first_leg_display }}</strong> ·
           Shape: <strong id="raceShape">{{ course_analysis.upwind_legs }} upwind · {{ course_analysis.reach_legs }} reach · {{ course_analysis.downwind_legs }} downwind</strong> ·
           Sail changes: <strong id="raceSailChanges">{{ course_analysis.sail_changes }}</strong>
         </div>
-        <table id="raceLegAnalysisTable" data-course-no="{{ course.course_no }}" data-custom="{{ 1 if is_custom_course else 0 }}" data-marks='{{ course.marks|tojson }}' data-api="{% if is_custom_course %}{{ url_for('api_custom_leg_analysis') }}{% else %}{{ url_for('api_course_leg_analysis', course_no=course.course_no) }}{% endif %}">
+        <table id="raceLegAnalysisTable" data-race-id="{{ race.id }}" data-course-no="{{ course.course_no }}" data-custom="{{ 1 if is_custom_course else 0 }}" data-marks='{{ course.marks|tojson }}' data-api="{% if is_custom_course %}{{ url_for('api_custom_leg_analysis') }}{% else %}{{ url_for('api_course_leg_analysis', course_no=course.course_no) }}{% endif %}">
           <thead><tr><th>Leg</th><th>Distance</th><th>Bearing</th><th>TWA</th><th>Side</th><th>Sail</th><th>Target</th><th>Time</th><th>Point</th></tr></thead>
           <tbody>
             {% for leg in legs %}
@@ -1162,10 +1186,11 @@
         response = await fetch(table.dataset.api, {
           method: 'POST', cache: 'no-store',
           headers: {'Accept': 'application/json', 'Content-Type': 'application/json'},
-          body: JSON.stringify({marks, use_live: true, polar_file: polar})
+          // Which race: its own start and finish lines, not the club's usual ones.
+          body: JSON.stringify({marks, use_live: true, polar_file: polar, race_id: table.dataset.raceId})
         });
       } else {
-        const url = `${table.dataset.api}?use_live=1&polar_file=${encodeURIComponent(polar)}`;
+        const url = `${table.dataset.api}?use_live=1&polar_file=${encodeURIComponent(polar)}&race_id=${encodeURIComponent(table.dataset.raceId || '')}`;
         response = await fetch(url, {cache: 'no-store', headers: {'Accept': 'application/json'}});
       }
       const data = await response.json();

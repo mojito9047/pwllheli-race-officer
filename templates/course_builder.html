@@ -33,6 +33,22 @@
           {% endfor %}
         </select>
       </label>
+      {# A made-up course chooses its own lines (a fixed course comes with its own).
+         It runs from the centre of its start line to the centre of its finish line. #}
+      <label>Start line
+        <select name="start_line_key">
+          {% for l in all_lines %}
+            <option value="{{ l.key }}" {% if l.key == race_start_line_key %}selected{% endif %}>{{ l.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Finish line
+        <select name="finish_line_key" id="builderFinishLine">
+          {% for l in all_lines %}
+            <option value="{{ l.key }}" {% if l.key == race_finish_line_key %}selected{% endif %}>{{ l.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
       <span class="wind-chip" id="builderLatestTwd">TWD {{ '%.0f°T'|format(latest_wind.twd) if latest_wind and latest_wind.twd is not none else '—' }}</span>
       <span class="wind-chip" id="builderLatestTws">TWS {{ '%.1f kt'|format(latest_wind.tws) if latest_wind and latest_wind.tws is not none else '—' }}</span>
       <span class="muted small" id="builderStatus">{{ weather_status.message }}</span>
@@ -74,7 +90,7 @@
           <button type="button" class="secondary" id="clearMarks">Clear</button>
           <button type="submit">Save manual course to race</button>
         </div>
-        <p class="small muted">The app uses the start line's mark, {{ course_chart.start_finish_mark }}, as the start/finish reference for approximate leg geometry, matching the race page leg analysis.</p>
+        <p class="small muted">The course is measured from the centre of the start line to the centre of the finish line: a last mark on the finish line is the line, and any other gets a leg in to it.</p>
       </div>
     </div>
   </form>
@@ -84,7 +100,7 @@
   <h3>Manual course chart</h3>
   <p class="small muted">The chart updates as marks are added or removed. Red legs lead to port roundings; green legs lead to starboard roundings. A grey leg leads to a <strong>waypoint</strong>: a turning point that bends the course round a headland, which boats do not round and which does not appear on the course board.</p>
   <div class="course-map-wrap">
-    <div id="builderCourseMap" class="course-map" data-base-tile-url="{{ course_chart.course_chart_tile_url }}" data-overlay-tile-url="{{ course_chart.course_chart_overlay_url }}" data-all-marks='{{ marks_data|tojson }}' data-course-marks='{{ initial_marks|tojson }}' data-wind-direction="{{ latest_wind.twd if latest_wind and latest_wind.twd is not none else '' }}" data-start-finish-mark="{{ course_chart.start_finish_mark }}" data-bridge-lat="{{ course_chart.bridge_window_lat }}" data-bridge-lon="{{ course_chart.bridge_window_lon }}" data-start-shore-label="{{ course_chart.start_shore_label }}" data-start-shore-short-label="{{ course_chart.start_shore_short_label }}"></div>
+    <div id="builderCourseMap" class="course-map" data-base-tile-url="{{ course_chart.course_chart_tile_url }}" data-overlay-tile-url="{{ course_chart.course_chart_overlay_url }}" data-all-marks='{{ marks_data|tojson }}' data-course-marks='{{ initial_marks|tojson }}' data-wind-direction="{{ latest_wind.twd if latest_wind and latest_wind.twd is not none else '' }}" data-start-finish-mark="{{ course_chart.start_finish_mark }}" data-route-ends='{{ (course_chart.route_ends or {})|tojson }}' data-bridge-lat="{{ course_chart.bridge_window_lat }}" data-bridge-lon="{{ course_chart.bridge_window_lon }}" data-start-shore-label="{{ course_chart.start_shore_label }}" data-start-shore-short-label="{{ course_chart.start_shore_short_label }}"></div>
     <p class="small muted course-map-message"></p>
   </div>
 </section>
@@ -217,7 +233,12 @@
       const response = await fetch('{{ url_for('api_custom_leg_analysis') }}', {
         method: 'POST', cache: 'no-store',
         headers: {'Accept': 'application/json', 'Content-Type': 'application/json'},
-        body: JSON.stringify({marks: sailedMarks(), use_live: true, polar_file: polar.value})
+        // Measured on the lines picked above, saved or not: a course built for a
+        // passage finish is timed to that finish while it is being built.
+        body: JSON.stringify({marks: sailedMarks(), use_live: true, polar_file: polar.value,
+                              race_id: {{ race.id }},
+                              start_line_key: (document.querySelector('select[name="start_line_key"]') || {}).value,
+                              finish_line_key: (document.querySelector('select[name="finish_line_key"]') || {}).value})
       });
       const data = await response.json();
       if (!data.ok) throw new Error(data.message || 'Analysis failed');
@@ -237,6 +258,18 @@
   if (lapsEl) lapsEl.addEventListener('change', () => { renderSequence(); refresh(); });
   document.getElementById('clearMarks').addEventListener('click', () => { marks = []; renderSequence(); refresh(); });
   polar.addEventListener('change', refresh);
+  // Picking another line moves the chart's start or finish there and re-times it.
+  const lineEnds = {{ line_ends|tojson }};
+  function moveRouteEnds() {
+    const mapEl = document.getElementById('builderCourseMap');
+    const s = lineEnds[(document.querySelector('select[name="start_line_key"]') || {}).value] || {};
+    const f = lineEnds[(document.querySelector('select[name="finish_line_key"]') || {}).value] || {};
+    if (mapEl) mapEl.dataset.routeEnds = JSON.stringify({start: s.centre || null, finish: f.centre || null,
+                                                         finish_marks: f.marks || []});
+    updateCourseMap();
+  }
+  document.querySelectorAll('select[name="start_line_key"], select[name="finish_line_key"]').forEach(sel =>
+    sel.addEventListener('change', () => { moveRouteEnds(); refresh(); }));
   renderSequence(); refresh();
   setInterval(refresh, 5000);
 })();

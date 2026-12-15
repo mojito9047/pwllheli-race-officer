@@ -16,7 +16,8 @@ app = _app.app
 APP_VERSION = _app.APP_VERSION
 analyse_course_with_wind = _app.analyse_course_with_wind
 appstate = _app.appstate
-from core import replay3d
+from core import lines, replay3d
+from core.courses import with_line_ends, with_race_line_ends
 course_from_sequence = _app.course_from_sequence
 current_race_course_payload = _app.current_race_course_payload
 event_for_json = _app.event_for_json
@@ -277,12 +278,37 @@ def api_race_track(race_id):
     return response
 
 
+def _measured_for(course, race_id=None, start_line_key=None, finish_line_key=None):
+    """The course measured on the right lines, and the marks to measure it with.
+
+    A race's own lines and marks as it was sailed, when the caller says which race;
+    else the lines the caller names (the course builder, before anything is
+    saved); else the club's usual ones. Without this the race page's live leg
+    table measured every course to the usual finish line -- a passage race to Dún
+    Laoghaire came out at 5.76 nm, while the chart beside it drew the real leg.
+    """
+    race = get_race(int(race_id)) if race_id else None
+    if race is not None and start_line_key is None and finish_line_key is None:
+        from core import track
+        return with_race_line_ends(course, race), track.race_marks(race)
+    start = lines.line_by_key(start_line_key) if start_line_key else None
+    finish = lines.line_by_key(finish_line_key) if finish_line_key else None
+    if race is not None:
+        start = start or lines.race_start_line(race)
+        finish = finish or lines.race_finish_line(race)
+    if start is None and finish is None:
+        return course, None
+    return with_line_ends(course, start or lines.default_start_line(),
+                          finish or lines.default_finish_line()), None
+
+
 @app.route("/api/course/<int:course_no>/leg_analysis")
 def api_course_leg_analysis(course_no: int):
-    """Return live leg analysis for a fixed course."""
+    """Return live leg analysis for a fixed course (for a race, if one is named)."""
     course = appstate.COURSE_BY_NO.get(int(course_no))
     if not course:
         return jsonify({"ok": False, "message": "Unknown course number."}), 404
+    course, race_marks_at = _measured_for(course, request.args.get("race_id", type=int))
     use_live = request.args.get("use_live") in ("1", "true", "yes", "on")
     latest_wind = None
     twd = request.args.get("twd", type=float)
@@ -297,7 +323,7 @@ def api_course_leg_analysis(course_no: int):
                 tws = float(latest_wind["tws"])
     # When no wind is available, return geometry with the wind-derived cells blank.
     polar_path = resolve_polar_path(request.args.get("polar_file"))
-    analysis = analyse_course_with_wind(course, twd, tws, polar_path)
+    analysis = analyse_course_with_wind(course, twd, tws, polar_path, marks=race_marks_at)
     payload = {
         "ok": True,
         "course_no": course_no,
@@ -316,6 +342,12 @@ def api_custom_leg_analysis():
     except ValueError as exc:
         return jsonify({"ok": False, "message": str(exc)}), 400
     course = course_from_sequence(sequence, course_no="Made up course", wind_label="Made up course", source="manual")
+    # On the race's lines, or on the lines the builder has picked but not saved.
+    race_id = payload.get("race_id")
+    course, race_marks_at = _measured_for(
+        course, int(race_id) if str(race_id or "").isdigit() else None,
+        str(payload["start_line_key"]) if payload.get("start_line_key") else None,
+        str(payload["finish_line_key"]) if payload.get("finish_line_key") else None)
     use_live = bool(payload.get("use_live", True))
     latest_wind = None
     twd = parse_float(payload.get("twd"))
@@ -329,7 +361,7 @@ def api_custom_leg_analysis():
             if latest_wind.get("tws") is not None:
                 tws = float(latest_wind["tws"])
     polar_path = resolve_polar_path(payload.get("polar_file"))
-    analysis = analyse_course_with_wind(course, twd, tws, polar_path)
+    analysis = analyse_course_with_wind(course, twd, tws, polar_path, marks=race_marks_at)
     return jsonify({
         "ok": True,
         "course_no": "Made up course",
