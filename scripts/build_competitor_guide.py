@@ -279,7 +279,8 @@ story.append(bullets([
     "office publishes, so it is the one to check for the scores so far rather than the live race pages.",
     "<b>Wind tab</b> - the latest wind direction, speed and gust measured at the start hut, plus a tall "
     "wind-history plot covering your choice of the last 5 to 60 minutes. This is the wind at the hut, which can "
-    "differ from the wind out on the racecourse.",
+    "differ from the wind out on the racecourse. If the hut's instrument has stopped answering, the dial and the "
+    "figures read <b>—</b> rather than showing an old reading as the wind now.",
     "<b>Live camera tab</b> - a view from the start hut, if your club has one configured. It starts as soon "
     "as you open the tab and stops when you leave it, so it only uses data while you are watching. You will see "
     "still pictures for the first few seconds - the camera stream only runs while somebody is watching, so it "
@@ -318,7 +319,8 @@ story.append(bullets([
     "rating and current status. It's a quick way to check you're entered and that your rating looks right.",
     "<b>Chart tab</b> - the course chart with the marks, the sailing direction and the wind arrow.",
     "<b>Course analysis tab</b> - a predicted leg-by-leg timing table (distance, bearing, suggested sail and "
-    "target speed) calculated from the current wind.",
+    "target speed) calculated from the current wind, measured from the centre of the start line to the centre "
+    "of the finish line. A course that does not end on the finish line's buoy has a last leg <b>&#8594; Finish</b>.",
     "<b>Start photo tab</b> - the hut camera's photo at each start signal, with the start line drawn from the "
     "pole to the outer distance mark, up a few seconds after the gun. Tap it to open it full size and zoom in "
     "on your bow. It is an early guide only: the race officer's calls stand.",

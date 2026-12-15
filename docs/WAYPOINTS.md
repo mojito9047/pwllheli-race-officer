@@ -27,7 +27,7 @@ A waypoint fixes the geometry without inventing a mark.
 
 ## Making one
 
-**Marks → Add a mark**, with the **Waypoint (bends a leg, not rounded)** box
+**Marks & lines → Add a mark** (or click the map where it goes), with the **Waypoint (bends a leg, not rounded)** box
 ticked. Give it a position in the water, on the line boats actually sail — a
 little outside the headland, not on the rocks.
 

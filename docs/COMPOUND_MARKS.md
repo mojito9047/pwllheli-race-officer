@@ -26,7 +26,7 @@ The manual-course builder offers the parent marks `Y` and `A` **and** their corn
 
 ## Adding and removing marks
 
-Administrators can add a **simple** mark (code, name, position in decimal degrees, buoy, top-mark) and remove an unused mark directly from the **Marks** page in the app — the position text is generated automatically and the change is written to `data/marks.json`. A mark cannot be removed while it is used in a fixed course or the start/finish line, or if it is a compound mark or a component of one. **Compound** marks (below) are still created and edited by hand in `data/marks.json`.
+Administrators can add a **simple** mark (code, name, position in decimal degrees, buoy, top-mark) and remove an unused mark directly from the **Marks** tab of the **Marks & lines** page in the app — the position text is generated automatically and the change is written to `data/marks.json`. A mark cannot be removed while it is used in a fixed course or the start/finish line, or if it is a compound mark or a component of one. **Compound** marks (below) are still created and edited by hand in `data/marks.json`.
 
 ## Marks file format
 

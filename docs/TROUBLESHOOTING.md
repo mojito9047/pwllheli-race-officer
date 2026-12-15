@@ -32,6 +32,16 @@ Check:
 
 ## Weather data is not updating
 
+**The wind reads "—" and the status says "No live wind reading: the weather station
+last answered at …".** The station has not answered for five minutes. Since v1.022
+the app stops using its last reading then, rather than going on showing it as the
+wind now: the gauges read "—", the course recommender and the leg analysis have no
+wind to work from, and the Virtual Race Officer says the station is not answering
+and asks for a direction and strength. Before v1.022 the last reading stayed up for
+as long as the station was silent — once for six days. To race without the station,
+choose **Manual input** in **Settings → Weather Station** and type the wind in; that
+always counts as current.
+
 Check:
 
 - Weather station enabled in Settings.
@@ -382,8 +392,8 @@ is worth answering before going anywhere in a RIB.
   **sequential**, so a drag big enough to defeat all three stalls every mark behind
   it as well.
 
-  The fix is to go and measure it. On a phone, open **Marks → Set a position from
-  the water**, take the boat to the mark, wait for the fix to settle, pick the mark
+  The fix is to go and measure it. On a phone, open **Marks & lines → Set a position
+  from the water**, take the boat to the mark, wait for the fix to settle, pick the mark
   and set it. The page needs the club's **https** address; a browser will not give
   a position to a page served over plain http on the local network.
 

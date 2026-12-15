@@ -585,16 +585,19 @@ story += note_box(
 story.append(PageBreak())
 
 # ------------------------------------------------------------ Chapter 5
-story += part_heading("Part II — Boats, marks and courses", "Chapter 5", "Marks and courses")
+story += part_heading("Part II — Boats, marks and courses", "Chapter 5", "Marks, lines and courses")
 story.append(Paragraph(
-    "The Marks page lists the club's marks. <b>Administrators</b> can <b>add</b> a simple mark (code, name, "
-    "position in decimal degrees, buoy and top-mark — the position text is generated automatically) and "
-    "<b>delete</b> a mark that is not in use, directly from this page. A mark cannot be deleted while it is "
-    "used in a fixed course or as the start/finish seaward mark, or if it is a compound mark or one of its "
-    "components — the page shows <b>In use</b> with the reason instead of a Delete button. Race officers see "
-    "the list read-only. Fixed courses, the start/finish line and compound marks are still edited by hand in "
-    "the underlying JSON files (<b>data/courses.json</b>, <b>data/start_finish.json</b>, and compound entries "
-    "in <b>data/marks.json</b>).", styles["Body"]))
+    "The <b>Marks &amp; lines</b> page has a tab for each. The <b>Marks</b> tab opens on a map of the club's "
+    "marks above the list. <b>Drag a mark</b> on the map to move it, or <b>click the map</b> to put a new one "
+    "there — the position is filled in and the new mark needs only a code and a name. The list carries the "
+    "same marks with their positions, rounding radius, buoy and top mark. <b>Administrators</b> can "
+    "<b>add</b> a simple mark and <b>delete</b> one that is not in use; a mark cannot be deleted while a fixed "
+    "course or a line uses it, or if it is a compound mark or one of its components — the page shows "
+    "<b>In use</b> with the reason instead of a Delete button. Race officers see the marks read-only. Fixed "
+    "courses and compound marks are still edited by hand in <b>data/courses.json</b> and "
+    "<b>data/marks.json</b>.", styles["Body"]))
+story.append(figure("marks_map.png", "Marks &amp; lines: the Marks tab. Drag a mark to move it; click the map "
+                                     "to add one.", max_h=9 * cm))
 story.append(Paragraph("Waypoints", styles["H2"]))
 story.append(Paragraph(
     "A <b>waypoint</b> bends a leg round a headland. It is not a mark: boats are not asked to round it, it is "
@@ -609,7 +612,7 @@ story.append(Paragraph(
     "broad reach being modelled as one leg at 98°, so the polar projection is wrong for both halves.",
     styles["Body"]))
 story.append(Paragraph(
-    "Add one on the Marks page with the <b>Waypoint</b> box ticked; it takes no rounding radius. In the manual "
+    "Add one on the Marks tab with the <b>Waypoint</b> box ticked; it takes no rounding radius. In the manual "
     "course builder it offers a single <b>Add</b> rather than Port and Starboard, since boats pass a turning "
     "point rather than leaving it on a hand, and it appears as a grey <b>via</b> chip. It can be used more than "
     "once in a course — an out-and-back round the Gwylans wants it on both legs. The club's two are "
@@ -625,7 +628,7 @@ story.append(Paragraph(
     "race. Deleting one would straighten a leg back across the land on a race already sailed, changing its "
     "recorded length and bearings after the event. Full detail in <b>docs/WAYPOINTS.md</b>.", styles["Body"]))
 
-story.append(figure("marks_top.png", "The Marks page (foot of the list): the club's two waypoints, marks that are "
+story.append(figure("marks_top.png", "The Marks tab (foot of the list): the club's two waypoints, marks that are "
                                      "in use and so cannot be deleted, and the Add a mark form.",
                      max_h=11 * cm))
 
@@ -645,16 +648,16 @@ story.append(Paragraph(
     "reaches, leaving only the radius and the departure test to catch it. So a position is not a constant: it "
     "is a measurement that needs retaking after heavy weather. There are two ways.", styles["Body"]))
 story.append(Paragraph(
-    "<b>By typing it in.</b> <b>Marks &#8594; Edit</b> on any simple mark, for a position from a chart "
+    "<b>By dragging it or typing it in.</b> Drag the mark on the Marks tab's map, or use <b>Edit</b> on any simple mark, for a position from a chart "
     "plotter or a survey. Administrators only. The same panel carries the mark's own <b>rounding radius</b>: "
     "leave it blank and the mark follows the figure in Settings (50&#160;m by default), including when that "
     "figure changes later. Set it only for a mark that needs its own — a buoy on a long scope swings a wide "
     "circle, while the same generous figure at a mark rounded twice in one course would start counting "
     "roundings that never happened.", styles["Body"]))
-story.append(figure("marks_edit.png", "Marks → Edit: position, buoy, top mark and the mark's own rounding "
+story.append(figure("marks_edit.png", "Marks &amp; lines → Edit: position, buoy, top mark and the mark's own rounding "
                                       "radius. Blank follows the Settings value.", max_h=9 * cm))
 story.append(Paragraph(
-    "<b>From a phone on the water.</b> <b>Marks &#8594; Set a position from the water</b> is a page of its "
+    "<b>From a phone on the water.</b> <b>Marks &amp; lines &#8594; Set a position from the water</b> is a page of its "
     "own, built to be used one-handed in a small boat: take the RIB to the mark, wait for the fix to settle, "
     "pick the mark and set it. It shows the position and the accuracy the phone claims, and how far the mark "
     "is about to move — the button reads <i>“Move 4 60&#160;m to here”</i> rather than “Save”. A fix the "
@@ -676,6 +679,33 @@ story.append(Paragraph(
     "pinned to <i>when it ended</i>, which is what makes the usual case work — a drag is normally discovered "
     "mid-race, and a correction made while the race is still being sailed counts for that race, including "
     "the boats that had already rounded.", styles["Body"]))
+
+story.append(Paragraph("Start and finish lines", styles["H2"]))
+story.append(Paragraph(
+    "The <b>Start &amp; finish lines</b> tab lays the club's lines out on a map. Each line has two ends, a "
+    "<b>seaward</b> one and a <b>shore</b> one, and each end is either <b>a mark</b> — so re-measuring the mark "
+    "moves the line with it — or <b>a fixed point</b>, dragged into place on the map: a transit on the shore, or "
+    "a point on a harbour wall. Pwllheli's usual line runs from the ODM (mark O) to the white stripe on the "
+    "CHPSC Bridge window; the ISORA line from the Fairway Buoy (mark F) to the bridge at Plas Heli. "
+    "<b>Add a line</b> for a new layout; changes are saved with <b>Save lines</b>, administrators only.",
+    styles["Body"]))
+story.append(Paragraph(
+    "<b>Usual start line</b> and <b>Usual finish line</b> say which line races use unless their course names "
+    "another. Each line also says which <b>camera</b> and <b>weather station</b> are at it. The camera only "
+    "films the line it is at: a race that starts or finishes on a line with no camera gets no start video, start "
+    "photo or finish videos for it, the camera does not move to its recording preset, and the race sheet says "
+    "why. There is one camera and one weather station today; the choice is there for a club with more.",
+    styles["Body"]))
+story.append(Paragraph(
+    "<b>A finish just past either end still counts</b>, by the distance given for that end under "
+    "<b>Counts this far past it</b> — a buoy swings and drags, and a boat that passes inside the real buoy but "
+    "outside where the app holds it would otherwise never be seen crossing. Left blank, an end on a mark counts "
+    "150&#160;m past it and a fixed point none. Moving an end keeps the old position for races already sailed, "
+    "as moving a mark does; a line many races have used can have its ends moved but not swapped for a "
+    "different mark — add a new line for that.", styles["Body"]))
+story.append(figure("marks_lines.png", "The Start &amp; finish lines tab with the club line open: its two ends, "
+                                       "how far past each a finish still counts, the usual start and finish "
+                                       "choices, and the camera and weather station at it.", max_h=17 * cm))
 
 story.append(Paragraph("Compound marks", styles["H2"]))
 story.append(Paragraph(
@@ -746,26 +776,33 @@ story.append(Paragraph(
     styles["Body"]))
 story.append(figure("07_new_race_form.png", "Creating a race."))
 
-story.append(Paragraph("Choosing the finish line", styles["H2"]))
+story.append(Paragraph("The start and finish lines", styles["H2"]))
 story.append(Paragraph(
-    "Almost every race finishes where it starts, on the club line between the CHPSC Bridge window and the "
-    "ODM (mark <b>O</b>), and the <b>Finish line</b> selector on the Course &amp; start tab can be left "
-    "alone. Some races are not sailed to it: an <b>ISORA</b> passage race finishes on the transit between "
-    "the Pwllheli Fairway Buoy (mark <b>F</b>) and the bridge at Plas Heli, bearing 297° magnetic — a line "
-    "about 1.6&#160;km long whose shore end is nearly 800&#160;m from the club one. Pick it and everything "
-    "follows: the chart draws it, GPS finishes are detected on it, and the competitor page and clubhouse "
-    "display show it.", styles["Body"]))
+    "<b>The lines come with the course.</b> A <b>fixed course</b> is fixed, lines and all: the club's usual "
+    "lines, or others it names in <b>data/courses.json</b>, and the Course &amp; start tab shows them rather "
+    "than offering a choice. A <b>made-up course</b> chooses its lines in <b>Build manual course</b>, with its "
+    "marks, from every line on the Marks &amp; lines page; the tab shows them, and to change them you open the "
+    "builder again. A race that has started keeps the lines it was sailed on.", styles["Body"]))
 story.append(Paragraph(
-    "<b>The start line does not change.</b> Races start on the club line whatever they finish on, so with a "
-    "different finish selected the chart draws two lines, marked <i>Start line</i> and <i>Finish line</i>. "
-    "Boats <b>cross</b> the finish line rather than rounding the mark at the end of it: when a course's last "
-    "mark is the finish line's own mark — O on the club line, F on the ISORA one — no rounding is required "
-    "there. A course ending anywhere else, including a shortened one, still has to reach the line. The "
-    "seaward end of each line is a mark, so re-measuring it moves the line with it; ping F from the water "
-    "and the ISORA finish follows.", styles["Body"]))
+    "Almost every Pwllheli race starts and finishes on the club line. An <b>ISORA</b> passage race finishes on "
+    "the transit between the Fairway Buoy (mark <b>F</b>) and the bridge at Plas Heli, bearing 297° magnetic — "
+    "a line about 1.6&#160;km long whose shore end is nearly 800&#160;m from the club one. Build the race a "
+    "made-up course on that finish and everything follows: the chart draws both lines, marked <i>Start line</i> "
+    "and <i>Finish line</i>, GPS finishes are detected on it, and the competitor page and clubhouse display show "
+    "it.", styles["Body"]))
 story.append(Paragraph(
-    "Getting this wrong does not fail loudly. The crossing test simply never fires, and every boat sits "
-    "unfinished at the end of a race that has plainly finished — so set it before the start.", styles["Body"]))
+    "<b>Every course runs from the centre of its start line to the centre of its finish line.</b> That is where "
+    "the chart draws the route from and to, and what the length, the leg analysis, the predicted time and "
+    "distance-to-go are measured on. Boats <b>cross</b> the finish line rather than rounding the mark at the end "
+    "of it: a last mark that is one of the line's buoys — the closing O of every club course — is the line, "
+    "crossed at its centre. A course ending anywhere else gets a last leg in to the centre of the line, shown as "
+    "<b>&#8594; Finish</b> and counted in its length, as a shortened course always was. That is also how a line "
+    "with no buoy at all is finished — two points on a harbour wall at the end of a passage race.",
+    styles["Body"]))
+story.append(Paragraph(
+    "Getting the finish line wrong does not fail loudly. The crossing test simply never fires, and every boat "
+    "sits unfinished at the end of a race that has plainly finished — so check it before the start.",
+    styles["Body"]))
 
 story.append(Paragraph("Course & start tab", styles["H2"]))
 story.append(Paragraph(
@@ -774,7 +811,7 @@ story.append(Paragraph(
     "Set the <b>first warning signal time</b> — the actual start always follows five minutes later. Choose a "
     "course by picking a fixed course number, using <b>Recommend course</b> to have the app suggest "
     "a standard course from the live start-hut wind and a chosen boat polar, or <b>Build manual course</b> "
-    "to lay out a one-off course from individual marks.", styles["Body"]))
+    "to lay out a one-off course from individual marks, and to choose its start and finish lines.", styles["Body"]))
 story.append(Paragraph(
     "The manual builder has a <b>Laps</b> selector. The hut's course board is small, so build one lap and "
     "set ×2 (up to ×9) rather than writing the sequence out twice: the board then carries the lap with a "
@@ -1106,7 +1143,16 @@ story.append(Paragraph(
     "The app reads three fields from the station's <b>common_list</b> JSON array by id: <b>0x0A</b> (wind "
     "direction), <b>0x0B</b> (wind speed) and <b>0x0C</b> (gust), converting units (kt, mph, m/s, km/h all "
     "recognised; unitless values are assumed m/s). On any failure the status line reads “Could not read "
-    "weather station: …” rather than silently going stale.", styles["Body"]))
+    "weather station: …”.", styles["Body"]))
+story.append(Paragraph(
+    "<b>A reading is the wind now for five minutes.</b> The station is polled every few seconds, so five "
+    "minutes without a reading is a station that has stopped answering. After that the gauges read "
+    "<b>—</b>, the status line says <i>No live wind reading: the weather station last answered at …</i>, the "
+    "course recommender, the leg analysis and the live leaderboard have no wind to work from, and the Virtual "
+    "Race Officer asks for a direction and strength. Until v1.022 nothing checked: the last reading stayed up as "
+    "the wind now for as long as the station was silent — the public gauge once showed six-day-old wind as "
+    "live, and a course would have been recommended from it on a race day. Wind typed in as <b>Manual input</b> "
+    "always counts as current.", styles["Body"]))
 story += note_box(
     "The configured URL is validated before use: it must resolve to a routable address — <b>localhost, "
     "link-local, multicast and unspecified addresses are rejected</b> by default (normal club-LAN private "
@@ -2165,10 +2211,13 @@ story.append(Paragraph(
     "and is perfectly content; only the segment bound refuses the crossing. An ISORA night race lost the third "
     "boat’s automatic finish exactly that way.", styles["Body"]))
 story.append(Paragraph(
-    "So each line projects its seaward end outward, by <b>seaward_extension_m</b> in "
-    "<b>data/start_finish.json</b>: 150 m on the club line (347 m, tested as 497 m) and 250 m on the ISORA line "
-    "(1510 m, tested as 1760 m). Only the seaward end — extending the shore end would project the line "
-    "inland over the harbour wall and cover nothing that can move.", styles["Body"]))
+    "So each end of a line can count past itself, by the distance set for it under <b>Counts this far past "
+    "it</b> on the Start &amp; finish lines tab (<b>seaward_extension_m</b> and <b>shore_extension_m</b> in "
+    "<b>data/start_finish.json</b>): 150 m past the ODM on the club line (347 m, tested as 497 m) and 250 m past "
+    "the Fairway Buoy on the ISORA line (1510 m, tested as 1760 m). Left blank, an end on a mark counts 150 m "
+    "and a fixed point none: extending a shore transit would project the line inland over the harbour wall and "
+    "cover nothing that can move. A line laid between two buoys gets both ends extended, because both "
+    "swing.", styles["Body"]))
 story += note_box(
     "Safe because the extension is <b>collinear</b>: the infinite line is unchanged, so the finishing-direction "
     "test cannot be affected by it, and a finish still requires every mark rounded first. The extended line is "

@@ -458,6 +458,13 @@ story.append(Paragraph(
     "one-off course from individual marks. Once a manual course is active it replaces the course-number field "
     "until you clear it.", styles["Body"]))
 story.append(Paragraph(
+    "<b>The start and finish lines come with the course.</b> A fixed course brings its own — the club line "
+    "for every Pwllheli course — and the tab shows them. A made-up course chooses its lines in <b>Build manual "
+    "course</b>, with its marks: that is where to set an ISORA finish, or a start somewhere other than the club "
+    "line. The tab shows them too, and does not change them. Every course is measured from the centre of its "
+    "start line to the centre of its finish line, so a course that does not end on the finish line's buoy shows "
+    "<b>&#8594; Finish</b> on the board and its run in is in the length.", styles["Body"]))
+story.append(Paragraph(
     "<b>A “?” beside a heading opens the explanation.</b> The race page keeps the controls at the top and the reasoning one click away, so what stays on screen is what changes what you do next — <i>AP is up since 14:02</i>, <i>this race has started</i>, <i>whole minutes only</i>. The <i>why</i> and the worked examples are behind the <b>?</b>, and everything in those popups is also in this manual.", styles["Body"]))
 story.append(figure("crop_course_top.png", "The Course &amp; start tab: warning-signal time and course selection.",
                      max_h=12 * cm))
@@ -875,9 +882,10 @@ story.append(Paragraph(
     "<b>If a boat plainly finished and got no automatic finish</b>, the usual reason is the seaward end of the "
     "line. It is a laid buoy: it swings and it drags, and a boat that passes inside the real buoy but outside "
     "where the app thinks it is falls off the end of the line and is never seen crossing. The app now allows for "
-    "that — a set distance past the mark still counts, 150 m on the club line and 250 m on the ISORA one "
-    "— but that is for drift between measurements. <b>If a line mark has moved, re-measure it</b> from the "
-    "Marks page, or from a phone alongside it. The shore end is a surveyed transit and never needs this.",
+    "that — a set distance past the mark still counts, 150 m on the club line and 250 m on the ISORA one, "
+    "set for each end on the Marks &amp; lines page — but that is for drift between measurements. <b>If a line "
+    "mark has moved, re-measure it</b> on the Marks &amp; lines page, or from a phone alongside it. The shore "
+    "end is a surveyed transit and never needs this.",
     styles["Body"]))
 
 story.append(PageBreak())

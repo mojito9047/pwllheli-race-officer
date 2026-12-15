@@ -1,5 +1,58 @@
 # Change log
 
+## v1.022
+
+**Marks and lines are edited on a map, and each race is sailed on its own lines.** The
+start and finish lines were fixed in a file, Pwllheli's partly in the code, and every
+race started on the club line. Now the lines are laid out on a map beside the marks,
+each course comes with its lines, and every course is measured from the centre of its
+start line to the centre of its finish line — which is what a passage race to a finish
+with no buoy at all needed.
+
+- **Marks & lines** replaces the Marks page, with a tab for each. **Marks:** drag a mark
+  on the map to move it, or click the map to put a new one there; the list, Edit, Add a
+  mark and Set a position from the water are as before. **Start & finish lines:** each
+  line has two ends, each either a mark or a fixed point, dragged into place on the map.
+  The usual start line and usual finish line are chosen there, and so is the line each
+  **camera** and **weather station** is at. Moving a line keeps its old position for races
+  already sailed, as moving a mark does.
+- **A fixed course comes with its lines**: the club's usual ones, or others it names in
+  `courses.json`. **A made-up course chooses its lines** in **Build manual course**, with
+  its marks. The Course & start tab shows the race's lines and does not change them. A
+  race that has started keeps the lines it was sailed on.
+- **Every course runs from the centre of its start line to the centre of its finish
+  line.** A last mark that is one of the finish line's buoys is the line, crossed at its
+  centre rather than rounded; any other last mark gets a leg in to the line, shown as
+  **→ Finish** and counted in the length, as a shortened course always was. A finish
+  between two points on a harbour wall now has its whole last leg in the length, the leg
+  analysis and the predicted time. GPS finishes are still the line crossing.
+- **Either end of a line can count past itself.** A finish just past an end still counts
+  by the distance given for that end — 150 m past a buoy unless set, none past a fixed
+  point — so a line laid between two buoys allows for both swinging.
+- **The camera only films the line it is at.** A race that starts or finishes on a line
+  with no camera gets no start video, start photo or finish videos for it, and the race
+  sheet says why.
+- **The leg tables measure on the race's own lines.** The race sheet, the public Course
+  analysis tab and the course builder drew the right figures and then a live refresh
+  replaced them with ones measured to the club's usual line: a 67 nm leg to Dún Laoghaire
+  read 5.76 nm.
+- **Old wind is no longer shown as the wind now.** When the weather station stopped
+  answering, every page, the course recommender, the leg analysis and the Virtual Race
+  Officer went on using its last reading however old it was — the public gauge once
+  showed six-day-old wind as live. A reading now counts for five minutes; after that the
+  wind reads "—", the status says when the station last answered, and the VRO asks for a
+  wind rather than planning on the old one. Wind typed in as **Manual input** always
+  counts. The weather API no longer gives out the station's LAN address.
+- **The course API** (`/api/current_race_course`, `docs/PUBLIC_API.md`) describes every
+  course the way it described a shortened one: route points from the centre of the start
+  line to the last mark, a last leg to `finish` flagged `"finish": true`, and `finish`
+  always given. The Mojito RTC calculator reads it unchanged.
+
+Nothing to do when upgrading: the old `start_finish.json` is read as it is and written
+in the new shape the first time a line is saved, the race table gains its
+`start_line_key` column on the first start, and cameras and weather stations start out
+at the usual start line.
+
 ## v1.021
 
 **The competitor pages work like an app on a phone.** Competitors follow these races

@@ -88,7 +88,7 @@ Use **Course & start** to:
 - Open **Recommend course** to choose a recommended fixed course using live hut wind and selected polar.
 - Open **Build manual course** to create a made-up course from marks.
 - Choose the polar used for course analysis.
-- Choose the **start line** and **finish line** the race is sailed on (see below).
+- See the **start line** and **finish line** the race is sailed on (see below). They come with the course: a fixed course's own, or the ones chosen in **Build manual course**.
 - View course chart and live leg analysis.
 
 Compound marks such as **Y** and **A** can be added as normal course marks. The course board still shows `Yp`/`Ys` or `Ap`/`As`, but the chart and leg analysis expand them into their two physical corner points in the correct rounding order.
@@ -156,8 +156,10 @@ courses on other lines names them in `courses.json`. Until the gun a race on a f
 course is on that course's lines, whatever was chosen before; once it has started
 it keeps the lines it was sailed on, so re-saving an old race moves nothing.
 
-**A made-up course chooses its lines** — in **Build manual course**, and afterwards
-on this tab — from every line laid out on **Marks & lines** (below).
+**A made-up course chooses its lines** in **Build manual course**, with its marks,
+from every line laid out on **Marks & lines** (below). This tab shows them and
+does not change them — to sail a made-up course on other lines, open the builder
+again. One place to change them, so the tab and the builder cannot disagree.
 
 **Every course runs from the centre of its start line to the centre of its finish
 line.** That is where the chart draws the route from and to, and what the length,
