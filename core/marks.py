@@ -217,10 +217,11 @@ def mark_delete_block(code: str) -> Optional[str]:
         first = used_by[0]
         more = f" and {len(used_by) - 1} other(s)" if len(used_by) > 1 else ""
         return f"Used in the made-up course for race #{first}{more}."
-    sf = appstate.START_FINISH or {}
-    for line_key, label in (("start_line", "start line"), ("finish_line", "finish line")):
-        if (sf.get(line_key) or {}).get("seaward_end_mark") == code:
-            return f"Used as the {label} seaward mark."
+    from core import lines
+    for line in lines.all_lines():
+        for which in lines.ENDS:
+            if ((line.get(which) or {}).get("mark") or "") == code:
+                return f"Used as the {which} end of the {line['name']}."
     return None
 
 

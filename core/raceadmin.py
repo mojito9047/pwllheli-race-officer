@@ -164,6 +164,8 @@ class RaceSettings:
     notes: str = ""
     polar_file: str = ""                 # "" keeps whatever the race has
     finish_line_key: str = ""            # "" = the club line
+    # None leaves the race's start line as it is; "" is the usual one.
+    start_line_key: Optional[str] = None
     course_no: Optional[int] = None
     start_plan: Optional[Dict[str, Any]] = None
     # Whether this save is somebody choosing the course, or just needs a course
@@ -336,8 +338,15 @@ def update_race_settings(db: sqlite3.Connection, race: sqlite3.Row, settings: Ra
     # An unknown finish line falls back to the club line rather than leaving the
     # race with none at all, which would mean no GPS finish could ever be seen.
     finish_line_key = (settings.finish_line_key or "").strip()
-    if finish_line_key not in {str(fl.get("key") or "") for fl in finish_lines()}:
+    known_lines = {str(fl.get("key") or "") for fl in finish_lines()}
+    if finish_line_key not in known_lines:
         finish_line_key = ""
+    if settings.start_line_key is None:
+        start_line_key = str(row_get(race, "start_line_key", "") or "")
+    else:
+        start_line_key = settings.start_line_key.strip()
+    if start_line_key not in known_lines:
+        start_line_key = ""
 
     # A made-up course keeps its stored fixed course number purely as the
     # fallback for when the manual course is cleared.
@@ -378,17 +387,18 @@ def update_race_settings(db: sqlite3.Connection, race: sqlite3.Row, settings: Ra
         db.execute(
             "UPDATE races SET name = ?, class_name = ?, series_id = ?, start_time = ?,"
             " rating_rule = ?, notes = ?, polar_file = ?, start_plan_json = ?, finish_line_key = ?,"
-            " course_set = ? WHERE id = ?",
+            " start_line_key = ?, course_set = ? WHERE id = ?",
             (name, class_name, series_id, start_time, DUAL, notes, polar_file,
-             start_plan_json, finish_line_key, course_set, race_id),
+             start_plan_json, finish_line_key, start_line_key, course_set, race_id),
         )
     else:
         db.execute(
             "UPDATE races SET name = ?, class_name = ?, series_id = ?, course_no = ?,"
             " start_time = ?, rating_rule = ?, notes = ?, polar_file = ?, start_plan_json = ?,"
-            " finish_line_key = ?, custom_course_json = NULL, course_set = ? WHERE id = ?",
+            " finish_line_key = ?, start_line_key = ?, custom_course_json = NULL, course_set = ?"
+            " WHERE id = ?",
             (name, class_name, series_id, course_no, start_time, DUAL, notes, polar_file,
-             start_plan_json, finish_line_key, course_set, race_id),
+             start_plan_json, finish_line_key, start_line_key, course_set, race_id),
         )
     if series_id:
         sync_series_entries_into_race(db, race_id, series_id)
@@ -405,6 +415,34 @@ def update_race_settings(db: sqlite3.Connection, race: sqlite3.Row, settings: Ra
 
     log_activity("race updated", f"#{race_id} '{name}'", user=actor)
     return RaceUpdated(race_id=race_id, warnings=warnings)
+
+
+def pin_sailed_races_to_lines(db: sqlite3.Connection, start_key: str, finish_key: str,
+                              actor: str = "system") -> int:
+    """Give every race already started an explicit start and finish line.
+
+    A race that never chose a line uses the usual one, read at the time it is
+    looked at. So changing which line is the usual start or finish would quietly
+    move every such race onto the new line -- re-drawing its chart and re-running
+    its finishes against a line it was never sailed to. Called before the usual
+    lines change, with the keys they had, so those races keep them. Races not yet
+    started still follow the usual line, which is the point of having one.
+    """
+    now = datetime.now().isoformat(timespec="seconds")
+    changed = 0
+    for column, key in (("start_line_key", start_key), ("finish_line_key", finish_key)):
+        if not key:
+            continue
+        cur = db.execute(
+            f"UPDATE races SET {column} = ? WHERE COALESCE({column}, '') = ''"
+            " AND start_time IS NOT NULL AND start_time != '' AND start_time <= ?",
+            (key, now))
+        changed += cur.rowcount or 0
+    if changed:
+        db.commit()
+        log_activity("races pinned to lines",
+                     f"start={start_key} finish={finish_key} rows={changed}", user=actor)
+    return changed
 
 
 def update_pursuit_settings(db: sqlite3.Connection, race: sqlite3.Row, settings: RaceSettings,

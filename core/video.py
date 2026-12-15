@@ -1444,6 +1444,9 @@ def race_needs_recording_camera_preset(race: sqlite3.Row, now: Optional[datetime
         return False
     if race_has_finished_for_sequence(int(race["id"])):
         return False
+    # Nothing to point at: the camera is at neither of this race's lines.
+    if camera_cannot_see(int(race["id"]), "start") and camera_cannot_see(int(race["id"]), "finish"):
+        return False
     cfg = cfg or video_config()
     now = now or datetime.now()
     starts = [s.get("dt") for s in race_start_schedule(race) if s.get("dt")]
@@ -3183,6 +3186,32 @@ def build_video_clip_after_delay(clip_id: int) -> None:
             pass
 
 
+_NO_CAMERA_SAID: set = set()
+
+
+def camera_cannot_see(race_id: int, clip_type: str) -> str:
+    """Why no camera can film this race's start or finish, or "" if one can.
+
+    A camera is sited at a line (core.lines). A race that starts or finishes at a
+    line with no camera -- an ISORA race finishing on the Plas Heli transit, with
+    the club camera at the bridge window -- would get a clip of the wrong stretch
+    of water filed as the evidence of its finish, which is worse than none. Other
+    clips (a horn pressed on the console) are the race officer's own request and
+    are not judged here.
+    """
+    if clip_type not in ("start", "finish"):
+        return ""
+    try:
+        from core import lines
+        from core.races import get_race
+        race = get_race(int(race_id))
+    except Exception:
+        return ""
+    if race is None:
+        return ""
+    return lines.no_camera_reason(race, clip_type)
+
+
 def schedule_video_clip(race_id: int, clip_type: str, event_time: str, entry_id: Optional[int] = None, event_id: Optional[int] = None, label: str = "", pre_seconds: Optional[int] = None, post_seconds: Optional[int] = None) -> Optional[int]:
     """Record metadata and queue an asynchronous event video clip.
 
@@ -3190,6 +3219,15 @@ def schedule_video_clip(race_id: int, clip_type: str, event_time: str, entry_id:
     sequence books its clips again on every tick, so that is also how a photo
     still waiting when the app restarted is picked up.
     """
+    reason = camera_cannot_see(race_id, clip_type)
+    if reason:
+        # The start sequence books its clips again every tick, so say it once.
+        said = (int(race_id), clip_type, str(event_time))
+        if said not in _NO_CAMERA_SAID:
+            _NO_CAMERA_SAID.add(said)
+            log_activity("video clip skipped", f"race #{race_id} {clip_type} at {event_time}: {reason}",
+                         user="system")
+        return None
     clip_id = _book_video_clip(race_id, clip_type, event_time, entry_id, event_id, label, pre_seconds, post_seconds)
     if clip_id and clip_type == "start":
         try:

@@ -604,7 +604,7 @@ Put it under `data/dem/` (gitignored) and point `--dem` at it.
 ### Satellite imagery on the land: Mapbox (sharpest)
 
 ```bash
-python scripts/replay3d/fetch_mapbox.py --zoom 15 --half-deg 0.065 --out data/dem/pwllheli_mapbox_z15.tif
+python scripts/replay3d/fetch_mapbox.py --lat 52.8791 --lon -4.3993 --zoom 15 --half-deg 0.065 --out data/dem/pwllheli_mapbox_z15.tif
 python scripts/replay3d/export_race.py --backup HutData/<zip> --race 69 --dem <dem> --imagery data/dem/pwllheli_mapbox_z15.tif
 ```
 
@@ -624,8 +624,8 @@ exported months later still carries the right line.
 ### Satellite imagery on the land: Sentinel-2 (free)
 
 ```bash
-python scripts/replay3d/fetch_sentinel2.py --search                       # clear scenes over the bay
-python scripts/replay3d/fetch_sentinel2.py --fetch S2B_30UVD_20260712_0_L2A --out data/dem/pwllheli_s2.tif
+python scripts/replay3d/fetch_sentinel2.py --lat 52.8791 --lon -4.3993 --search   # clear scenes over the bay
+python scripts/replay3d/fetch_sentinel2.py --lat 52.8791 --lon -4.3993 --fetch S2B_30UVD_20260712_0_L2A --out data/dem/pwllheli_s2.tif
 python scripts/replay3d/export_race.py --race 457 --dem data/dem/N52_W005.tif --imagery data/dem/pwllheli_s2.tif
 ```
 

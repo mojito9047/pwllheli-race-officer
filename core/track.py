@@ -38,6 +38,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from core.activitylog import log_activity
 from core import appstate, horn
+from core import lines
 from core import db as core_db
 from core.classconfig import entry_class_labels_map, race_class_config
 from core.db import get_db, init_db, row_get
@@ -614,68 +615,44 @@ def race_marks(race: Any) -> Dict[str, Any]:
 
 
 def finish_lines() -> List[Dict[str, Any]]:
-    """Every selectable finish line, from data/start_finish.json."""
-    lines = (appstate.START_FINISH or {}).get("finish_lines")
-    return list(lines) if isinstance(lines, list) and lines else []
+    """Every line a race can finish on (any line can be either; core.lines)."""
+    return lines.all_lines()
 
 
 def default_finish_line_key() -> str:
-    """The line a race uses when nothing has been chosen."""
-    for line in finish_lines():
-        if line.get("default"):
-            return str(line.get("key") or "")
-    lines = finish_lines()
-    return str(lines[0].get("key") or "") if lines else ""
+    """The line a race finishes on when nothing has been chosen."""
+    return lines.default_finish_key()
 
 
 def finish_line_by_key(key: str) -> Optional[Dict[str, Any]]:
-    """Look a line up by key, falling back to the default for an unknown one."""
-    key = str(key or "").strip()
-    lines = finish_lines()
-    if key:
-        for line in lines:
-            if str(line.get("key") or "") == key:
-                return line
-    for line in lines:
-        if str(line.get("key") or "") == default_finish_line_key():
-            return line
-    return lines[0] if lines else None
+    """Look a line up by key, falling back to the usual finish for an unknown one."""
+    return lines.line_by_key(key) or lines.default_finish_line()
 
 
 def race_finish_line_key(race: Any) -> str:
     """The finish line this race is sailed to."""
-    try:
-        key = race["finish_line_key"] if race is not None else ""
-    except (KeyError, IndexError, TypeError):
-        key = ""
-    return str(key or "").strip() or default_finish_line_key()
+    return lines.race_finish_line_key(race)
 
 
-def _line_end_point(end: Any, marks_at: Dict[str, Any]) -> Optional[Tuple[float, float]]:
-    """One end of a line: a mark code, or an explicit position.
+def race_start_line_key(race: Any) -> str:
+    """The start line this race starts on."""
+    return lines.race_start_line_key(race)
+
+
+def _line_end_point(end: Any, marks_at: Dict[str, Any], when: Any = None
+                    ) -> Optional[Tuple[float, float]]:
+    """One end of a line: a mark, or a point as it stood at ``when``.
 
     A mark keeps the end tied to the buoy, so re-measuring it moves the line with
-    it. An explicit position is for an end that is not a mark at all — a point on
-    a building — or one the sailing instructions state outright, which is then the
-    position the race is sailed to whatever the mark list says.
+    it. A point is for an end that is not a mark -- a bridge window -- and since
+    the Marks & lines editor it keeps a history the way a mark does, so a race
+    already sailed is resolved against the position it was sailed to.
     """
-    if not isinstance(end, dict):
-        return None
-    code = str(end.get("mark") or "").strip()
-    if code:
-        md = marks_at.get(code) or {}
-        lat, lon = md.get("lat"), md.get("lon")
-    else:
-        lat, lon = end.get("lat"), end.get("lon")
-    if lat is None or lon is None:
-        return None
-    try:
-        return (float(lat), float(lon))
-    except (TypeError, ValueError):
-        return None
+    return lines.end_point(end, marks_at, when)
 
 
-def finish_line_points(marks_at: Optional[Dict[str, Any]] = None, line_key: str = ""
+def finish_line_points(marks_at: Optional[Dict[str, Any]] = None, line_key: str = "",
+                       when: Any = None
                        ) -> Optional[Tuple[Tuple[float, float], Tuple[float, float]]]:
     """Return the finish line as ((lat,lon) seaward end, (lat,lon) shore end).
 
@@ -685,22 +662,18 @@ def finish_line_points(marks_at: Optional[Dict[str, Any]] = None, line_key: str 
     Buoy and the bridge at Plas Heli, a different line 1.6 km long lying nearly a
     kilometre from the usual one. ``line_key`` picks which.
 
-    ``marks_at`` is a marks dict from ``race_marks`` when the line wanted is the
-    one a past race was sailed to. An end given as a mark is a laid buoy like any
-    other, so a corrected mark would otherwise move the line under races already
-    scored.
+    ``marks_at`` is a marks dict from ``race_marks`` and ``when`` the moment the
+    race is pinned to, when the line wanted is the one a past race was sailed to.
+    Either end could otherwise have moved under a race already scored.
     """
     at = appstate.MARKS if marks_at is None else marks_at
-    line = finish_line_by_key(line_key)
-    if line is None:
-        # No finish lines configured at all: finish on the start line, which
-        # start_finish.json describes in its own block.
-        return startfinish.start_line_points(at)
-    seaward = _line_end_point(line.get("seaward"), at)
-    shore = _line_end_point(line.get("shore"), at)
-    if seaward is None or shore is None:
-        return None
-    return (seaward, shore)
+    return lines.line_points(finish_line_by_key(line_key), at, when)
+
+
+def race_start_line_points(race: Any
+                           ) -> Optional[Tuple[Tuple[float, float], Tuple[float, float]]]:
+    """The start line this race used, as it stood when it was sailed."""
+    return lines.line_points(lines.race_start_line(race), race_marks(race), race_ended_dt(race))
 
 
 def finish_line_seaward_mark(race: Any) -> str:
@@ -712,31 +685,51 @@ def finish_line_seaward_mark(race: Any) -> str:
     return str((line.get("seaward") or {}).get("mark") or "").strip()
 
 
-def race_chart_line(race: Any) -> Dict[str, Any]:
-    """The race's finish line as chart data attributes.
+def race_start_mark(race: Any) -> str:
+    """The mark at the seaward end of this race's start line, if that end is one."""
+    line = lines.race_start_line(race) or {}
+    return str((line.get("seaward") or {}).get("mark") or "").strip()
 
-    Empty strings when the race uses the usual club line, so the chart falls back
-    to its own bridge-window-to-ODM construction and a mark re-measured since
-    still moves the line it is drawn on.
+
+def race_chart_line(race: Any) -> Dict[str, Any]:
+    """The race's own start and finish lines, as chart data attributes.
+
+    The chart draws its start line from ``start_finish_mark`` to the shore point
+    (``bridge_window_lat/lon``, the names it had when it could only be
+    Pwllheli's), and with no separate finish line it finishes on that start line.
+    So: a race starting somewhere other than the usual start overrides those; and
+    a separate finish line is sent whenever the race does not finish on the line
+    it starts on -- which, once a race can start elsewhere, is no longer the same
+    question as "is this the usual finish?". Empty strings otherwise, so a mark
+    re-measured since still moves the line the chart draws.
     """
-    key = race_finish_line_key(race)
-    line = finish_line_by_key(key)
-    if not line or key == default_finish_line_key():
-        return {"line_seaward_lat": "", "line_seaward_lon": "",
-                "line_shore_lat": "", "line_shore_lon": "",
-                "line_seaward_label": "", "line_shore_label": ""}
+    out: Dict[str, Any] = {"line_seaward_lat": "", "line_seaward_lon": "",
+                           "line_shore_lat": "", "line_shore_lon": "",
+                           "line_seaward_label": "", "line_shore_label": ""}
+    start_key, finish_key = race_start_line_key(race), race_finish_line_key(race)
+    if start_key != lines.default_start_key():
+        start_line = lines.line_by_key(start_key) or {}
+        points = race_start_line_points(race)
+        mark = race_start_mark(race)
+        if points and mark:
+            out.update({"start_finish_mark": mark,
+                        "bridge_window_lat": points[1][0], "bridge_window_lon": points[1][1],
+                        "start_shore_label": lines.end_label(start_line, "shore"),
+                        "start_shore_short_label": lines.end_label(start_line, "shore", short=True)})
+    if finish_key == start_key:
+        return out
+    line = finish_line_by_key(finish_key)
     points = race_finish_line_points(race)
-    if points is None:
-        return {"line_seaward_lat": "", "line_seaward_lon": "",
-                "line_shore_lat": "", "line_shore_lon": "",
-                "line_seaward_label": "", "line_shore_label": ""}
+    if not line or points is None:
+        return out
     (s_lat, s_lon), (h_lat, h_lon) = points
-    return {
+    out.update({
         "line_seaward_lat": s_lat, "line_seaward_lon": s_lon,
         "line_shore_lat": h_lat, "line_shore_lon": h_lon,
         "line_seaward_label": str((line.get("seaward") or {}).get("label") or "Finish"),
         "line_shore_label": str((line.get("shore") or {}).get("label") or "Finish"),
-    }
+    })
+    return out
 
 
 # How far past the seaward end of a finish line a crossing still counts, in metres.
@@ -815,7 +808,7 @@ def race_finish_line_for_detection(race: Any
 def race_finish_line_points(race: Any
                             ) -> Optional[Tuple[Tuple[float, float], Tuple[float, float]]]:
     """The finish line for one race: its chosen line, at its own mark positions."""
-    return finish_line_points(race_marks(race), race_finish_line_key(race))
+    return finish_line_points(race_marks(race), race_finish_line_key(race), race_ended_dt(race))
 
 
 def detect_finish_crossing(
@@ -2447,10 +2440,10 @@ def _course_ref_point(race: Any) -> Optional[Tuple[float, float]]:
     at = race_marks(race)
     for item in (course.get("marks") or []):
         # Course marks are dicts like {"token","mark","rounding"}; tolerate plain
-        # code strings too. Skip the start mark (ODM "O" at Pwllheli): it is the
-        # line's own end, not a point out on the course.
+        # code strings too. Skip this race's start mark: it is the line's own
+        # end, not a point out on the course.
         code = item.get("mark") if isinstance(item, dict) else item
-        if not code or str(code) == startfinish.start_mark():
+        if not code or str(code) == (race_start_mark(race) or startfinish.start_mark()):
             continue
         mark = at.get(str(code))
         if mark and mark.get("lat") is not None and mark.get("lon") is not None:

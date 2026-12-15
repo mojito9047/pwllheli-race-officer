@@ -1059,6 +1059,12 @@ def _read(name: str, arguments: dict, context: CommandContext) -> str:
         race = get_race(int(context.current_race_id))
         if race is not None:
             resolved["race_polar"] = race_saved_polar(race, list_polar_files())
+    if answer.intent == "suggest_course" and context.current_race_id:
+        # A course designed for the race being talked about starts from that
+        # race's own start line, which need not be the usual one.
+        race = get_race(int(context.current_race_id))
+        if race is not None:
+            resolved["race_start_mark"] = track.race_start_mark(race)
     try:
         return str(_execute(answer.intent, resolved, current_actor()).get("message") or "")
     except RaceValidationError as exc:

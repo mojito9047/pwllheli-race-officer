@@ -16,6 +16,7 @@ competitor_race_context = _app.competitor_race_context
 competitor_race_state_signature = _app.competitor_race_state_signature
 public_render_signature = _app.public_render_signature
 from core import barreplay
+from core import lines
 from core.races import race_is_postponed
 public_home_signature = _app.public_home_signature
 get_race = _app.get_race
@@ -233,18 +234,23 @@ def bar_display_state(race_id: int):
     start_dt = race_first_start_dt(race)
     rows = race_leaderboard(int(race["id"]))
     now = time.time()
-    # The ODM is the seaward end of the start/finish line and the thing the hut
-    # camera is pointed at, so a boat rounding it mid-race is worth showing.
-    line = track.race_finish_line_points(race)
+    # The camera is sited at a line (core.lines) and pointed at its seaward end --
+    # the ODM at Pwllheli -- so a boat rounding that is worth showing. Which line
+    # the race happens to finish on does not move the camera.
+    camera_line = lines.line_with_camera()
+    pointed_at = lines.end_point((camera_line or {}).get("seaward"), track.race_marks(race))
     # Under AP there is no start coming, so the camera must not open its
     # start window and the caption must not count down to the stored time --
-    # which is the old one, because postponing does not move it. The rest of the
-    # window still applies: a boat rounding the ODM is worth showing whatever
-    # the flag says.
+    # which is the old one, because postponing does not move it. Nor when the
+    # race starts somewhere the camera is not. The rest of the window still
+    # applies: a boat rounding the ODM is worth showing whatever the flag says.
     start_ts = start_dt.timestamp() if start_dt and not race_is_postponed(race) else None
-    window = bardisplay.video_window(start_ts, rows, now,
-                                     mark=line[0] if line else None,
-                                     mark_name=track.finish_line_seaward_mark(race))
+    if lines.race_camera_at_start(race) is None:
+        start_ts = None
+    window = bardisplay.video_window(
+        start_ts, rows, now, mark=pointed_at,
+        mark_name=str(((camera_line or {}).get("seaward") or {}).get("mark") or ""),
+        finish_visible=lines.race_camera_at_finish(race) is not None)
     current = get_current_competitor_race()
     finishes = [r.get("finish_epoch") for r in rows if r.get("finish_epoch")]
     return jsonify({

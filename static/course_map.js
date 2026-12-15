@@ -7,9 +7,10 @@
 (function () {
   'use strict';
 
-  // The start mark comes with the page, as data-start-finish-mark, from
-  // start_finish.json. This is only for a page that does not say: Pwllheli's.
-  const MARK_START = 'O';
+  // The start mark comes with the page, as data-start-finish-mark: the race's own
+  // start line, else the club's usual one. A page that names none has no start
+  // point -- there is no Pwllheli mark to fall back on.
+  const MARK_START = '';
   // How near a tap must land to a boat to count as a tap on it. A hull is drawn
   // 22px across and a fingertip covers about twice that.
   const BOAT_TAP_PX = 28;

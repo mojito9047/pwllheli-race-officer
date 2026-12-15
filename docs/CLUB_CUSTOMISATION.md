@@ -49,40 +49,45 @@ wind band it is set for. A club that sets every course on the day can leave the 
 empty: every race is then a **made-up course**, built on the race page or suggested
 by the Virtual Race Officer for the wind and the time available.
 
-### `start_finish.json`: the line
+### `start_finish.json`: the lines
 
-The line is where every course is measured from, so the app needs to know both ends.
+Lay the lines out on **Marks & lines → Start & finish lines** and save; the app
+writes this file. What it writes:
 
 ```json
-"start_line": {
-  "seaward_end_mark": "PLK",
-  "shore_end": "Brunswick lock house flagstaff",
-  "shore_end_position": "53° 23.2225'N 002° 59.0625'W"
-},
-"finish_lines": [{
+"lines": [{
   "key": "lyc",
-  "name": "LYC line",
-  "default": true,
+  "name": "LYC line - Brunswick lock house transit",
+  "description": "The usual start and finish line ...",
   "seaward": {"mark": "PLK", "label": "Pluckington (PLK)"},
-  "seaward_extension_m": 100,
   "shore": {"lat": 53.3870418, "lon": -2.9843753,
-            "label": "Brunswick lock house flagstaff", "short_label": "Lock house"}
-}]
+            "label": "Brunswick lock house flagstaff", "short_label": "Lock house"},
+  "seaward_extension_m": 100,
+  "default_start": true, "default_finish": true,
+  "camera": "camera", "weather_station": "station"
+}],
+"cameras": [{"key": "camera", "name": "Club camera"}],
+"weather_stations": [{"key": "station", "name": "Club weather station"}]
 ```
 
-- **`start_line`** gives the start mark (`seaward_end_mark`, a code from `marks.json`)
-  and the shore point, written the way the sailing instructions write it. Courses,
-  made-up course suggestions, every course chart, the forecast and the 3D replay's
-  start line all come from here.
-- **`finish_lines`** lists every line a race can finish on. The one marked
-  `"default": true` is the club line. Each end is either a mark (it then follows the
-  mark when it is re-measured) or a fixed position. `seaward_extension_m` lets a
-  boat that passes inside a buoy that has swung still be finished
-  ([TRACKING.md](TRACKING.md) explains why).
-- **`short_label`** is what the chart prints at the shore end ("Bridge" at
-  Pwllheli). Without it the chart uses `label`.
+- Each end is a **mark** (it follows the mark when it is re-measured) or a
+  **point** with its own `lat`/`lon`, which keeps a `position_history` when it is
+  moved, so races already sailed are drawn and scored against where it was.
+- `default_start` / `default_finish` mark the club's usual lines; exactly one of
+  each. Courses are measured from the usual start's seaward mark, and each race can
+  choose its own start and finish line.
+- `camera` and `weather_station` name the device at that line. A race starting or
+  finishing on a line with no camera gets no clip for it. There is one of each
+  today; the lists exist so a second can be sited at another line later.
+- `seaward_extension_m` lets a boat that passes inside a buoy that has swung still
+  be finished.
 
-More on the file in [DATA_AND_BACKUP.md](DATA_AND_BACKUP.md).
+**Files written before the editor** describe the same thing as a `start_line`
+block, a `finish_lines` list and a `bridge_window` block. They are read exactly as
+they always were — a start line that is the default finish line end for end (to
+25 m) becomes one line used for both — and the first save from the editor rewrites
+them in the shape above. Everything else in the file (VHF channel, time limits,
+notes) is kept.
 
 ## 2. Settings → Club name and branding
 

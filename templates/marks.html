@@ -1,7 +1,23 @@
 {# Copyright © 2026 CapeNet Ltd. MIT licence; see LICENSE. #}
 {% extends "base.html" %}
-{% block title %}Marks - {{ club_brand.app_name }}{% endblock %}
+{% block title %}Marks &amp; lines - {{ club_brand.app_name }}{% endblock %}
+{% block head_extra %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+{% endblock %}
 {% block content %}
+<section class="race-tabs card marks-lines"
+         data-can-edit-marks="{{ 1 if can_edit_marks else 0 }}"
+         data-can-manage-marks="{{ 1 if can_manage_marks else 0 }}"
+         data-can-manage-lines="{{ 1 if can_manage_lines else 0 }}">
+  <nav class="tab-nav" aria-label="Marks and lines">
+    <button type="button" class="tab-button active" data-tab="tab-marks">Marks</button>
+    <button type="button" class="tab-button" data-tab="tab-lines">Start &amp; finish lines</button>
+  </nav>
+
+  <div id="tab-marks" class="tab-pane active">
+  <div id="marksMap" class="ml-map" role="application" aria-label="Map of the marks"></div>
+  <p class="ml-hint small muted" id="marksHint">{% if can_edit_marks %}Drag a mark to move it. The old position is kept for races already sailed.{% endif %}{% if can_manage_marks %} Click the map to put a new mark there.{% endif %}</p>
+  <p class="ml-status small" id="marksStatus" role="status" aria-live="polite"></p>
 <section>
   <div class="section-head">
     <h2>Racing marks
@@ -23,12 +39,12 @@
     <thead><tr><th class="col-code">Mark</th><th class="col-name">Name</th><th class="col-pos">Position</th><th class="col-round">Rounding</th><th class="col-buoy">Buoy</th><th class="col-top">Top mark / note</th>{% if can_manage_marks %}<th class="col-actions"></th>{% endif %}</tr></thead>
     <tbody>
     {% for code, m in marks.items() %}
-      <tr>
+      <tr data-mark="{{ code }}">
         <td class="big">{{ m.display or code }}{% if m.component_of %}<br><span class="small muted">part of {{ m.component_of }}</span>{% endif %}{% if m.waypoint %}<br><span class="small muted">waypoint &mdash; bends a leg, not rounded</span>{% endif %}</td>
         <td>{{ m.name }}</td>
-        <td>{{ m.lat_text }} {{ m.lon_text }}
+        <td class="mark-pos">{{ m.lat_text }} {{ m.lon_text }}
           {% if m.position_set_at %}<br><span class="small muted">set {{ dt_full_display(m.position_set_at) }}
-            by {{ m.position_set_by }}{% if m.position_source == 'phone' %} from the water{% endif %}{% if m.position_accuracy_m %} (&plusmn;{{ m.position_accuracy_m }}&nbsp;m){% endif %}</span>{% endif %}
+            by {{ m.position_set_by }}{% if m.position_source == 'phone' %} from the water{% elif m.position_source == 'map' %} on the map{% endif %}{% if m.position_accuracy_m %} (&plusmn;{{ m.position_accuracy_m }}&nbsp;m){% endif %}</span>{% endif %}
         </td>
         <td>{% if m.rounding_radius_m %}{{ m.rounding_radius_m }}&nbsp;m
             {% elif m.compound %}<span class="small muted">&mdash;</span>
@@ -89,8 +105,8 @@
   <form method="post" action="{{ url_for('marks_add') }}" class="form-row">
     <label>Code <input name="code" required maxlength="4" placeholder="e.g. 11" autocomplete="off" style="max-width:6rem;"></label>
     <label>Name <input name="name" required placeholder="e.g. New Committee Mark"></label>
-    <label>Latitude <input name="lat" type="number" step="any" required placeholder="52.8791"></label>
-    <label>Longitude <input name="lon" type="number" step="any" required placeholder="-4.3993"></label>
+    <label>Latitude <input name="lat" type="number" step="any" required placeholder="or click the map"></label>
+    <label>Longitude <input name="lon" type="number" step="any" required placeholder="or click the map"></label>
     <label>Buoy <input name="buoy" placeholder="e.g. Large Yellow Barrel"></label>
     <label>Top mark <input name="top_mark" placeholder="optional"></label>
     <label title="Blank uses the radius from Settings">Rounding radius (m)
@@ -107,4 +123,48 @@
 {% else %}
 <p class="muted small">Adding or removing marks requires administrator access.</p>
 {% endif %}
+  </div>
+
+  <div id="tab-lines" class="tab-pane">
+    <div id="linesMap" class="ml-map" role="application" aria-label="Map of the start and finish lines"></div>
+    <div class="ml-lines">
+      <div class="ml-line-list">
+        <h3>Lines
+          <button type="button" class="help-link" data-help="linesHelp" aria-label="How lines work">?</button>
+        </h3>
+        <ul id="lineList"></ul>
+        {% if can_manage_lines %}<button type="button" class="small" id="lineAdd">Add a line</button>{% endif %}
+      </div>
+      <form class="ml-line-form" id="lineForm" autocomplete="off" onsubmit="return false"></form>
+    </div>
+    <div class="ml-actions">
+      {% if can_manage_lines %}
+      <button type="button" class="primary" id="linesSave" disabled>Save lines</button>
+      <button type="button" class="secondary" id="linesDiscard" disabled>Discard changes</button>
+      {% else %}
+      <p class="muted small">Changing the lines requires administrator access.</p>
+      {% endif %}
+      <span class="ml-status small" id="linesStatus" role="status" aria-live="polite"></span>
+    </div>
+    <dialog id="linesHelp" class="help-dialog">
+      <form method="dialog" class="dialog-close-row"><button class="small secondary">Close</button></form>
+      <h4>Start and finish lines</h4>
+      <p>A line is two ends. An end on a <strong>mark</strong> follows the buoy when it is re-measured.
+        An end on a <strong>point</strong> is somewhere that is not a buoy &mdash; a bridge window, a
+        flagstaff &mdash; and you drag it on the map.</p>
+      <p>Any line can be a start or a finish. Each race picks its own on its <strong>Course &amp;
+        start</strong> tab; the <strong>usual</strong> start and finish are what a race uses until it
+        chooses.</p>
+      <p>Put the <strong>camera</strong> and the <strong>weather station</strong> on the line they are
+        at. A race that starts or finishes on a line with no camera gets no start or finish video for it,
+        and its race sheet says why: footage of the wrong water is no evidence of a finish.</p>
+      <p>Moving a point end keeps the old position for races already sailed, the same as moving a mark.
+        A line that has been raced on cannot have an end swapped for a different mark &mdash; add a new
+        line for a new layout instead.</p>
+    </dialog>
+  </div>
+</section>
+<script type="application/json" id="marksLinesData">{{ editor_data|tojson }}</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="{{ url_for('static', filename='marks_editor.js') }}?v={{ app_version }}"></script>
 {% endblock %}

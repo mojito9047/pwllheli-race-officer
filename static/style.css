@@ -3781,3 +3781,36 @@ dialog.public-settings { width: min(26rem, calc(100vw - 2rem)); }
   .public-page .stack-table:not(.replay-board) tbody tr:hover td { background: transparent; }
   .public-page .stack-table:not(.replay-board) tbody tr:hover { background: var(--paper-sunk, #f0ece0); }
 }
+
+/* Marks & lines: two tabs, each with a map to edit on. */
+.marks-lines .ml-map { height: 26rem; border: 1px solid var(--line); margin-bottom: 8px; }
+.marks-lines .ml-hint, .marks-lines .ml-status { margin: 4px 0; }
+.marks-lines .ml-status.bad { color: #b42318; font-weight: 600; }
+.ml-mark { background: #fff; border: 2px solid #1d3557; color: #1d3557; font: 700 11px/26px var(--font-mono, monospace);
+  text-align: center; box-sizing: border-box; }
+.ml-mark span { display: block; overflow: hidden; white-space: nowrap; }
+.ml-mark.movable { cursor: grab; border-color: #c8102e; color: #c8102e; }
+.ml-mark.waypoint { border-style: dashed; color: #667085; border-color: #667085; }
+.ml-mark.small { transform: scale(0.8); opacity: 0.85; }
+.ml-mark.ghost { border-style: dotted; background: #fff7e0; }
+.ml-end { background: #c8102e; border: 3px solid #fff; outline: 2px solid #c8102e; cursor: grab; }
+.ml-end.shore { background: #1d3557; outline-color: #1d3557; }
+.ml-lines { display: grid; grid-template-columns: minmax(12rem, 16rem) 1fr; gap: 18px; align-items: start; }
+.ml-line-list ul { list-style: none; margin: 0 0 10px; padding: 0; }
+.ml-line-list li { border: 1px solid var(--line); border-bottom: 0; }
+.ml-line-list li:last-child { border-bottom: 1px solid var(--line); }
+.ml-line-list li.selected { outline: 2px solid #c8102e; outline-offset: -2px; }
+.ml-line-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
+  background: transparent; color: inherit; border: 0; border-radius: 0; padding: 8px 10px; text-align: left; }
+.ml-line-form { display: grid; gap: 10px; }
+.ml-line-form label { display: grid; gap: 3px; }
+.ml-line-form label.checkbox { display: flex; gap: 6px; align-items: center; }
+.ml-ends, .ml-devices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ml-end-fields { border: 1px solid var(--line); padding: 8px 10px; margin: 0; display: grid; gap: 6px; }
+.ml-usual { display: flex; gap: 18px; flex-wrap: wrap; }
+.ml-note { border-left: 3px solid #f79009; padding-left: 8px; }
+.ml-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+@media (max-width: 760px) {
+  .ml-lines, .ml-ends, .ml-devices { grid-template-columns: 1fr; }
+  .marks-lines .ml-map { height: 20rem; }
+}

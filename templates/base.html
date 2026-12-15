@@ -75,7 +75,7 @@
       <a href="{{ url_for('races_page') }}" class="{% if request.endpoint in ['races_page', 'race_detail'] %}active{% endif %}">{% include 'icons/list.svg' %}Races</a>
       <a href="{{ url_for('series_page') }}" class="{% if request.endpoint in ['series_page', 'series_detail'] %}active{% endif %}">{% include 'icons/layers.svg' %}Series</a>
       <a href="{{ url_for('boats_page') }}" class="{% if request.endpoint in ['boats_page', 'boat_form', 'boat_lookup_form'] %}active{% endif %}">{% include 'icons/sailboat.svg' %}Boats</a>
-      <a href="{{ url_for('marks_page') }}" class="{% if request.endpoint == 'marks_page' %}active{% endif %}">{% include 'icons/map-pin.svg' %}Marks</a>
+      <a href="{{ url_for('marks_page') }}" class="{% if request.endpoint == 'marks_page' %}active{% endif %}">{% include 'icons/map-pin.svg' %}Marks &amp; lines</a>
       {% if can_race_remotely %}
       <a href="{{ url_for('onwater_page') }}" class="{% if request.endpoint == 'onwater_page' %}active{% endif %}">{% include 'icons/flag.svg' %}Virtual Race Officer</a>
       {% endif %}

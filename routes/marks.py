@@ -28,13 +28,44 @@ request = _app.request
 url_for = _app.url_for
 
 
+def _editor_data() -> dict:
+    """What the two maps need, in one blob: no request per mark or per line."""
+    from core import lines
+    marks = {}
+    for code, md in appstate.MARKS.items():
+        if md.get("lat") is None or md.get("lon") is None:
+            continue
+        marks[code] = {"name": md.get("name") or code, "lat": md["lat"], "lon": md["lon"],
+                       "waypoint": bool(md.get("waypoint")),
+                       "movable": core_marks.mark_edit_block(code) is None}
+    doc = lines.document()
+    keep = ("key", "name", "description", "seaward", "shore", "seaward_extension_m",
+            "default_start", "default_finish", "camera", "weather_station")
+    out_lines = []
+    for line in doc["lines"]:
+        item = {k: line.get(k) for k in keep}
+        for which in lines.ENDS:
+            end = dict(line.get(which) or {})
+            end.pop("position_history", None)
+            item[which] = end
+        item["sailed"] = len(lines.races_sailed_on(line["key"]))
+        out_lines.append(item)
+    return {"marks": marks, "lines": out_lines, "cameras": doc["cameras"],
+            "weather_stations": doc["weather_stations"]}
+
+
 @app.route("/marks")
 @app.route("/admin/marks")
 def marks_page():
-    """Render the mark list page (admins can add/remove simple marks)."""
+    """Marks & lines: the marks, the start and finish lines, and where the camera
+    and weather station are. Two tabs, each with a map to edit on."""
     delete_blocks = {code: core_marks.mark_delete_block(code) for code in appstate.MARKS}
     edit_blocks = {code: core_marks.mark_edit_block(code) for code in appstate.MARKS}
     return render_template("marks.html", marks=appstate.MARKS,
+                           editor_data=_editor_data(),
+                           # Lines change what every race refers to, so they
+                           # stay with admins, as adding and deleting marks do.
+                           can_manage_lines=current_user_is_admin(),
                            mark_delete_blocks=delete_blocks,
                            mark_edit_blocks=edit_blocks,
                            # Editing an existing mark follows the Set marks
@@ -153,7 +184,9 @@ def mark_set_position(code: str):
         payload.get("lon"),
         by=session.get("username", ""),
         accuracy_m=payload.get("accuracy_m"),
-        source="phone",
+        # Dragged on the Marks & lines map, or measured from a boat. Recorded so
+        # the history says which, since only one of them was on the water.
+        source="map" if payload.get("source") == "map" else "phone",
         confirm_large_move=bool(payload.get("confirm")),
     )
     if ok:
@@ -165,3 +198,31 @@ def mark_set_position(code: str):
         return jsonify({"ok": True, "message": message,
                         "lat_text": md.get("lat_text"), "lon_text": md.get("lon_text")})
     return jsonify({"ok": False, "message": message}), 400
+
+
+@app.route("/admin/lines/save", methods=["POST"])
+def lines_save():
+    """Save every line at once, from the Lines tab. Answers JSON."""
+    from core import lines
+    from core.db import get_db
+    from core.raceadmin import pin_sailed_races_to_lines
+    if not current_user_is_admin():
+        return jsonify({"ok": False, "message": "Only an admin can change the lines."}), 403
+    payload = request.get_json(silent=True) or {}
+    edited = payload.get("lines")
+    if not isinstance(edited, list):
+        return jsonify({"ok": False, "message": "Nothing to save."}), 400
+    # Races already sailed that never chose a line follow the usual one. Give
+    # them the line they were sailed on before the usual line can change.
+    old_start, old_finish = lines.default_start_key(), lines.default_finish_key()
+    new_start = next((str(l.get("key") or "") for l in edited if isinstance(l, dict) and l.get("default_start")), "")
+    new_finish = next((str(l.get("key") or "") for l in edited if isinstance(l, dict) and l.get("default_finish")), "")
+    actor = session.get("username", "") or "admin"
+    if new_start != old_start or new_finish != old_finish:
+        with get_db() as db:
+            pin_sailed_races_to_lines(db, old_start, old_finish, actor=actor)
+    ok, message = lines.save_lines(edited, by=actor)
+    if not ok:
+        return jsonify({"ok": False, "message": message}), 400
+    audit("lines saved", f"{len(edited)} line(s); start={new_start} finish={new_finish}")
+    return jsonify({"ok": True, "message": message, "data": _editor_data()})

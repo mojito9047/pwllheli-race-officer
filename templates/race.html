@@ -120,6 +120,13 @@
         </label>
         {% endif %}
         {% if finish_lines %}
+        <label>Start line
+          <select name="start_line_key">
+            {% for fl in finish_lines %}
+            <option value="{{ fl.key }}" {% if fl.key == race_start_line_key %}selected{% endif %}>{{ fl.name }}</option>
+            {% endfor %}
+          </select>
+        </label>
         <label>Finish line
           <select name="finish_line_key">
             {% for fl in finish_lines %}
@@ -374,7 +381,7 @@
           <tr>
             <td>{{ pe.boat_name if pe else ('entry ' ~ p.entry_id) }}{% if pe and pe.sail_no %} <span class="muted small">({{ pe.sail_no }})</span>{% endif %}</td>
             <td>{{ dt_full_display(p.detected_time) if dt_full_display is defined else p.detected_time }}</td>
-            <td>{% if clip and clip.status == 'ready' %}<a href="{{ url_for('video_clip_file', clip_id=clip.id) }}" target="_blank" rel="noopener">Finish video</a>{% else %}<span class="muted small">clip pending</span>{% endif %}</td>
+            <td>{% if clip and clip.status == 'ready' %}<a href="{{ url_for('video_clip_file', clip_id=clip.id) }}" target="_blank" rel="noopener">Finish video</a>{% elif no_finish_camera %}<span class="muted small">no camera at this line</span>{% else %}<span class="muted small">clip pending</span>{% endif %}</td>
             <td class="actions-cell">
               <form method="post" action="{{ url_for('confirm_finish_proposal', race_id=race.id, proposal_id=p.id) }}" class="inline"><button type="submit" class="small primary">Confirm</button></form>
               <form method="post" action="{{ url_for('dismiss_finish_proposal', race_id=race.id, proposal_id=p.id) }}" class="inline"><button type="submit" class="small">Dismiss</button></form>
@@ -607,10 +614,15 @@
             <a href="{{ url_for('video_clip_file', clip_id=start_video_clip.id) }}" target="_blank">View start video</a>
           {% elif start_video_clip %}
             {{ video_clip_link_text(start_video_clip) }}{% if start_video_clip.message %} — {{ start_video_clip.message }}{% endif %}
+          {% elif no_start_camera %}
+            {{ no_start_camera }} No start video is recorded.
           {% else %}
             No start video scheduled.
           {% endif %}
         </p>
+        {% if no_finish_camera %}
+        <p class="small"><strong>Finish videos:</strong> {{ no_finish_camera }} None are recorded for this race.</p>
+        {% endif %}
         {% if start_photos %}
         <p class="small"><strong>Start photo:</strong>
           {% for photo in start_photos %}

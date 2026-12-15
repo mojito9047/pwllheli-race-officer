@@ -877,8 +877,8 @@ def build_marks(scene: bpy.types.Scene, coll: bpy.types.Collection, data: Dict[s
     buoy_course = _material("Buoy course", (0.95, 0.75, 0.05), roughness=0.4)
     buoy_other = _material("Buoy other", (0.55, 0.50, 0.30), roughness=0.6)
     # The start mark is drawn a little bigger. Its code comes with the export's
-    # start line; an export from before it did is Pwllheli's, whose mark is O.
-    start_mark = (data.get("start_line") or {}).get("mark") or "O"
+    # start line; an export that names none has no mark drawn bigger.
+    start_mark = (data.get("start_line") or {}).get("mark") or ""
     drawn = 0
     for m in data["marks"]:
         x, y = m["xy"]

@@ -88,7 +88,7 @@ Use **Course & start** to:
 - Open **Recommend course** to choose a recommended fixed course using live hut wind and selected polar.
 - Open **Build manual course** to create a made-up course from marks.
 - Choose the polar used for course analysis.
-- Choose the **finish line** the race is sailed to (see below).
+- Choose the **start line** and **finish line** the race is sailed on (see below).
 - View course chart and live leg analysis.
 
 Compound marks such as **Y** and **A** can be added as normal course marks. The course board still shows `Yp`/`Ys` or `Ap`/`As`, but the chart and leg analysis expand them into their two physical corner points in the correct rounding order.
@@ -112,11 +112,43 @@ Reopening the builder shows the lap you built, not the expansion, so a course ca
 be edited without it doubling. Courses made before this existed are one-lap
 courses and are unchanged.
 
-### Choosing the finish line
+### Marks & lines
 
-Almost every race finishes where it starts, on the club line between the CHPSC
-Bridge window and the ODM (mark **O**), and the **Finish line** selector can be
-left alone.
+**Marks & lines** (in the menu) has a tab for each.
+
+**Marks.** A map of every mark above the table. Anyone with *Set marks* can drag a
+mark to move it; it asks first, says how far, and saves on the drop. The old
+position is kept in the mark's history, exactly as for a position set from the
+water, so races already sailed still use it — the table then says *set … on the
+map*. An administrator can click the map to put a new mark there: it fills in the
+latitude and longitude of **Add a mark** below, which still needs a code and a name.
+
+**Start & finish lines.** A map of the lines and a list of them. A line is two
+ends, and each end is either **on a mark** — it then follows the buoy when it is
+re-measured — or **a point** you drag on the map, for an end that is not a buoy at
+all: a bridge window, a flagstaff. Click a mark on the map to put the nearer point
+end on it. For each line set its name, the description from the sailing
+instructions, how far past the seaward end a finish still counts (the buoy swings),
+whether it is the **usual start** and **usual finish** line, and the **camera** and
+**weather station** located at it. Save writes the whole set. Only administrators
+can change lines, because every race refers to them.
+
+Two guards stop an edit reaching back into races already sailed:
+
+- **Moving a point end keeps the old position** for those races, the same as moving
+  a mark.
+- **A line that has been raced on keeps its shape.** Its ends cannot be swapped for
+  a different mark, and it cannot be deleted; add a new line for a new layout. And
+  before the usual start or finish changes, every race already sailed that never
+  chose a line is given the one it was sailed on, so it does not quietly move onto
+  the new one.
+
+### Choosing the start and finish lines
+
+Almost every race starts and finishes on the club line between the CHPSC Bridge
+window and the ODM (mark **O**), and the **Start line** and **Finish line**
+selectors can be left alone. Both list every line laid out on **Marks & lines**
+(below); a race that never chooses uses the club's usual start and usual finish.
 
 Some races are not sailed to it. An **ISORA** passage race finishes on the
 transit between the Pwllheli Fairway Buoy (mark **F**) and the bridge at Plas
@@ -126,9 +158,17 @@ nearly 800 m from the club one, and which the ISORA instructions point out is
 everything follows: the chart draws it, GPS finishes are detected on it, and the
 competitor page and clubhouse display show it.
 
-**The start line does not change.** Races start on the club line whatever they
-finish on, so with a different finish selected the chart draws two lines, marked
-*Start line* and *Finish line*.
+**A race can start somewhere else too.** Pick its start line and the chart draws
+it, the course is measured from its seaward mark, and the first leg starts there.
+With different start and finish lines the chart draws both, marked *Start line*
+and *Finish line*.
+
+**The camera only films the line it is at.** A race that starts or finishes on a
+line with no camera gets no start video, start photo or finish videos for it, the
+camera does not move to its recording preset for it, and the clubhouse display
+does not cut to it. The race sheet says why — *No camera at the ISORA line* —
+rather than leaving *clip pending* for ever. Footage of the wrong stretch of water
+filed as the evidence of a finish would be worse than none.
 
 Boats **cross** the finish line rather than rounding the mark at the end of it.
 When a course's last mark is the finish line's own mark — O on the club line, F

@@ -9,6 +9,7 @@ was started with ``python app.py`` (module ``__main__``) or imported.
 import re
 
 from core import track
+from core import lines
 from core.raceadmin import next_whole_minute
 from core.timeutils import suggested_warning_time
 from core.series import export_attachment
@@ -194,8 +195,10 @@ def race_detail(race_id: int):
     latest_wind = weather_status.get("sample") or weather_status.get("latest") or latest_weather_sample()
     twd = latest_wind.get("twd") if latest_wind else None
     tws = latest_wind.get("tws") if latest_wind else None
+    # Measured from this race's own start line, which need not be the usual one.
     course_analysis = analyse_course_with_wind(course, twd, tws, polar_path,
-                                               marks=track.race_marks(race))
+                                               marks=track.race_marks(race),
+                                               start_at_mark=track.race_start_mark(race) or None)
     legs = course_analysis["legs_analysis"]
     events = get_events(race_id, limit=None)
     _replay_plan = barreplay.replay_plan(race)
@@ -225,6 +228,11 @@ def race_detail(race_id: int):
         is_custom_course=bool(custom_course_from_race(race)), course_set=bool(row_get(race, "course_set", 1)),
         marks_data=track.race_marks(race), mark_names=selectable_mark_names(),
         finish_lines=track.finish_lines(), race_finish_line_key=track.race_finish_line_key(race),
+        race_start_line_key=track.race_start_line_key(race),
+        # A line with no camera gets no clips (core.lines); the sheet says why
+        # rather than leaving "clip pending" for ever.
+        no_start_camera=lines.no_camera_reason(race, "start"),
+        no_finish_camera=lines.no_camera_reason(race, "finish"),
         race_finish_line=track.finish_line_by_key(track.race_finish_line_key(race)),
         series_list=series_list, current_series=current_series,
         video_status=video_runtime_status(), video_clips=video_maps["clips"], start_video_clip=video_maps["start_clip"],
@@ -325,6 +333,8 @@ def update_race(race_id: int):
         notes=request.form.get("notes", ""),
         polar_file=request.form.get("polar_file", ""),
         finish_line_key=request.form.get("finish_line_key", ""),
+        # Absent from a form that does not show the picker: leave the race's own.
+        start_line_key=request.form.get("start_line_key"),
         course_no=course_choice or int(race["course_no"] or 0) or None,
         choosing_course=bool(course_choice),
         start_plan=start_plan,

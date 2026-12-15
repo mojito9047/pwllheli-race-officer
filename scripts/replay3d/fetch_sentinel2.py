@@ -28,7 +28,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 STAC_URL = "https://earth-search.aws.element84.com/v1/search"
 # Centre of the CHPSC racing area and the half-width of the area wanted, in degrees.
-DEFAULT_LAT, DEFAULT_LON = 52.8791, -4.3993
+# No default centre: it was Pwllheli's ODM, and a club's own water is given
+# with --lat/--lon (the README shows Pwllheli's).
 DEFAULT_HALF_DEG = 0.09           # ~10 km north-south, ~6 km east-west either side
 OUT_RES_DEG = 0.0001              # ~11 m; Sentinel-2 is 10 m
 USER_AGENT = "pwllheli-race-officer-replay3d/1.0"
@@ -265,8 +266,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--search", action="store_true", help="list clear scenes over the area")
     ap.add_argument("--fetch", metavar="SCENE_ID", help="fetch this scene's true-colour window")
     ap.add_argument("--out", default="data/dem/pwllheli_sentinel2.tif", help="output GeoTIFF (with --fetch)")
-    ap.add_argument("--lat", type=float, default=DEFAULT_LAT)
-    ap.add_argument("--lon", type=float, default=DEFAULT_LON)
+    ap.add_argument("--lat", type=float, required=True, help="centre of the area, decimal degrees")
+    ap.add_argument("--lon", type=float, required=True, help="centre of the area, decimal degrees")
     ap.add_argument("--half-deg", type=float, default=DEFAULT_HALF_DEG, help="half-width of the area in degrees")
     ap.add_argument("--max-cloud", type=float, default=15.0, help="scene cloud cover ceiling, percent")
     ap.add_argument("--since", default="2024-04-01", help="earliest acquisition date")

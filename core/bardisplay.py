@@ -144,13 +144,18 @@ def rounding_window(rows: List[Dict[str, Any]],
 
 def video_window(start_ts: Optional[float], rows: List[Dict[str, Any]],
                  now: float, mark: Optional[Tuple[float, float]] = None,
-                 mark_name: str = "") -> Dict[str, Any]:
+                 mark_name: str = "", finish_visible: bool = True) -> Dict[str, Any]:
     """Should the camera be on screen, and why?
 
     Returns ``{"show", "reason", "boat", "eta"}``. ``reason`` is ``"start"``,
     ``"finishing"`` (a boat is on its way in) or ``"finished"`` (one just crossed),
     which the page uses for the caption — a bar wants to know *whose* finish it is
     being shown.
+
+    ``start_ts`` None means no start window (under AP, or no camera at the race's
+    start line); ``finish_visible`` False means the camera is not at the line the
+    race finishes on, so cutting to it for a finish would show the wrong water.
+    ``mark`` is the buoy the camera is pointed at, for roundings.
     """
     off = {"show": False, "reason": None, "boat": None, "eta": None}
     if start_ts is not None:
@@ -162,7 +167,7 @@ def video_window(start_ts: Optional[float], rows: List[Dict[str, Any]],
     # has happened is the one people are looking up at the screen for.
     just_finished = []
     approaching = []
-    for row in rows or []:
+    for row in (rows or []) if finish_visible else []:
         if row.get("finished"):
             at = row.get("finish_epoch")
             if at is not None and 0 <= now - float(at) <= AFTER_FINISH_S:

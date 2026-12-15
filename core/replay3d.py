@@ -407,14 +407,12 @@ def start_line_points(race: Any) -> Optional[Dict[str, Any]]:
     that, the club's default finish line is the same geometry and is already
     machine-readable.
     """
-    marks_at = race_marks(race)
-    cfg = (appstate.START_FINISH or {}).get("start_line") or {}
-    code = str(cfg.get("seaward_end_mark") or "").strip()
-    seaward = marks_at.get(code) or {}
-    shore = startfinish.position_from_text(cfg.get("shore_end_position"))
-    if seaward.get("lat") is not None and shore is not None:
-        return {"points": ((float(seaward["lat"]), float(seaward["lon"])), shore),
-                "key": "start", "source": "start_line", "mark": code}
+    from core import lines
+    line = lines.race_start_line(race)
+    points = lines.line_points(line, race_marks(race), race_ended_dt(race)) if line else None
+    if points:
+        return {"points": points, "key": line["key"], "source": "start_line",
+                "mark": str((line.get("seaward") or {}).get("mark") or "")}
     points = finish_line_points(marks_at, default_finish_line_key())
     if points:
         return {"points": points, "key": default_finish_line_key() or "club",

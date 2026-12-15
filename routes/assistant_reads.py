@@ -639,7 +639,8 @@ def suggest_course(resolved: Dict[str, Any]) -> str:
     shape = resolved.get("shape") or "any"
     path, polar_rows, sail_chart, which = _polar_and_chart(resolved.get("boat"),
                                                            resolved.get("race_polar", ""))
-    found = suggest_made_up_courses(twd, tws, target, polar_rows, sail_chart, shape=shape)
+    found = suggest_made_up_courses(twd, tws, target, polar_rows, sail_chart, shape=shape,
+                                    start=resolved.get("race_start_mark") or None)
     if not found:
         return (f"No {shape.replace('_', '-')} course from the club's marks comes near "
                 f"{round(target)} minutes in {round(twd)}°T {tws:.1f} kn.")

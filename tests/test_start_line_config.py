@@ -149,7 +149,9 @@ class TestWhereEachEndComesFrom:
     def test_then_the_old_bridge_window_block(self, monkeypatch):
         monkeypatch.setattr(appstate, "START_FINISH", {"bridge_window": {"lat": BRIDGE[0], "lon": BRIDGE[1]}})
         assert close(startfinish.shore_point(), BRIDGE)
-        assert startfinish.start_mark() == startfinish.LEGACY_START_MARK
+        # No start mark named, so none -- not Pwllheli's O, which it used to be.
+        assert startfinish.start_mark() == ""
+        assert startfinish.start_line_points() is None
 
     def test_a_file_that_gives_no_shore_point_draws_no_line(self, monkeypatch):
         monkeypatch.setattr(appstate, "START_FINISH", {"start_line": {"seaward_end_mark": "O"}})

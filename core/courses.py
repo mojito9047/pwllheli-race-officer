@@ -108,11 +108,12 @@ def expand_course_points(course: Dict[str, Any], start_at_mark: Optional[str] = 
 
     Compound parent marks remain in `course["marks"]` for course-board display,
     but this expanded list contains the actual corner coordinates used for leg
-    lengths, TWA analysis and chart plotting. It begins at the start line's mark
-    from data/start_finish.json unless ``start_at_mark`` says otherwise.
+    lengths, TWA analysis and chart plotting. It begins at ``start_at_mark``, else
+    the start mark the course carries (a race's own, from course_for_race), else
+    the usual start line's mark.
     """
     points: List[Dict[str, Any]] = []
-    start_code = str(start_at_mark or startfinish.start_mark()).strip().upper()
+    start_code = str(start_at_mark or course.get("start_mark") or startfinish.start_mark()).strip().upper()
     points.append({
         "mark": start_code,
         "display_mark": mark_display_code(start_code),
@@ -389,7 +390,25 @@ def custom_course_from_race(race: sqlite3.Row) -> Optional[Dict[str, Any]]:
 
 
 def course_for_race(race: sqlite3.Row) -> Dict[str, Any]:
-    """Resolve the course currently active for a race."""
+    """Resolve the course currently active for a race.
+
+    It carries the race's own start mark as ``start_mark``, because a race can
+    start on a line other than the usual one (core.lines), and every measurement
+    of its course -- the legs, the chart, the rounding walk GPS finishes depend
+    on, the film -- has to begin there. Stamping it on the course rather than
+    passing it to each of them means a path nobody remembered still gets it.
+    """
+    course = _course_for_race(race)
+    from core import lines
+    line = lines.race_start_line(race) or {}
+    mark = str((line.get("seaward") or {}).get("mark") or "").strip().upper()
+    if mark:
+        course = dict(course)
+        course["start_mark"] = mark
+    return course
+
+
+def _course_for_race(race: sqlite3.Row) -> Dict[str, Any]:
     custom = custom_course_from_race(race)
     if custom:
         return custom
@@ -630,10 +649,11 @@ def analysed_leg(leg: Dict[str, Any], twd: float, tws: float, polar_rows: List[D
     }
 
 
-def course_leg_analysis(course: Dict[str, Any], twd: float, tws: float, polar_rows: List[Dict[str, Any]], sail_chart: Dict[str, Any], marks: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+def course_leg_analysis(course: Dict[str, Any], twd: float, tws: float, polar_rows: List[Dict[str, Any]], sail_chart: Dict[str, Any], marks: Optional[Dict[str, Any]] = None,
+                        start_at_mark: Optional[str] = None) -> List[Dict[str, Any]]:
     """Analyse every leg for TWA, sail choice, target speed and predicted time."""
     return [analysed_leg(leg, twd, tws, polar_rows, sail_chart)
-            for leg in course_legs(course, marks=marks)]
+            for leg in course_legs(course, start_at_mark=start_at_mark, marks=marks)]
 
 
 # ---------------------------------------------------------------------------

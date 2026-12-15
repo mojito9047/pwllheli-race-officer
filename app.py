@@ -877,6 +877,8 @@ def _init_db_uncached() -> None:
         ensure_column(db, "entries", "next_mark_override_idx", "INTEGER")
         ensure_column(db, "entries", "next_mark_override_at", "REAL")
         ensure_column(db, "races", "finish_line_key", "TEXT")
+        # Each race has its own start line too (core.lines); "" = the usual one.
+        ensure_column(db, "races", "start_line_key", "TEXT")
         # GPS auto-finish arming, per race (opt-in). gps_finish_enabled turns on
         # crossing detection; gps_auto_confirm records finishes without waiting
         # for RO confirmation (for an unmanned finish).
@@ -1599,7 +1601,8 @@ def recommend_courses_with_polar(twd: float, tws: float, target_minutes: float, 
     return sorted(rows, key=lambda r: (r["score"], r["time_error_abs"]))
 
 
-def analyse_course_with_wind(course: Dict[str, Any], twd: Optional[float], tws: Optional[float], polar_path: Optional[Path] = None, marks: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def analyse_course_with_wind(course: Dict[str, Any], twd: Optional[float], tws: Optional[float], polar_path: Optional[Path] = None, marks: Optional[Dict[str, Any]] = None,
+                             start_at_mark: Optional[str] = None) -> Dict[str, Any]:
     """Analyse a single course using the same polar/sail logic as course recommendation.
 
     ``marks`` pins the geometry to a past race's mark positions — pass
@@ -1614,10 +1617,11 @@ def analyse_course_with_wind(course: Dict[str, Any], twd: Optional[float], tws: 
         # Keep the geometry available even when no live/manual wind is present.
         legs = [
             {**leg, "twa": None, "side": "—", "point_of_sail": "—", "sail": "—", "sail_twa": None, "target": None, "leg_minutes": None}
-            for leg in course_legs(course, marks=marks)
+            for leg in course_legs(course, start_at_mark=start_at_mark, marks=marks)
         ]
     else:
-        legs = course_leg_analysis(course, float(twd), float(tws), polar_rows, sail_chart, marks=marks)
+        legs = course_leg_analysis(course, float(twd), float(tws), polar_rows, sail_chart, marks=marks,
+                                   start_at_mark=start_at_mark)
     leg_minutes = [x["leg_minutes"] for x in legs if x.get("leg_minutes") is not None]
     predicted_minutes = sum(leg_minutes) if leg_minutes and len(leg_minutes) == len(legs) else None
     first_twa = next((x.get("twa") for x in legs if x.get("twa") is not None), None)

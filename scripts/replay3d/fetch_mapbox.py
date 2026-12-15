@@ -41,7 +41,8 @@ CREDIT = "(C) Mapbox (C) OpenStreetMap"
 USER_AGENT = "pwllheli-race-officer-replay3d/1.0"
 
 # Centre of the CHPSC racing area, and the default half-width of the area wanted.
-DEFAULT_LAT, DEFAULT_LON = 52.8791, -4.3993
+# No default centre: it was Pwllheli's ODM, and a club's own water is given
+# with --lat/--lon (the README shows Pwllheli's).
 DEFAULT_HALF_DEG = 0.09
 
 
@@ -180,8 +181,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", default="data/dem/pwllheli_mapbox.tif", help="output GeoTIFF")
     ap.add_argument("--zoom", type=int, default=15, help="tile zoom (15 ~ 2.9 m/px, 16 ~ 1.4 m/px)")
-    ap.add_argument("--lat", type=float, default=DEFAULT_LAT)
-    ap.add_argument("--lon", type=float, default=DEFAULT_LON)
+    ap.add_argument("--lat", type=float, required=True, help="centre of the area, decimal degrees")
+    ap.add_argument("--lon", type=float, required=True, help="centre of the area, decimal degrees")
     ap.add_argument("--half-deg", type=float, default=DEFAULT_HALF_DEG, help="half-width of the area in degrees")
     ap.add_argument("--max-px", type=int, default=4096, help="cap on the output image's size")
     ap.add_argument("--token", help="Mapbox access token (else $MAPBOX_TOKEN, else the token file)")
