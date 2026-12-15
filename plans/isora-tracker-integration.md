@@ -262,17 +262,75 @@ export; pairing per race from collection to return; overdue list.
 
 1. Shared gateway or one per club? **Decided 15 December 2026: shared**, with
    each club's Race Officer calling out to it.
-2. Tracker identity in RO: IMEI or a stable serial? Recommended: a stable serial
-   as the id, IMEI as an attribute, and RO types gateway trackers by protocol.
+2. Tracker identity in RO: IMEI or a stable serial? **Decided 15 December 2026:
+   a stable serial** as the id. RO recognises gateway trackers by protocol.
 3. Race Officer pulls positions from phase 2, push only in phase 1?
    Recommended: yes.
 4. Drop Traccar for these units? Recommended: yes; keep it for the bought fleet.
 5. May a tracker finish ever auto-confirm? Recommended: not by default.
 6. Start claims: office-only advisory evidence? Recommended: yes.
-7. First live target: club racing on phone signal, or offshore? Recommended:
-   club racing, where the track can check every claim.
+7. First live target. **Decided 15 December 2026:** club races first, then ISORA
+   coastal races, then ISORA offshore races. There is no racing over winter, so
+   everything is to be proved before the season without a race (section 9).
 8. Who operates the gateway and owns the trackers, and is ISORA itself a club
    with its own RO copy? Needed before phase 7.
 9. Where the gateway is hosted once a second club depends on it.
 10. Live changes each need their own go-ahead: the gateway's sink, a public
     HTTPS port for the club API, any edit to the live relay.
+
+## 9. Proving it over winter, without a race
+
+There are no races until the new season, which opens with club races, then
+ISORA coastals, then ISORA offshore races. Each stage below needs no race.
+
+**What each kind of race needs proved first**
+
+| First use | Must be proved by then |
+|---|---|
+| Club races (phone signal throughout) | Phases 1 to 3, and phase 4 running as evidence |
+| ISORA coastal races (signal comes and goes) | Late batches and back-filled track; the link shown per boat; a course change reaching trackers |
+| ISORA offshore races (hours on satellite) | Claims over satellite; finish re-checked when the full track uploads; a false finish not sending a boat dark |
+
+**Stage A: last season's races, replayed (no hardware)**
+- [RO] A replay tool that takes a recorded 2026 race from `track_positions.db`
+  and feeds each boat's track back in as a tracker would send it: live, thinned
+  to satellite spacing, and as a late batch hours afterwards. The finishes the
+  app then works out are compared with the results that were recorded.
+- [TRACKER] The firmware's detector run over the same tracks on the PC, at full
+  rate and thinned, giving the claims a tracker would have made.
+- Both sets of times against the recorded finishes is the measure of whether
+  claims can be trusted, race by race, before any boat carries a tracker.
+- The same replay with the hut copy under load (public pages open) is the test
+  that a satellite backlog cannot stall the hut PC.
+
+**Stage B: both systems together on one PC (no hardware)**
+- The gateway's tracker simulator, speaking the real protocol, into a local
+  gateway and on into a local Race Officer through the gateway token. First
+  positions (phase 1), then health (2), courses (3) and claims (4) as each is
+  built. This is the agreement test between the two chats' work.
+- A dress rehearsal of a race day on that set-up: postponement, general recall,
+  shortened course, a tracker dying, a second start.
+
+**Stage C: the real tracker on the bench**
+- [TRACKER] `jlink_sail.py` sails a real tracker round a course by feeding its
+  GPS, so the real firmware, modem and network are in the loop. Sailed round a
+  course published from Race Officer once phase 3 exists.
+- The same with the link held to satellite, for claims and summaries over
+  satellite and the upload of the full track afterwards.
+- A restart mid-race, and a course change after the start.
+
+**Stage D: the real tracker moving, ashore or afloat**
+- A prototype carried beside a proven tracker by car, on foot or on a ferry,
+  with a test course laid over the route. The Trial trackers page gives the
+  comparison. This is the only stage that tests real GPS reception.
+- A winter sail on any boat that is afloat, on a course set for the purpose.
+- Battery and buffer: a tracker left running for the length of the longest
+  offshore race.
+
+**Stage E: on the hut**
+- The released version on the hut, the gateway pointed at it, and a tracker
+  ashore at the club reporting for a week before the first club race.
+
+What cannot be proved before the season: many trackers at sea at once, and
+phone signal as it really is on the offshore courses. The first club races are
+the test of the first, the coastals of the second.
