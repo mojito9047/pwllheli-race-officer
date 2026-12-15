@@ -195,21 +195,33 @@ fake of the other fed from the shared example payloads.
 - 3a is one start with no change after the gun; 3b adds changes once the tracker
   chat has tested them.
 
-**Phase 4: claims as evidence**
+**The tracker claims the finish (decided 15 December 2026).** The tracker's own
+claim is the finish time, as with the tracking service ISORA uses now. It is
+taken at 1 Hz aboard the boat and to the millisecond; the app's own working from
+the track it receives is coarser and, on satellite, far coarser. So the app's
+working is the check on a claim, and the fallback when there is none, not the
+other way round.
+
+**Phase 4: claims received and shown**
 - [TRACKER] Claims on the feed; bench-prove a claim over satellite and a restart
   mid-race, both untested (`T:docs/STATUS.md:583,630`).
-- [RO] A `tracker_events` store. The race sheet shows each boat's claims beside
-  RO's own finish, with the difference and a flag when the track has a gap
-  there. A finish claim counts only if its course number and revision match the
-  course in force at the claim's own time. Nothing writes a result.
+- [RO] A `tracker_events` store. The race sheet shows each boat's start,
+  rounding and finish claims. A finish claim counts only if its course number
+  and revision match the course in force at the claim's own time.
 
-**Phase 5: tracker finish as a proposal**
-- [RO] Change the proposal model first: today there is one proposal per entry
-  and a pending one stops RO's own detection (`RO:core/track.py:2328-2337`), so
-  the two sources could never be compared. Then: agree within tolerance, keep
-  RO's; disagree, show both and never auto-confirm. Record which fixes pinned
-  each finish and re-check when late fixes fill the gap, raising "finish revised
-  by N s" for the officer. Never change a confirmed time silently.
+**Phase 5: the claim is the finish**
+- [RO] A finish claim records the finish, with `finish_source` saying it came
+  from the tracker. Whether it is recorded at once or offered for the race
+  officer to confirm follows the race's existing auto-confirm switch.
+- [RO] The app's own working still runs, as the check. Change the proposal
+  model first: today there is one proposal per entry and a pending one stops
+  the app's own detection (`RO:core/track.py:2328-2337`). Where the two differ
+  by more than a tolerance the race officer is shown both. Where there is no
+  claim (a missed mark stops later claims, a tracker dies) the app's working is
+  what is offered, as now.
+- [RO] Keep the claim's time to the millisecond in `tracker_events`; the entry's
+  finish time is written rounded by a stated rule. Never change a confirmed
+  time silently.
 - [TRACKER] Flag claims interpolated across a gap. Decide whether a finish claim
   should end satellite reporting: today a false finish sends an offshore boat
   dark (`T:firmware/core/policy.c:293-302`).
@@ -267,7 +279,10 @@ export; pairing per race from collection to return; overdue list.
 3. Race Officer pulls positions from phase 2, push only in phase 1?
    Recommended: yes.
 4. Drop Traccar for these units? Recommended: yes; keep it for the bought fleet.
-5. May a tracker finish ever auto-confirm? Recommended: not by default.
+5. May a tracker finish ever auto-confirm? **Decided 15 December 2026: the
+   tracker's claim is the finish.** The app's own working is the check and the
+   fallback. Still open: the tolerance beyond which the two are shown to the
+   race officer as disagreeing.
 6. Start claims: office-only advisory evidence? Recommended: yes.
 7. First live target. **Decided 15 December 2026:** club races first, then ISORA
    coastal races, then ISORA offshore races. There is no racing over winter, so
@@ -287,21 +302,30 @@ ISORA coastals, then ISORA offshore races. Each stage below needs no race.
 
 | First use | Must be proved by then |
 |---|---|
-| Club races (phone signal throughout) | Phases 1 to 3, and phase 4 running as evidence |
+| Club races (phone signal throughout) | Phases 1 to 5: the tracker claims the finish, checked against the track |
 | ISORA coastal races (signal comes and goes) | Late batches and back-filled track; the link shown per boat; a course change reaching trackers |
 | ISORA offshore races (hours on satellite) | Claims over satellite; finish re-checked when the full track uploads; a false finish not sending a boat dark |
 
-**Stage A: last season's races, replayed (no hardware)**
-- [RO] A replay tool that takes a recorded 2026 race from `track_positions.db`
-  and feeds each boat's track back in as a tracker would send it: live, thinned
-  to satellite spacing, and as a late batch hours afterwards. The finishes the
-  app then works out are compared with the results that were recorded.
-- [TRACKER] The firmware's detector run over the same tracks on the PC, at full
-  rate and thinned, giving the claims a tracker would have made.
-- Both sets of times against the recorded finishes is the measure of whether
-  claims can be trusted, race by race, before any boat carries a tracker.
-- The same replay with the hut copy under load (public pages open) is the test
-  that a satellite backlog cannot stall the hut PC.
+**Stage A: what the trackers would have claimed last season (no hardware)**
+The question is what a tracker would have done aboard each boat, not what the
+app did, which is known.
+- [RO] Export each recorded 2026 race as the tracker would have been given it:
+  the course as a race document (section 3), each boat's recorded track, and
+  the finish time that was recorded and how it was arrived at.
+- [TRACKER] The firmware's own detection code, built for the PC, sailed down
+  each boat's track on that course. Its start, mark and finish claims are the
+  result.
+- Compared per boat with the recorded finish: did it claim a finish at all, and
+  how far off was the time. A boat that finished and got no claim is the case
+  to find, with the mark where its claims stopped.
+- What this does and does not show. It tests the tracker's logic on real
+  courses and real sailing: marks in order, wide roundings, laps, a mark that is
+  also the finish line's end, the direction across the line. It does not show
+  the tracker's accuracy, because last season's tracks have a fix every 10 to
+  60 s and a tracker aboard has one a second: times from it are a floor.
+  Accuracy is stages C and D.
+- Separately, the recorded tracks sent to a copy of the hut as one late batch
+  is the test that a satellite backlog cannot stall the hut PC.
 
 **Stage B: both systems together on one PC (no hardware)**
 - The gateway's tracker simulator, speaking the real protocol, into a local
