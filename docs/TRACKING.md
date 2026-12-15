@@ -742,6 +742,46 @@ either side, and only where those were within a minute of each other.
 Assigning that tracker to a boat later gives the boat its unattributed positions, the
 trial's included. Do that only when the trial is done with.
 
+### What a tracker would have claimed
+
+The club's own trackers work out their own start, roundings and finish and claim
+them, and the claim is to be the finish. Before that is relied on, last season's
+recorded races can be sailed again through the tracker's own detection code on a PC,
+to see whether it would have claimed a finish for every boat that finished.
+
+`scripts/export_races_for_trackers.py` writes the races out for that: one file a
+race, in the form the tracker repository's `server/tools/replay_race.py` reads
+(its `docs/REPLAY.md`).
+
+    python scripts/export_races_for_trackers.py --list
+    python scripts/export_races_for_trackers.py --data-dir D:/hut-copy/data
+    python server/tools/replay_race.py runtime/tracker_export/race_*.json     (in the tracker repository)
+
+- **Use the hut's data, not this PC's.** `--data-dir` reads an unpacked backup in place
+  of the checkout's databases, which are not the hut's. Give it a copy.
+- **It writes to `runtime/tracker_export/`**, which git ignores and the release ZIP
+  leaves out. The files hold boats' names and where they sailed.
+- **Each course is the one Race Officer walks**: the marks as sailed, each with the
+  radius, gate reach and wrong-side reach it is tested with here, the finish line with
+  its extensions applied, the start line as it is.
+- **Each boat carries what Race Officer's own detection makes of the same track with no
+  help** (`race_officer_unaided`), and any next-mark correction the race officer made
+  by hand. That is what a tracker's claims are set against. Where both stop at the same
+  mark, the track does not show the mark being rounded, usually because the mark is
+  recorded in the wrong place.
+- **Some recorded finishes cannot be claimed by anything.** Where the track is nowhere
+  near the finish line within two minutes of the recorded time, the boat is marked
+  `finish_shown_by_track: false`: the tracker had stopped, the boat finished on another
+  line, or the time was entered wrongly. Set those aside before counting.
+- **Start claims cannot be scored.** Race Officer records no start for a boat; the
+  time in the file is when the start was due. A fleet that crosses a few seconds
+  before it reads to a tracker as over early.
+- **It tests the rules, not the accuracy.** Last season's trackers fixed every 2 to
+  61 seconds and a tracker of the club's own fixes once a second.
+
+`README.txt` beside the exported races lists every field. The results of each run are
+recorded in `plans/isora-tracker-integration.md`.
+
 ## One boat, one tracker
 
 A boat carries one tracker, and from **v1.002** the app holds you to it:

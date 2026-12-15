@@ -358,3 +358,115 @@ app did, which is known.
 What cannot be proved before the season: many trackers at sea at once, and
 phone signal as it really is on the offshore courses. The first club races are
 the test of the first, the coastals of the second.
+
+## 10. Record of work
+
+Kept up as the work is done. Newest last.
+
+### 15 December 2026
+
+**Decided by the owner**
+- One shared gateway; each club's Race Officer calls out to it.
+- Tracker ids are stable serials (`ISORA1`, `ISORA2`), not IMEIs.
+- The tracker's own claim is the finish. Race Officer's working from the track
+  is the check and the fallback.
+- Season order: club races, ISORA coastals, ISORA offshore. No racing over
+  winter, so it is all to be proved without a race (section 9).
+
+**Built, Race Officer (branch `isora-gateway-trackers`, not released)**
+- Phase 1: the `isora` tracker type; a gateway-only ingest token; gateway
+  trackers added from the Trackers page; late batches stored without finish
+  detection in the request; the background worker running without Traccar;
+  trial trackers compared on a page of their own. Tests in
+  `tests/test_gateway_trackers.py`; guide in `docs/TRACKING.md`.
+- Stage A export: `scripts/export_races_for_trackers.py`, tests in
+  `tests/test_export_races_for_trackers.py`, guide in `docs/TRACKING.md`.
+
+**Built, tracker repository (its `main`)**
+- Phase 1 gateway (`f0573e7`): a sink limited to named units, `link` and
+  `receivedAt` on each fix, battery and signal only on a fix within 15 minutes
+  of its status, live fixes at once and a backlog in spaced posts, a 200 that is
+  not `"ok": true` treated as a failure. The home gateway is not updated.
+- Stage A replay tool (`c08943e`): `server/tools/replay_race.py`, running
+  `firmware/core/detect.c` built for the PC. Format in its `docs/REPLAY.md`.
+
+**Waiting on the owner**
+- Go-ahead to point the home gateway at Race Officer (trackers must be added in
+  Race Officer first: fixes for a tracker not yet added are answered as
+  accepted and are not sent again).
+- A host name the owner controls for the trackers; the firmware signing key.
+
+### Stage A, first run (15 December 2026)
+
+Data: the hut backup of 18 November 2026. 46 races, 21 with a recorded track,
+from the Abersoch feeder (8 August) to Race 16 (1 November). 89 boats finished
+with a track. Detector: the tracker repository at `c08943e`.
+
+**Set aside: 8 finishes the track does not show** (no crossing of the finish
+line within 120 s of the recorded time), which nothing could claim:
+- Abersoch Regatta Feeder Race, 3 boats: it finished at Abersoch and the data
+  has it finishing on the club line.
+- Race 4 (20 September), 3 boats: the recorded times are 40 minutes or more
+  after the track last crossed the line.
+- FINALLY in Races 15 and 16.
+
+**The 81 finishes the track shows, at the recorded fix rate**
+
+| | Tracker's detector | Race Officer's own detection, unaided |
+|---|---|---|
+| Finish found | 79 | 79 |
+| Stopped at a mark | 2 | 2 |
+
+- The two that stopped are the same two boats at the same mark in both: MOJITO
+  and CRACKAJACK in R7 Summer (15 August), at T. Both turned about 415 to 435 m
+  short of where T is recorded. The race officer moved both on by hand during
+  the race. The mark is recorded in the wrong place; neither detector is at
+  fault.
+- Of the 79 the tracker would have claimed, 75 are within 30 s of the recorded
+  finish and 4 are 34 to 76 s from it. All four recorded times were typed in or
+  pressed by hand, and in each the tracker's time is the track's own crossing.
+- Where both found a finish, the tracker's time and Race Officer's are within
+  a second of each other (median 0.6 s, greatest 1.0 s; measured on the second
+  run below).
+- Four boats scored DNC have a track that sails the whole course and finishes,
+  and both detectors finish them: SGRECH BACH in Races 1 and 2, Erasmus in
+  Races 7 and 8. A question for the results, not for the tracker.
+
+**So on last season's club racing the tracker's rules would have found every
+finish Race Officer's own detection found, at the same time, and missed only
+the one Race Officer missed too.** That is the rules, on tracks with a fix
+every 2 to 61 s. It is not the tracker's accuracy, its claim queue, its links
+or its modem.
+
+**Thinned tracks.** With a fix every 30 s: 74 agree, 4 differ, 3 not claimed.
+With one every 200 s: 41 agree, 11 differ, 29 not claimed. A tracker aboard
+always works from its own fix a second, whatever link it is on, so this is not
+what a tracker on satellite would claim. It is what anyone working from a
+satellite-rate track would get, and the case for the tracker claiming the
+finish itself.
+
+**Start claims could not be scored.** The time exported is when the start was
+due; Race Officer records no start for a boat. In Races 5, 10 and 12 the fleet
+crosses the line 2 to 32 s before that time, which reads to a tracker as over
+early, and it claims a later pass through the line (whose outer end is a
+mid-course mark on most club courses). 17 of 89 boats would have claimed a
+start more than five minutes late and 8 none. To score starts the app would
+have to record when each start signal was really made.
+
+**Found on the way**
+- Mark T's recorded position is about 430 m from where the fleet rounds it.
+- A tracker caps the first mark's come-near-and-leave distance by half the leg
+  from the start line; Race Officer does not. They differ at the first mark in
+  12 of the 21 races (about 205 m against 400 m). No boat was affected. To be
+  settled one way or the other by the tracker chat.
+- The export now gives each mark Race Officer's own wrong-side reach, and a
+  mark with no hand a gate of no length, so the two are told the same thing.
+
+**A second run the same evening** used the tracker repository with uncommitted
+changes to `detect.c` in progress. It claimed all 81, the two at T by a new
+test. It is not a baseline: rerun when that work is committed, and decide
+whether a tracker should claim a mark that Race Officer's detection, and the
+track, say was not rounded.
+
+Both runs' full output is in `runtime/tracker_export/` on the development PC
+(not in the repository).
