@@ -222,14 +222,20 @@ other way round.
 - [RO] Keep the claim's time to the millisecond in `tracker_events`; the entry's
   finish time is written rounded by a stated rule. Never change a confirmed
   time silently.
-- [RO] **A finish that rests on an inferred mark waits for the race officer.**
-  The tracker may claim a mark it did not see rounded (claim method 5,
-  "inferred"; rule below). The finish claim itself carries no flag, so RO tells
-  from the boat's mark claims on that course: if any is method 5, the finish is
-  offered for confirmation and never recorded on its own, whatever the race's
-  auto-confirm switch says. The race sheet says which mark was inferred. The
-  tracker chat has recorded that the rule is not to go to sea in a released
-  firmware until this exists.
+- [RO] **A finish that rests on an inferred mark goes through, with the reason
+  flagged for review** (corrected by the owner, 15 December 2026). The tracker
+  may claim a mark it did not see rounded (claim method 5, "inferred"; rule
+  below). The finish is recorded like any other. It is provisional in the
+  results, as every result is, until the race officer confirms them. What is
+  different is that the reason is put in front of the race officer: the finish
+  claim carries no flag, so RO tells from the boat's mark claims on that course,
+  and where any is method 5 the boat's result is highlighted, saying which mark
+  was inferred and how near the boat came, so it is looked at before the
+  results are confirmed. The same highlighting carries any other reason to
+  doubt a finish: a claim and the app's own working that differ, a claim across
+  a gap in the fixes, a next mark moved on by hand. The tracker chat has
+  recorded that the rule is not to go to sea in a released firmware until this
+  exists.
 - [RO] A start claim of method 6 ("early": the line crossed up to 30 s before
   the start time) is not a start and not a conflict with one; show it as what
   it is. Keep and show a claim whose method number is not known.
@@ -486,9 +492,12 @@ Both runs' full output is in `runtime/tracker_export/` on the development PC
 
 Reported by the tracker chat, which put the question to the owner.
 
-**Decided by the owner:** keep the tracker's inferred-mark rule, with Race
-Officer holding any finish that rests on an inferred mark for the race officer
-to confirm. His principle, as relayed: "In general, we want to get the finish
+**Decided by the owner:** keep the tracker's inferred-mark rule. The finish
+goes through. (The tracker chat relayed this as Race Officer "holding" such a
+finish for confirmation; the owner corrected that the same evening. The finish
+is recorded, and is provisional in the results, as all results are, until the
+race officer confirms them. The reasons for doubt are highlighted so that they
+are reviewed.) His principle, as relayed: "In general, we want to get the finish
 times captured accurately. It's for competitors and the race officer to decide
 if the course wasn't sailed correctly, aided by the tracks and claims of the
 trackers." Where a rule must choose, the tracker captures the time and flags
@@ -511,8 +520,9 @@ in its `docs/PROTOCOL.md` 5.2:
 inferred in 96 tracked boat-races. No boat claims a start after a mark, where
 17 did.
 
-**For Race Officer to build** (phase 5, above): hold a finish that rests on an
-inferred mark; show method 6 for what it is; keep unknown methods.
+**For Race Officer to build** (phase 5, above): record a finish that rests on
+an inferred mark and highlight the reason for the race officer to review before
+confirming the results; show method 6 for what it is; keep unknown methods.
 
 **Open, proposed to the owner by the tracker chat, not built:** a finish is
 still claimed only once every mark is, so a mark missed by more than 1,000 m,
