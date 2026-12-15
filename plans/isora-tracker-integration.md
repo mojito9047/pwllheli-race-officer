@@ -212,7 +212,9 @@ other way round.
 **Phase 5: the claim is the finish**
 - [RO] A finish claim records the finish, with `finish_source` saying it came
   from the tracker. Whether it is recorded at once or offered for the race
-  officer to confirm follows the race's existing auto-confirm switch.
+  officer to confirm follows the race's existing auto-confirm switch. A time
+  the race officer has already pressed or typed is kept, with the claim shown
+  beside it and the difference (decided 15 December 2026).
 - [RO] The app's own working still runs, as the check. Change the proposal
   model first: today there is one proposal per entry and a pending one stops
   the app's own detection (`RO:core/track.py:2328-2337`). Where the two differ
@@ -529,3 +531,74 @@ still claimed only once every mark is, so a mark missed by more than 1,000 m,
 or a misplaced last mark, still loses the finish time. The proposal is a
 separate claim for each crossing of the finish line from the course side while
 marks remain, marked as such.
+
+### Stage B, first run: phase 1 end to end (15 December 2026)
+
+The gateway (tracker repository at `15e17df`) and its tracker simulator, on this
+PC, pushing into a Race Officer with an empty sandbox. How to repeat it:
+`scripts/gateway_e2e/README.md`.
+
+| Tried | Result |
+|---|---|
+| Three trackers sailed, none added in Race Officer | Nothing stored. `ISORA1` and `ISORA3` offered under *Trackers heard through the gateway*. `ISORA2`, left out of the sink as another club's tracker, never arrived |
+| `ISORA1` added from the page, sailed again | Positions stored as `isora` with battery and signal; type reads "ISORA tracker" |
+| A voyage six hours old sent at once (625 fixes) | Arrived as 1, then 500, then 124, 20 s apart. All stored. No battery or signal on the old fixes. The tracker's start, mark and finish claims reached the gateway and stopped there, as expected: nothing carries them on yet |
+| Race Officer stopped while a tracker sailed, then started | The gateway held the positions and delivered them. None lost |
+| Two trackers on one boat, one as a trial | The Trial trackers page set them side by side (0 m apart, as they sailed the same simulated route) |
+| The Trackers, Settings and Trial trackers pages in a browser | Render as intended, no console errors. Settings shows "Gateway: N fixes stored since the app started" |
+
+**Found and fixed on the Race Officer side**
+- The reply to a push counted as `received` only the fixes it kept. The gateway
+  compares that with what it sent, so it logged a warning for every push from a
+  tracker not yet added. `received` now counts every usable fix; `ignored` says
+  how many were set aside.
+- A gateway tracker was offered the Commands console, which sends through
+  Traccar. It no longer is.
+
+**Seen and left as it is**
+- Positions a tracker sent before it was added in Race Officer are not kept
+  there, and the gateway does not send them again. They stay in the gateway.
+  Pulling positions from the gateway (the feed) is what closes this.
+
+**Not covered:** the real firmware and modem (stage C), real GPS (stage D), the
+hut PC under load, and a hut reached through the relay and Cloudflare.
+
+### The feed contract proposed (15 December 2026)
+
+`plans/gateway-club-api-contract.md`: the club API between the gateway and Race
+Officer, version 1, as a proposal. Drafted from both codebases, checked against
+each by a reviewer, and sent to the tracker chat, which owns the agreed version.
+It replaces section 3 above wherever the two differ.
+
+What it settles that section 3 left open:
+- The feed is a table of references written in the same transaction as the
+  thing it reports, with an epoch and a cursor that notices a restored gateway.
+- A claim is one item carrying its kind and method as the tracker's numbers,
+  with names beside them, and enough to explain a doubt.
+- Holding a unit is dated from the start, so late satellite data goes to the
+  club that held the tracker when it was taken.
+- A course gets a new number when a start time moves and a new revision
+  otherwise; a postponement is a "held" course and a finished race a "parked"
+  one, both built without new firmware (to be proved on the simulator).
+- How a finish claim becomes a recorded, provisional finish, and the list of
+  doubts that highlight it.
+- Four build slices: health, feed and identify; positions pulled; course from
+  the race; commands.
+
+**The tracker repository meanwhile** (`dde53bb`, in no released firmware): a
+claim of kind 4, "line", for each crossing of the finish line from the course
+side with marks still to claim (not a finish; 53 in last season's 96 tracked
+boat-races, recovering nothing that the inferred mark had not); the first
+mark's come-near-and-leave distance now matches Race Officer's, which settles
+that item under "Found on the way"; a start-line extension in the course
+builder. Stage A is unchanged by these: 77 agree, 4 differ, none unclaimed.
+
+**Agreed with the tracker chat, on the owner's instruction to go on with the
+feed:** it builds the club API next, in its repository only, in the order feed
+with claims, then fixes, then fleet and status, then identify; clubs and tokens
+in configuration behind one interface; claims as ordinary items.
+
+**Decided by the owner** (question 1 of the contract, the same evening): where
+the race officer has already pressed or typed a finish time, keep the hand
+time, with the tracker's claim shown beside it. The claim is the finish where
+there is no hand time.

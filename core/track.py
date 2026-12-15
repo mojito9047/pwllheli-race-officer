@@ -1205,6 +1205,9 @@ def ingest_forwarded_positions(payload: Any, source: str = "") -> Dict[str, Any]
     """Store pushed fixes and run finish detection immediately.
 
     Returns ``{"received", "stored", "finishes", "ignored", "deferred"}``.
+    ``received`` is every usable fix in the push, kept or not, so that a pusher
+    comparing it with what it sent sees its push arrive; ``ignored`` is how many
+    of those were set aside.
     Detection runs inline so the horn fires on the fix that crossed the line
     rather than on the next poll; it is best-effort and never raises into the
     request.
@@ -1225,6 +1228,7 @@ def ingest_forwarded_positions(payload: Any, source: str = "") -> Dict[str, Any]
     """
     from_gateway = source == TRACKER_SOURCE_GATEWAY
     positions = parse_forwarded_positions(payload, require_time=from_gateway)
+    received = len(positions)
     ignored = 0
     if from_gateway and positions:
         enrolled = gateway_tracker_ids()
@@ -1245,7 +1249,7 @@ def ingest_forwarded_positions(payload: Any, source: str = "") -> Dict[str, Any]
             TRACK_MONITOR_STATE["last_gateway_at"] = time.time()
             TRACK_MONITOR_STATE["gateway_count"] = int(TRACK_MONITOR_STATE.get("gateway_count") or 0) + len(kept)
     if not positions:
-        return {"received": 0, "stored": 0, "finishes": 0, "ignored": ignored, "deferred": False}
+        return {"received": received, "stored": 0, "finishes": 0, "ignored": ignored, "deferred": False}
     cfg = track_config()
     # sqlite3.OperationalError ("database is locked") goes to the caller, which
     # answers 503 so the relay sends the push again.
@@ -1277,7 +1281,7 @@ def ingest_forwarded_positions(payload: Any, source: str = "") -> Dict[str, Any]
         with TRACK_MONITOR_LOCK:
             TRACK_MONITOR_STATE["last_forward_at"] = time.time()
             TRACK_MONITOR_STATE["forward_count"] = int(TRACK_MONITOR_STATE.get("forward_count") or 0) + len(positions)
-    return {"received": len(positions), "stored": stored, "finishes": finishes,
+    return {"received": received, "stored": stored, "finishes": finishes,
             "ignored": ignored, "deferred": deferred}
 
 

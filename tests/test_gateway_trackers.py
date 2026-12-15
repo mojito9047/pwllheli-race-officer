@@ -120,6 +120,10 @@ class TestOnlyEnrolledTrackersAreStored:
         _settings()
         body = _push(client, _fix("ISORA9")).get_json()
         assert body["ok"] and body["stored"] == 0 and body["ignored"] == 1
+        # Counted as received all the same. The gateway compares this with what
+        # it sent, and warned on every push while it read 0 (found running the
+        # two together, 15 December 2026).
+        assert body["received"] == 1
         assert _stored("ISORA9") == []
         assert [d["unique_id"] for d in track.unregistered_gateway_trackers()] == ["ISORA9"]
 
@@ -153,7 +157,7 @@ class TestOnlyEnrolledTrackersAreStored:
         _enrol(client)
         now = time.time()
         body = _push(client, [_fix("ISORA1", ts=now - 2), _fix("ISORA2", ts=now - 2)]).get_json()
-        assert (body["received"], body["stored"], body["ignored"]) == (1, 1, 1)
+        assert (body["received"], body["stored"], body["ignored"]) == (2, 1, 1)
 
     def test_an_inactive_tracker_is_not_enrolled(self, client):
         _settings()
@@ -230,6 +234,17 @@ class TestEnrolment:
         assert resp.status_code == 302
         assert "ISORA4" in track.gateway_tracker_ids()
         assert "Trackers heard through the gateway" not in logged_in_client.get("/trackers").get_data(as_text=True)
+
+    def test_a_gateway_tracker_is_not_offered_traccar_commands(self, logged_in_client):
+        """The console sends through Traccar, which does not know it. Seen on
+        the page when the two were first run together (15 December 2026)."""
+        _settings()
+        track.upsert_tracker("864864070498856", label="GL521")
+        _enrol(logged_in_client, "ISORA1")
+        page = logged_in_client.get("/trackers").get_data(as_text=True)
+        import re
+        offered = re.findall(r'tracker-command-open"\s+data-uid="([^"]+)"', page)
+        assert offered == ["864864070498856"]
 
     def test_a_club_with_no_gateway_sees_nothing_new(self, logged_in_client):
         assert "heard through the gateway" not in logged_in_client.get("/trackers").get_data(as_text=True)

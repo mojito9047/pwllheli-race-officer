@@ -698,7 +698,8 @@ server the club does not run:
 
 - **Only trackers added as gateway trackers are stored.** Anything else pushed under the
   token is counted and dropped, so the token cannot write a track for another boat's
-  tracker. The reply reports them as `ignored`.
+  tracker. The reply counts them in `received`, as it does every usable fix in the
+  push, and again in `ignored`.
 - **The token must differ from the Push ingest token.** Set to the same value it is
   treated as the relay's, and the status box in Settings says so.
 - **A list of strangers is bounded.** Up to 200 trackers that are not added are
