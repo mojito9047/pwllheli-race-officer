@@ -222,6 +222,17 @@ other way round.
 - [RO] Keep the claim's time to the millisecond in `tracker_events`; the entry's
   finish time is written rounded by a stated rule. Never change a confirmed
   time silently.
+- [RO] **A finish that rests on an inferred mark waits for the race officer.**
+  The tracker may claim a mark it did not see rounded (claim method 5,
+  "inferred"; rule below). The finish claim itself carries no flag, so RO tells
+  from the boat's mark claims on that course: if any is method 5, the finish is
+  offered for confirmation and never recorded on its own, whatever the race's
+  auto-confirm switch says. The race sheet says which mark was inferred. The
+  tracker chat has recorded that the rule is not to go to sea in a released
+  firmware until this exists.
+- [RO] A start claim of method 6 ("early": the line crossed up to 30 s before
+  the start time) is not a start and not a conflict with one; show it as what
+  it is. Keep and show a claim whose method number is not known.
 - [TRACKER] Flag claims interpolated across a gap. Decide whether a finish claim
   should end satellite reporting: today a false finish sends an offshore boat
   dark (`T:firmware/core/policy.c:293-302`).
@@ -470,3 +481,41 @@ track, say was not rounded.
 
 Both runs' full output is in `runtime/tracker_export/` on the development PC
 (not in the repository).
+
+### 15 December 2026, later: the inferred mark
+
+Reported by the tracker chat, which put the question to the owner.
+
+**Decided by the owner:** keep the tracker's inferred-mark rule, with Race
+Officer holding any finish that rests on an inferred mark for the race officer
+to confirm. His principle, as relayed: "In general, we want to get the finish
+times captured accurately. It's for competitors and the race officer to decide
+if the course wasn't sailed correctly, aided by the tracks and claims of the
+trackers." Where a rule must choose, the tracker captures the time and flags
+the doubt. It is not the judge of the course.
+
+**Now in the tracker repository** (`34d9230` on its `main`; in no released
+firmware and on no tracker). Rules in its `firmware/core/detect.h`, wire format
+in its `docs/PROTOCOL.md` 5.2:
+- Claim method 5, "inferred", for a mark: not seen rounded, but the boat came
+  within the radius of the mark after it, having at its closest been within
+  1,000 m of this one and within a quarter of the shorter leg either side.
+  Time and position are those of the closest approach. Not for waypoints.
+- Claim method 6, "early", for a start: the line crossed up to 30 s before the
+  start time. The boat is not taken as started.
+- No start is claimed once any mark has been.
+- The course builder takes an extension for the start line as for the finish.
+
+**Stage A with that detector**, over the same 81 finishes: 77 agree, 4 differ
+(the hand-entered times), none unclaimed. T in R7 Summer is the only mark
+inferred in 96 tracked boat-races. No boat claims a start after a mark, where
+17 did.
+
+**For Race Officer to build** (phase 5, above): hold a finish that rests on an
+inferred mark; show method 6 for what it is; keep unknown methods.
+
+**Open, proposed to the owner by the tracker chat, not built:** a finish is
+still claimed only once every mark is, so a mark missed by more than 1,000 m,
+or a misplaced last mark, still loses the finish time. The proposal is a
+separate claim for each crossing of the finish line from the course side while
+marks remain, marked as such.
