@@ -496,6 +496,7 @@ from core.power import (
 from core.track import (
     TRACKER_PROTOCOL_FAMILIES,
     low_battery_trackers,
+    add_gateway_tracker,
     adopt_tracker,
     command_refusal,
     delete_tracker_type,
@@ -518,6 +519,7 @@ from core.track import (
     race_leaderboard,
     race_track_history,
     remove_tracker,
+    set_entry_trial_tracker,
     set_next_mark_override,
     start_track_monitor_worker,
     track_config,
@@ -525,6 +527,9 @@ from core.track import (
     tracker_for_boat,
     tracker_markers,
     tracker_report_status,
+    trial_tracker_candidates,
+    trial_tracker_comparison,
+    unregistered_gateway_trackers,
     unregistered_traccar_devices,
     upsert_tracker,
 )
@@ -873,6 +878,9 @@ def _init_db_uncached() -> None:
         # GPS tracking: a per-race loaner tracker assigned to this entry, which
         # overrides the boat's permanent tracker (trackers table) for this race.
         ensure_column(db, "entries", "tracker_unique_id", "TEXT")
+        # A second tracker aboard for this race, being tried out. It is compared
+        # with the boat's own and feeds nothing else (core.track, trial tracker).
+        ensure_column(db, "entries", "trial_tracker_unique_id", "TEXT")
         # The race officer's correction to which mark a boat is sailing to, for a
         # wide rounding the app did not see. Course progress is otherwise recomputed
         # from the boat's fixes on every poll, so there is nothing to nudge without
@@ -928,6 +936,21 @@ def _init_db_uncached() -> None:
         # may name the protocol it applies to, and a device that speaks something else
         # does not match it.
         ensure_column(db, "tracker_types", "protocol", "TEXT")
+        # How a tracker's fixes reach the app: through Traccar (every tracker until
+        # v1.023, so that is what an existing row gets) or pushed by the club's own
+        # tracker gateway. core.track holds the gateway's token to the second kind.
+        ensure_column(db, "trackers", "source", "TEXT NOT NULL DEFAULT 'traccar'")
+        # Trackers the gateway has pushed that are not enrolled. Their fixes are not
+        # stored; this is what the Trackers page offers them from.
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS gateway_seen_trackers (
+                unique_id TEXT PRIMARY KEY,
+                name TEXT,
+                last_seen_at REAL
+            )
+            """
+        )
         # GPS finish proposals: a detected crossing awaiting RO confirmation, or a
         # record of a confirmed/auto finish (provenance for later review).
         db.execute(
@@ -3985,6 +4008,7 @@ def read_settings_form() -> Tuple[Dict[str, Any], Dict[str, Any]]:
         "track_rounding_radius_m": request.form.get("track_rounding_radius_m", "50"),
         "track_gate_reach_m": request.form.get("track_gate_reach_m", "750"),
         "track_ingest_secret": request.form.get("track_ingest_secret", ""),
+        "track_gateway_ingest_secret": request.form.get("track_gateway_ingest_secret", ""),
         "hologram_enabled": request.form.get("hologram_enabled") == "1",
         "hologram_api_key": request.form.get("hologram_api_key", ""),
         "hologram_org_id": request.form.get("hologram_org_id", ""),

@@ -185,6 +185,38 @@
     <p class="muted small" id="availableEmpty">No unclaimed devices in Traccar. Switch a tracker on and it appears here once Traccar has heard from it{% if not track_status.enabled %} (GPS tracking is currently disabled){% endif %}.</p>
   {% endif %}
 
+  {# The club's own trackers report through its gateway, not through Traccar. One
+     the gateway has pushed but that is not set up here is offered the same way.
+     Nothing shows for a club with no gateway. #}
+  {% if gateway_devices %}
+  <h3 class="small-top">Trackers heard through the gateway</h3>
+  <p class="muted small">Positions from these are not kept until the tracker is added.</p>
+  <table class="compact" id="gatewayDevices">
+    <thead><tr><th>Unique id</th><th>Name</th><th>Last heard</th><th>Boat</th><th></th></tr></thead>
+    <tbody>
+      {% for d in gateway_devices %}
+      <tr>
+        <td><code>{{ d.unique_id }}</code></td>
+        <td>{{ d.label or d.name or '—' }}{% if d.via_traccar %} <span class="muted small">set up through Traccar</span>{% endif %}</td>
+        <td><span class="rag-dot rag-{{ d.rag }}"></span> {{ d.age_text }}</td>
+        <td>
+          <form method="post" action="{{ url_for('trackers_add_gateway') }}" class="inline" id="addGateway{{ loop.index }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="unique_id" value="{{ d.unique_id }}">
+            <input type="hidden" name="label" value="{{ d.label or d.name }}">
+            <select name="boat_id">
+              <option value="">{{ '— keep as it is —' if d.via_traccar else '— unassigned —' }}</option>
+              {% for b in track_boats %}<option value="{{ b.id }}">{{ b.boat_name }}{% if b.sail_no %} ({{ b.sail_no }}){% endif %}</option>{% endfor %}
+            </select>
+          </form>
+        </td>
+        <td><button type="submit" form="addGateway{{ loop.index }}" class="button small">{{ 'Move to gateway' if d.via_traccar else 'Add' }}</button></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
   {# The type catalogue. A tracker's model comes from the first eight digits of its
      IMEI — the type code the manufacturer allocates — because Traccar's own protocol
      name cannot tell two very different Teltonika units apart. New kit can be named
@@ -432,7 +464,7 @@
       // knows about it; say so rather than leaving the list quietly stale.
       const changed = document.getElementById('availableChanged');
       if (changed && typeof data.available === 'number') {
-        const shown = {{ (available_devices or [])|length }};
+        const shown = {{ (available_devices or [])|length + (gateway_devices or [])|length }};
         if (data.available !== shown) {
           changed.hidden = false;
           changed.textContent = data.available

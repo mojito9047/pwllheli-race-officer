@@ -160,7 +160,17 @@ TRACKER_PROTOCOL_FAMILIES = {
     "teltonika": "Teltonika device",
     "gt06": "Jimi/Concox device",
     "osmand": "phone or app",
+    "isora": "ISORA tracker",
 }
+
+# The club's own trackers do not come through Traccar. Their gateway pushes each
+# fix straight to /api/track/ingest under a token of its own, and a tracker
+# enrolled that way is marked with this source in the trackers table. It matters
+# in three places: which fixes the gateway's token may write, which trackers
+# Traccar is never asked about, and what model to call one that has not reported
+# yet -- its id is a serial, not an IMEI, so there is no type code to read.
+TRACKER_SOURCE_GATEWAY = "gateway"
+GATEWAY_PROTOCOL = "isora"
 
 
 def tracker_tac(unique_id: Any) -> str:
@@ -303,6 +313,11 @@ def tracker_models_by_unique_id(unique_ids: Optional[Iterable[str]] = None) -> D
     """Resolve ``unique_id -> model`` for a list of trackers, reading the table once."""
     models = tracker_type_map()
     protocols = tracker_protocols()
+    # A gateway tracker that has not reported yet has no stored protocol, and
+    # its id carries no type code, so it would read "unknown" on the very page
+    # it has just been added from.
+    for uid in gateway_tracker_ids():
+        protocols.setdefault(uid, GATEWAY_PROTOCOL)
     ids = list(unique_ids) if unique_ids is not None else list(protocols)
     return {str(u): tracker_model(u, protocols.get(str(u)), models) for u in ids}
 
@@ -439,13 +454,32 @@ def track_config() -> Dict[str, Any]:
         # by design: it exists to catch the wide rounding the radius misses.
         "gate_reach_m": int_in_range(cfg.get("track_gate_reach_m"), 750, 50, 5000),
         "ingest_secret": str(cfg.get("track_ingest_secret", "") or "").strip(),
+        # The tracker gateway's own token. Separate from the relay's so that it
+        # can be changed or withdrawn alone, and so that what arrives under it
+        # can be held to the trackers enrolled as gateway trackers.
+        "gateway_ingest_secret": str(cfg.get("track_gateway_ingest_secret", "") or "").strip(),
     }
 
 
-def track_active(cfg: Optional[Dict[str, Any]] = None) -> bool:
-    """True when the poller should be doing work (live source or simulator)."""
+def traccar_configured(cfg: Optional[Dict[str, Any]] = None) -> bool:
+    """True when there is a Traccar server to ask."""
     cfg = cfg or track_config()
-    return bool(cfg["enabled"] and (cfg["sim_enabled"] or (cfg["base_url"] and cfg["token"])))
+    return bool(cfg["base_url"] and cfg["token"])
+
+
+def track_active(cfg: Optional[Dict[str, Any]] = None) -> bool:
+    """True when the background worker should be doing work.
+
+    A live source, the simulator, or positions arriving by push. Push alone used
+    not to count, because the only pusher was Traccar's forwarder and a club with
+    that also had Traccar to poll. A club whose trackers report through the
+    gateway has no Traccar at all, and its finishes still have to be looked for:
+    a late batch is stored without looking (see ingest_forwarded_positions) on
+    the understanding that this worker will.
+    """
+    cfg = cfg or track_config()
+    return bool(cfg["enabled"] and (cfg["sim_enabled"] or traccar_configured(cfg)
+                                    or cfg.get("ingest_secret") or cfg.get("gateway_ingest_secret")))
 
 
 # ---------------------------------------------------------------------------
@@ -884,7 +918,10 @@ def _parse_iso_epoch(value: Optional[str]) -> Optional[float]:
     text = str(value).strip().replace("Z", "+00:00")
     try:
         return datetime.fromisoformat(text).timestamp()
-    except ValueError:
+    except (ValueError, OSError, OverflowError):
+        # OSError: on Windows a time with no zone, before 1970 or far ahead,
+        # has no local timestamp. It is a time that cannot be read, not a
+        # reason to answer a push with a 500 and have the batch sent again.
         return None
 
 
@@ -1096,12 +1133,18 @@ def simulate_positions(now: Optional[float] = None) -> List[Dict[str, Any]]:
 #
 # Traccar's JSON forwarder posts {"position": {...}, "device": {...}} per fix
 # (org.traccar.forward.PositionData). Speeds are in knots, times ISO-8601 UTC.
-def parse_forwarded_positions(payload: Any) -> List[Dict[str, Any]]:
+def parse_forwarded_positions(payload: Any, require_time: bool = False) -> List[Dict[str, Any]]:
     """Normalise Traccar forwarder JSON into our position dicts.
 
     Accepts one {"position":…, "device":…} object or a list of them (the
     simulator batches; Traccar sends one per request). Anything unusable is
     skipped rather than raising — this parses data from the network.
+
+    ``require_time`` skips a fix whose time cannot be read, where the default is
+    to call it "now". That default suits Traccar, which forwards a fix as it
+    decodes it. It is wrong for the gateway, which sends hours of saved track at
+    once: one unreadable time in that would plant an old position at the present
+    moment, as the boat's newest fix.
     """
     items = payload if isinstance(payload, list) else [payload]
     out: List[Dict[str, Any]] = []
@@ -1119,7 +1162,17 @@ def parse_forwarded_positions(payload: Any) -> List[Dict[str, Any]]:
         unique_id = str(dev.get("uniqueId", "") or "").strip()
         if not unique_id:
             continue
+        fix_time = _parse_iso_epoch(pos.get("fixTime") or pos.get("deviceTime"))
+        if fix_time is None and require_time:
+            continue
         try:
+            # JSON as Python reads it allows NaN and Infinity. An infinite
+            # latitude is stored, and then every distance worked out from that
+            # boat's track raises; a NaN is refused by the database mid-batch.
+            if not (-90.0 <= float(lat) <= 90.0 and -180.0 <= float(lon) <= 180.0):
+                continue
+            if not all(math.isfinite(float(pos.get(k) or 0.0)) for k in ("speed", "course")):
+                continue
             out.append({
                 "device_id": str(pos.get("deviceId", "") or dev.get("id", "") or ""),
                 "unique_id": unique_id,
@@ -1128,7 +1181,7 @@ def parse_forwarded_positions(payload: Any) -> List[Dict[str, Any]]:
                 "lon": float(lon),
                 "speed_kn": float(pos.get("speed") or 0.0),
                 "course_deg": float(pos.get("course") or 0.0),
-                "fix_time": _parse_iso_epoch(pos.get("fixTime") or pos.get("deviceTime")) or time.time(),
+                "fix_time": fix_time or time.time(),
                 "battery_pct": battery_from_attributes(pos.get("attributes")),
                 **quality_from_position(pos),
             })
@@ -1148,16 +1201,51 @@ def parse_forwarded_positions(payload: Any) -> List[Dict[str, Any]]:
 INGEST_BUSY_TIMEOUT_S = 5.0
 
 
-def ingest_forwarded_positions(payload: Any) -> Dict[str, Any]:
+def ingest_forwarded_positions(payload: Any, source: str = "") -> Dict[str, Any]:
     """Store pushed fixes and run finish detection immediately.
 
-    Returns ``{"received", "stored", "finishes"}``. Detection runs inline so the
-    horn fires on the fix that crossed the line rather than on the next poll;
-    it is best-effort and never raises into the request.
+    Returns ``{"received", "stored", "finishes", "ignored", "deferred"}``.
+    Detection runs inline so the horn fires on the fix that crossed the line
+    rather than on the next poll; it is best-effort and never raises into the
+    request.
+
+    ``source`` is who pushed: "" for the relay's Traccar forwarder, or
+    TRACKER_SOURCE_GATEWAY for the tracker gateway, which is held to tighter
+    rules. Only fixes for trackers enrolled as gateway trackers are stored. The
+    rest are counted as ``ignored`` and their ids remembered, so the Trackers
+    page can offer them. A token held on somebody else's server must not be able
+    to write a track for any boat it cares to name.
+
+    A push whose newest fix is already old is stored and nothing more
+    (``deferred``). That is a tracker sending what it saved while out of signal,
+    hundreds or thousands of fixes at a time, and looking for finishes inside
+    this request would hold the positions database and one of the server's
+    request threads for as long as it took. No horn would sound for a fix that
+    late in any case; the background worker finds the finish on its next pass.
     """
-    positions = parse_forwarded_positions(payload)
+    from_gateway = source == TRACKER_SOURCE_GATEWAY
+    positions = parse_forwarded_positions(payload, require_time=from_gateway)
+    ignored = 0
+    if from_gateway and positions:
+        enrolled = gateway_tracker_ids()
+        unknown: Dict[str, str] = {}
+        kept: List[Dict[str, Any]] = []
+        for p in positions:
+            if p["unique_id"] in enrolled:
+                # Whatever the payload calls itself, it came under the gateway's
+                # token, and the protocol is how these trackers are told apart.
+                p["protocol"] = GATEWAY_PROTOCOL
+                kept.append(p)
+            else:
+                unknown[p["unique_id"]] = p.get("name") or ""
+        ignored = len(positions) - len(kept)
+        note_gateway_seen(unknown)
+        positions = kept
+        with TRACK_MONITOR_LOCK:
+            TRACK_MONITOR_STATE["last_gateway_at"] = time.time()
+            TRACK_MONITOR_STATE["gateway_count"] = int(TRACK_MONITOR_STATE.get("gateway_count") or 0) + len(kept)
     if not positions:
-        return {"received": 0, "stored": 0, "finishes": 0}
+        return {"received": 0, "stored": 0, "finishes": 0, "ignored": ignored, "deferred": False}
     cfg = track_config()
     # sqlite3.OperationalError ("database is locked") goes to the caller, which
     # answers 503 so the relay sends the push again.
@@ -1166,7 +1254,15 @@ def ingest_forwarded_positions(payload: Any) -> Dict[str, Any]:
     stored = insert_positions(positions, retention_days=cfg["retention_days"],
                               busy_timeout_s=INGEST_BUSY_TIMEOUT_S, accept_late=True)
     finishes = 0
-    if stored:
+    # Only when the worker is running to pick it up: with tracking switched off
+    # nothing else would ever look, and the old behaviour is the right one.
+    # The newest fix that could have been stored: one stamped far ahead is
+    # dropped by insert_positions, and counted here it would make a day-old
+    # backlog look live.
+    horizon = time.time() + FIX_FUTURE_TOLERANCE_S
+    newest = max((p["fix_time"] for p in positions if p["fix_time"] <= horizon), default=0.0)
+    deferred = bool(stored) and (time.time() - newest) > GPS_FINISH_HORN_MAX_LATE_S and track_active(cfg)
+    if stored and not deferred:
         try:
             # Only the trackers in this push. A boat cannot finish on another
             # boat's fix, and this runs in the request thread.
@@ -1174,10 +1270,15 @@ def ingest_forwarded_positions(payload: Any) -> Dict[str, Any]:
                 only_devices={str(p.get("unique_id")) for p in positions if p.get("unique_id")})
         except Exception:
             finishes = 0
-    with TRACK_MONITOR_LOCK:
-        TRACK_MONITOR_STATE["last_forward_at"] = time.time()
-        TRACK_MONITOR_STATE["forward_count"] = int(TRACK_MONITOR_STATE.get("forward_count") or 0) + len(positions)
-    return {"received": len(positions), "stored": stored, "finishes": finishes}
+    if not from_gateway:
+        # The relay's counters, which Settings reads to say whether Traccar's
+        # forwarder is working. The gateway has its own, above: counted here,
+        # its traffic would hide a relay that had stopped pushing.
+        with TRACK_MONITOR_LOCK:
+            TRACK_MONITOR_STATE["last_forward_at"] = time.time()
+            TRACK_MONITOR_STATE["forward_count"] = int(TRACK_MONITOR_STATE.get("forward_count") or 0) + len(positions)
+    return {"received": len(positions), "stored": stored, "finishes": finishes,
+            "ignored": ignored, "deferred": deferred}
 
 
 # ---------------------------------------------------------------------------
@@ -1311,7 +1412,18 @@ def backfill_positions(cfg: Optional[Dict[str, Any]] = None, now: Optional[float
         return 0, None
     now = now if now is not None else time.time()
     latest = _latest_fix_times() if since is None else dict(since)
-    boat_of = _device_boat_map()
+    # Traccar has never heard of a gateway tracker, so there is nothing to ask it
+    # for. Leaving them in cost a device-list request on every poll for as long
+    # as one of them was quiet, and on satellite they are quiet for ten minutes
+    # at a time.
+    from_gateway = gateway_tracker_ids()
+    boat_of = {uid: boat for uid, boat in _device_boat_map().items() if uid not in from_gateway}
+    # A trial tracker is on no boat, and would be left with every hole the
+    # boat's own tracker has filled: a comparison that marks it down for an
+    # outage of this app. The value only has to be true here.
+    for uid in recent_trial_tracker_ids():
+        if uid not in from_gateway and not boat_of.get(uid):
+            boat_of[uid] = -1
     # (unique_id, from, to): the look forward from each track's end...
     windows: List[Tuple[str, float, float]] = [
         (uid, max(latest[uid] + 0.001, now - BACKFILL_MAX_HOURS * 3600), now)
@@ -2186,6 +2298,148 @@ def adopt_tracker(unique_id: str, name: str = "", boat_id: Optional[int] = None)
     return True, f"Tracker '{label or unique_id}' added from Traccar." + note
 
 
+# ---------------------------------------------------------------------------
+# Trackers that report through the gateway rather than through Traccar
+# ---------------------------------------------------------------------------
+def gateway_tracker_ids() -> set:
+    """The unique ids enrolled as gateway trackers. Empty on any database error:
+    a push that cannot be checked is not stored."""
+    try:
+        with get_db() as db:
+            rows = db.execute("SELECT unique_id FROM trackers WHERE source = ? AND active = 1",
+                              (TRACKER_SOURCE_GATEWAY,)).fetchall()
+    except sqlite3.OperationalError:
+        return set()
+    return {str(r["unique_id"]) for r in rows}
+
+
+# How often one unenrolled tracker's "last heard" is written. It pushes every few
+# seconds when racing, and each write is to the race database.
+GATEWAY_SEEN_WRITE_INTERVAL_S = 60.0
+GATEWAY_SEEN_MAX = 200           # a ceiling on a table a stranger's token could fill
+GATEWAY_SEEN_ID_MAX = 64
+_GATEWAY_SEEN_WRITTEN: Dict[str, float] = {}
+_GATEWAY_SEEN_LOCK = threading.Lock()
+
+
+def note_gateway_seen(seen: Dict[str, str]) -> None:
+    """Remember trackers the gateway has pushed that are not enrolled here.
+
+    Their fixes are not stored, so this is all that is kept: enough to offer
+    each one on the Trackers page. Never raises -- it runs inside a push.
+    """
+    if not seen:
+        return
+    now = time.time()
+    due: Dict[str, str] = {}
+    with _GATEWAY_SEEN_LOCK:
+        for uid, name in seen.items():
+            uid = str(uid or "").strip()
+            # Not cut to fit: the id is what a push is matched on, and a
+            # tracker enrolled under a shortened one would never match.
+            if not uid or len(uid) > GATEWAY_SEEN_ID_MAX:
+                continue
+            if now - _GATEWAY_SEEN_WRITTEN.get(uid, 0.0) < GATEWAY_SEEN_WRITE_INTERVAL_S:
+                continue
+            _GATEWAY_SEEN_WRITTEN[uid] = now
+            due[uid] = str(name or "")[:80]
+        if len(_GATEWAY_SEEN_WRITTEN) > 4 * GATEWAY_SEEN_MAX:
+            _GATEWAY_SEEN_WRITTEN.clear()
+    if not due:
+        return
+    try:
+        with get_db() as db:
+            for uid, name in due.items():
+                known = db.execute("SELECT 1 FROM gateway_seen_trackers WHERE unique_id = ?", (uid,)).fetchone()
+                if not known:
+                    # Full: the one heard longest ago makes room. Refusing the
+                    # new one instead would let a list of strangers shut out
+                    # the club's next tracker for good.
+                    count = db.execute("SELECT COUNT(*) AS n FROM gateway_seen_trackers").fetchone()["n"]
+                    if count >= GATEWAY_SEEN_MAX:
+                        db.execute(
+                            "DELETE FROM gateway_seen_trackers WHERE unique_id IN (SELECT unique_id FROM"
+                            " gateway_seen_trackers ORDER BY last_seen_at ASC, unique_id ASC LIMIT ?)",
+                            (count - GATEWAY_SEEN_MAX + 1,))
+                db.execute(
+                    "INSERT INTO gateway_seen_trackers (unique_id, name, last_seen_at) VALUES (?, ?, ?) "
+                    "ON CONFLICT(unique_id) DO UPDATE SET name = excluded.name, last_seen_at = excluded.last_seen_at",
+                    (uid, name, now))
+            db.commit()
+    except sqlite3.Error:
+        pass
+
+
+def unregistered_gateway_trackers(limit: int = 50) -> List[Dict[str, Any]]:
+    """Trackers the gateway is pushing that are not enrolled as gateway trackers.
+
+    Most recently heard first. One already set up here through Traccar is listed
+    too, marked ``via_traccar``: the gateway used to feed Traccar, so the club's
+    first units are in that state, and adding one from this list moves it over
+    with its boat and its history.
+    """
+    try:
+        with get_db() as db:
+            rows = db.execute(
+                "SELECT s.unique_id, s.name, s.last_seen_at, t.source AS source, t.label AS label,"
+                " t.boat_id AS boat_id, t.unique_id AS known"
+                " FROM gateway_seen_trackers s LEFT JOIN trackers t ON t.unique_id = s.unique_id"
+                " ORDER BY s.last_seen_at DESC").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    now = time.time()
+    out: List[Dict[str, Any]] = []
+    for r in rows:
+        if r["known"] and r["source"] == TRACKER_SOURCE_GATEWAY:
+            continue
+        age = max(0.0, now - float(r["last_seen_at"])) if r["last_seen_at"] else None
+        out.append({"unique_id": r["unique_id"], "name": r["name"] or "",
+                    "via_traccar": bool(r["known"]), "label": r["label"] or "",
+                    "boat_id": r["boat_id"],
+                    "age": age, "age_text": _fmt_age(age), "rag": _rag(age)})
+    return out[:limit]
+
+
+def add_gateway_tracker(unique_id: str, name: str = "", boat_id: Optional[int] = None) -> Tuple[bool, str]:
+    """Enrol a tracker the gateway has been heard pushing. Returns (ok, message).
+
+    Only one the gateway has actually pushed can be added, for the reason
+    adopt_tracker gives: a tracker that has never arrived cannot be tracked, and
+    a list cannot be mistyped. Nothing is asked of Traccar.
+
+    A tracker already set up here through Traccar is moved over rather than
+    duplicated. It keeps its label and its boat unless new ones are given, and
+    its stored fixes are untouched; the Traccar device is left where it is.
+    """
+    unique_id = str(unique_id or "").strip()
+    if not unique_id:
+        return False, "No tracker specified."
+    init_db()
+    with get_db() as db:
+        seen = db.execute("SELECT name FROM gateway_seen_trackers WHERE unique_id = ?", (unique_id,)).fetchone()
+        existing = db.execute("SELECT label, boat_id, source FROM trackers WHERE unique_id = ?",
+                              (unique_id,)).fetchone()
+    if not seen:
+        return False, f"The gateway has not sent anything from '{unique_id}'."
+    if existing and existing["source"] == TRACKER_SOURCE_GATEWAY:
+        return False, f"'{unique_id}' is already a gateway tracker."
+    label = name or (existing["label"] if existing else "") or seen["name"] or ""
+    boat = boat_id if boat_id else (existing["boat_id"] if existing else None)
+    displaced = upsert_tracker(unique_id, label=label, boat_id=boat, traccar_device_id="")
+    with get_db() as db:
+        db.execute("UPDATE trackers SET source = ? WHERE unique_id = ?", (TRACKER_SOURCE_GATEWAY, unique_id))
+        db.execute("DELETE FROM gateway_seen_trackers WHERE unique_id = ?", (unique_id,))
+        db.commit()
+    note = ""
+    if existing:
+        note = " It was set up through Traccar and now reports through the gateway instead."
+    if displaced:
+        note += (" A boat carries one tracker, so " + ", ".join(displaced)
+                 + (" was" if len(displaced) == 1 else " were")
+                 + " unassigned; past fixes keep the boat they were recorded against.")
+    return True, f"Tracker '{label or unique_id}' added from the gateway." + note
+
+
 def remove_tracker(unique_id: str) -> Tuple[bool, str]:
     """Remove a tracker: delete it from Traccar (if linked) and drop the app record.
     Position history is kept — a boat's past track stays with the boat."""
@@ -2289,6 +2543,217 @@ def tracker_assigned_for_entry(entry: Any) -> Optional[str]:
     except (KeyError, IndexError, TypeError):
         boat_id = None
     return tracker_for_boat(boat_id)
+
+
+# ---------------------------------------------------------------------------
+# A trial tracker: a second device aboard, compared and otherwise ignored
+# ---------------------------------------------------------------------------
+# A boat carries one tracker, and everything that reads a boat's track reads
+# every fix stamped with that boat. So a new tracker cannot be tried out by
+# assigning it: that takes the boat away from the proven one, and makes the
+# untried one the track finishes are detected from. A trial tracker is named on
+# the entry instead. It stays unassigned, so its fixes are stamped with no boat
+# and reach nothing -- no chart, no leaderboard, no finish -- and only the
+# comparison below reads them, by device.
+#
+# One trap is left for whoever assigns that tracker to a boat afterwards:
+# upsert_tracker gives a newly assigned device's unattributed fixes to its boat,
+# and the trial's fixes are unattributed.
+TRIAL_MAX_BRACKET_S = 60.0     # how far apart the boat's own fixes may be and still be compared against
+
+
+def _race_loaner_ids(race_id: int) -> set:
+    """Devices that are some entry's own tracker for this race, by the retired
+    per-entry override. Such a device has no boat either, but it is not spare."""
+    try:
+        with get_db() as db:
+            rows = db.execute("SELECT tracker_unique_id AS u FROM entries WHERE race_id = ?"
+                              " AND tracker_unique_id IS NOT NULL AND tracker_unique_id != ''",
+                              (int(race_id),)).fetchall()
+    except sqlite3.OperationalError:
+        return set()
+    return {str(r["u"]).strip() for r in rows}
+
+
+def trial_tracker_candidates(race_id: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Trackers that could ride as a trial: set up here, on no boat, and not
+    already some entry's tracker in this race."""
+    taken = _race_loaner_ids(race_id) if race_id else set()
+    return [t for t in list_trackers()
+            if not t.get("boat_id") and t.get("active", 1) and t.get("unique_id") not in taken]
+
+
+def recent_trial_tracker_ids(days: float = 3.0) -> set:
+    """Trial trackers named on races started in the last few days."""
+    since = datetime.fromtimestamp(time.time() - days * 86400.0).isoformat(timespec="seconds")
+    try:
+        with get_db() as db:
+            rows = db.execute(
+                "SELECT DISTINCT e.trial_tracker_unique_id AS u FROM entries e JOIN races r ON r.id = e.race_id"
+                " WHERE e.trial_tracker_unique_id IS NOT NULL AND e.trial_tracker_unique_id != ''"
+                " AND r.start_time >= ?", (since,)).fetchall()
+    except sqlite3.OperationalError:
+        return set()
+    return {str(r["u"]) for r in rows}
+
+
+def set_entry_trial_tracker(race_id: int, entry_id: int, unique_id: str) -> Tuple[bool, str]:
+    """Name (or with "" clear) the trial tracker aboard an entry. Returns (ok, message)."""
+    unique_id = str(unique_id or "").strip()
+    init_db()
+    with get_db() as db:
+        entry = db.execute("SELECT id FROM entries WHERE id = ? AND race_id = ?",
+                           (int(entry_id), int(race_id))).fetchone()
+        if not entry:
+            return False, "That entry is not in this race."
+        if unique_id:
+            tracker = db.execute("SELECT boat_id FROM trackers WHERE unique_id = ?", (unique_id,)).fetchone()
+            if not tracker:
+                return False, f"'{unique_id}' is not set up on the Trackers page."
+            if tracker["boat_id"]:
+                return False, (f"'{unique_id}' is assigned to a boat, so its positions already count as that "
+                               "boat's track. Unassign it on the Trackers page to use it as a trial.")
+            if unique_id in _race_loaner_ids(race_id):
+                return False, (f"'{unique_id}' is already an entry's own tracker in this race, so there "
+                               "would be nothing to compare it with.")
+            # One device is aboard one boat.
+            db.execute("UPDATE entries SET trial_tracker_unique_id = NULL"
+                       " WHERE race_id = ? AND trial_tracker_unique_id = ? AND id != ?",
+                       (int(race_id), unique_id, int(entry_id)))
+        db.execute("UPDATE entries SET trial_tracker_unique_id = ? WHERE id = ?",
+                   (unique_id or None, int(entry_id)))
+        db.commit()
+    return True, ("Trial tracker set." if unique_id else "Trial tracker removed.")
+
+
+def _median(values: List[float]) -> Optional[float]:
+    if not values:
+        return None
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    return ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2.0
+
+
+def _percentile(values: List[float], pct: float) -> Optional[float]:
+    """Nearest-rank percentile: a value that was actually measured."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, max(0, int(math.ceil(pct / 100.0 * len(ordered))) - 1))]
+
+
+def track_summary(fixes: List[Dict[str, Any]],
+                  window: Optional[Tuple[float, float]] = None) -> Dict[str, Any]:
+    """How much of a track there is: fix count, usual spacing, longest silence.
+
+    Given the ``window`` it should cover, the silence before its first fix and
+    after its last count too. Without them a tracker that died half an hour in
+    shows no gap at all, only fewer fixes.
+    """
+    times = [f["t"] for f in fixes]
+    gaps = [b - a for a, b in zip(times, times[1:]) if b > a]
+    silences = list(gaps)
+    if window and times:
+        silences += [max(0.0, times[0] - window[0]), max(0.0, window[1] - times[-1])]
+    elif window:
+        silences = [max(0.0, window[1] - window[0])]
+    return {"fixes": len(fixes),
+            "first": times[0] if times else None,
+            "last": times[-1] if times else None,
+            "interval_s": _median(gaps),
+            "longest_gap_s": max(silences) if silences else None}
+
+
+def track_separation_m(reference: List[Dict[str, Any]], other: List[Dict[str, Any]],
+                       max_bracket_s: float = TRIAL_MAX_BRACKET_S) -> List[float]:
+    """Metres between two trackers aboard one boat, at each of ``other``'s fixes.
+
+    The two do not fix at the same instants, so the reference is taken on the
+    straight line between its fixes either side. That is only honest while those
+    two are close together in time: across a longer silence the boat may have
+    tacked, and the straight line would be charged to the tracker being judged.
+    So a fix is compared only where the reference fixes bracketing it are within
+    ``max_bracket_s``. Even then a few metres of every figure is the straight
+    line, not either tracker.
+    """
+    out: List[float] = []
+    if len(reference) < 2:
+        return out
+    i = 0
+    for f in other:
+        t = f["t"]
+        while i + 1 < len(reference) and reference[i + 1]["t"] < t:
+            i += 1
+        a, b = reference[i], reference[min(i + 1, len(reference) - 1)]
+        if not (a["t"] <= t <= b["t"]) or (b["t"] - a["t"]) > max_bracket_s:
+            continue
+        k = 0.0 if b["t"] == a["t"] else (t - a["t"]) / (b["t"] - a["t"])
+        lat = a["lat"] + k * (b["lat"] - a["lat"])
+        lon = a["lon"] + k * (b["lon"] - a["lon"])
+        out.append(haversine_nm(lat, lon, f["lat"], f["lon"]) * 1852.0)
+    return out
+
+
+def _median_delay_s(column: str, value: Any, since_ts: float, until_ts: float) -> Optional[float]:
+    """The usual time from a fix being taken to its being stored here."""
+    if column not in ("unique_id", "boat_id"):
+        return None
+    try:
+        with get_track_db() as db:
+            rows = db.execute(
+                f"SELECT server_time - fix_time AS d FROM track_positions"
+                f" WHERE {column} = ? AND fix_time >= ? AND fix_time <= ?", (value, since_ts, until_ts)).fetchall()
+    except sqlite3.OperationalError:
+        return None
+    return _median([float(r["d"]) for r in rows if r["d"] is not None])
+
+
+def trial_tracker_comparison(race: Any) -> Dict[str, Any]:
+    """Each entry's trial tracker set against the boat's own, over the race.
+
+    Returns ``{"window": (start, end) or None, "rows": [...]}``, one row per
+    entry, trial or not, so the page can offer every boat.
+    """
+    from core.races import get_entries
+    window = race_track_window(race)
+    entries = get_entries(int(race["id"]))
+    boats = get_boats_by_id([e["boat_id"] for e in entries])
+    rows: List[Dict[str, Any]] = []
+    for e in entries:
+        boat = boats.get(e["boat_id"]) or {}
+        trial = str(row_get(e, "trial_tracker_unique_id", "") or "").strip()
+        row: Dict[str, Any] = {
+            "entry_id": e["id"],
+            "boat_name": row_get(boat, "boat_name", "") or f"Entry {e['id']}",
+            "sail_no": row_get(boat, "sail_no", "") or "",
+            "own_tracker": tracker_assigned_for_entry(e) or "",
+            "trial_tracker": trial,
+            "own": None, "trial": None, "separation": None,
+        }
+        if trial and window:
+            start, end = window
+            if e["status"] == "RACING":
+                # An open race's window ends at the newest fix from the boats'
+                # own trackers. If this boat's own has died, that would cut the
+                # trial's track off at the same moment and call them equal.
+                newest = _latest_fix_for("unique_id", trial)
+                if newest and newest["t"] > end:
+                    end = min(newest["t"], time.time())
+            own_fixes = positions_for_entry_since(e, start, end)
+            trial_fixes = positions_since(trial, start, end)
+            loaner = _entry_loaner(e)
+            if loaner:
+                own_delay = _median_delay_s("unique_id", loaner, start, end)
+            else:
+                own_delay = _median_delay_s("boat_id", int(e["boat_id"]), start, end) if e["boat_id"] else None
+            row["own"] = {**track_summary(own_fixes, (start, end)), "delay_s": own_delay}
+            row["trial"] = {**track_summary(trial_fixes, (start, end)),
+                            "delay_s": _median_delay_s("unique_id", trial, start, end)}
+            apart = track_separation_m(own_fixes, trial_fixes)
+            row["separation"] = {"compared": len(apart), "median_m": _median(apart),
+                                 "p95_m": _percentile(apart, 95), "max_m": max(apart) if apart else None}
+        rows.append(row)
+    return {"window": window, "rows": rows}
 
 
 # ---------------------------------------------------------------------------
@@ -4560,8 +5025,14 @@ def track_background_loop() -> None:
                 # Snapshot how far each track had got BEFORE this poll stores the
                 # latest fixes, so a gap is still visible to the back-fill below.
                 since = _latest_fix_times()
-                positions, error, source = collect_positions(cfg)
-                if positions:
+                if cfg["sim_enabled"] or traccar_configured(cfg):
+                    positions, error, source = collect_positions(cfg)
+                else:
+                    # Push only: there is nothing to ask, and the fixes are
+                    # stored as they arrive. The status is read further down,
+                    # after the finishes have been looked for.
+                    positions, error, source = [], None, "push"
+                if positions and source != "push":
                     insert_positions(positions, retention_days=cfg["retention_days"])
                 # Recover anything missed while the app was down or offline: the
                 # live poll only ever returns each device's latest fix, so a gap
@@ -4583,6 +5054,16 @@ def track_background_loop() -> None:
                     run_race_position_polling(cfg)
                 except Exception:
                     pass
+                if source == "push":
+                    # Report what has arrived, so the status does not read "no
+                    # trackers" over a reporting fleet. Last, and on its own:
+                    # in this mode the pass above is the only thing that finds
+                    # a finish in a late batch, and a status line must not be
+                    # able to cost it.
+                    try:
+                        positions = pushed_positions_for_status()
+                    except Exception:
+                        positions = []
                 status = _build_status(positions, error, source, cfg)
             else:
                 status = _build_status([], None, "none", cfg)
@@ -4610,6 +5091,21 @@ def track_background_loop() -> None:
         time.sleep(max(2, min(60, int(sleep_seconds))))
 
 
+def pushed_positions_for_status() -> List[Dict[str, Any]]:
+    """The newest stored fix of each tracker set up here, shaped as a poll's
+    reply, for a status built without a poll."""
+    out: List[Dict[str, Any]] = []
+    for t in list_trackers():
+        # One index seek each. latest_positions() reads the whole index, which
+        # is what v1.015 took off the poll; this runs on every one.
+        fix = _latest_fix_for("unique_id", str(t["unique_id"]))
+        if fix:
+            out.append({"unique_id": str(t["unique_id"]), "name": t.get("label") or "",
+                        "lat": fix["lat"], "lon": fix["lon"], "speed_kn": fix["speed_kn"],
+                        "fix_time": fix["t"]})
+    return out
+
+
 def track_runtime_status() -> Dict[str, Any]:
     """Return the latest poller status for the settings block and the API."""
     with TRACK_MONITOR_LOCK:
@@ -4634,7 +5130,29 @@ def track_runtime_status() -> Dict[str, Any]:
         status["last_forward_at"] = last_forward_at
         status["last_forward_age"] = round(max(0.0, time.time() - last_forward_at), 1)
     status["push_text"] = push_status_text(bool(cfg["ingest_secret"]), forward_count, last_forward_at)
+    with TRACK_MONITOR_LOCK:
+        last_gateway_at = TRACK_MONITOR_STATE.get("last_gateway_at")
+        gateway_count = int(TRACK_MONITOR_STATE.get("gateway_count") or 0)
+    status["gateway_configured"] = bool(cfg.get("gateway_ingest_secret"))
+    status["gateway_text"] = gateway_status_text(
+        bool(cfg.get("gateway_ingest_secret")),
+        cfg.get("gateway_ingest_secret") == cfg.get("ingest_secret"), gateway_count, last_gateway_at)
     return status
+
+
+def gateway_status_text(configured: bool, same_as_relay: bool, count: int,
+                        last_at: Optional[float] = None) -> str:
+    """One line on whether the tracker gateway is pushing fixes to this app.
+    Empty when no gateway token is set: most clubs have no gateway."""
+    if not configured:
+        return ""
+    if same_as_relay:
+        return ("Gateway: its token is the same as the push ingest token, so it is being treated "
+                "as the relay. Give the gateway a token of its own.")
+    if last_at is None:
+        return "Gateway: token set, nothing received since the app started."
+    fixes = "1 fix" if count == 1 else f"{count:,} fixes"
+    return f"Gateway: {fixes} stored since the app started, last heard {_fmt_age(max(0.0, time.time() - last_at))}."
 
 
 def push_status_text(configured: bool, forward_count: int, last_forward_at: Optional[float] = None) -> str:

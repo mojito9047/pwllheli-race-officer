@@ -11,6 +11,7 @@ from routes import app_module
 
 _app = app_module()
 app = _app.app
+add_gateway_tracker = _app.add_gateway_tracker
 adopt_tracker = _app.adopt_tracker
 command_templates_for = _app.command_templates_for
 current_user_is_admin = _app.current_user_is_admin
@@ -23,6 +24,7 @@ tracker_models_by_unique_id = _app.tracker_models_by_unique_id
 tracker_protocols = _app.tracker_protocols
 TRACKER_PROTOCOL_FAMILIES = _app.TRACKER_PROTOCOL_FAMILIES
 upsert_tracker_type = _app.upsert_tracker_type
+unregistered_gateway_trackers = _app.unregistered_gateway_trackers
 unregistered_traccar_devices = _app.unregistered_traccar_devices
 appstate = _app.appstate
 audit = _app.audit
@@ -40,6 +42,10 @@ render_template = _app.render_template
 request = _app.request
 search_boats = _app.search_boats
 get_boat = _app.get_boat
+get_race = _app.get_race
+set_entry_trial_tracker = _app.set_entry_trial_tracker
+trial_tracker_candidates = _app.trial_tracker_candidates
+trial_tracker_comparison = _app.trial_tracker_comparison
 track_runtime_status = _app.track_runtime_status
 tracker_report_status = _app.tracker_report_status
 upsert_tracker = _app.upsert_tracker
@@ -54,6 +60,8 @@ def trackers_page():
     # typing its IMEI. Empty (and harmless) when Traccar is not configured.
     available, available_error = unregistered_traccar_devices()
     registered = list_trackers()
+    # The same, for trackers the club's own gateway is pushing.
+    gateway_devices = unregistered_gateway_trackers()
     # What model each one is, resolved in a single pass: the type table and the
     # last-seen protocol are each read once rather than per row.
     models = tracker_models_by_unique_id(
@@ -83,6 +91,7 @@ def trackers_page():
         can_send_commands=current_user_is_admin(),
         available_devices=available,
         available_error=available_error,
+        gateway_devices=gateway_devices,
         track_boats=search_boats(limit=400),
         track_status=track_runtime_status(),
         report_status=tracker_report_status(),
@@ -118,6 +127,51 @@ def trackers_adopt():
         audit("tracker adopted", unique_id)
     flash(message, "success" if ok else "error")
     return redirect(url_for("trackers_page"))
+
+
+@app.route("/trackers/add-gateway", methods=["POST"])
+@app.route("/admin/trackers/add-gateway", methods=["POST"])
+def trackers_add_gateway():
+    """Enrol a tracker the club's gateway has been heard pushing."""
+    unique_id = request.form.get("unique_id", "").strip()
+    name = request.form.get("label", "").strip()
+    boat_id = request.form.get("boat_id", type=int)
+    ok, message = add_gateway_tracker(unique_id, name=name, boat_id=boat_id)
+    if ok:
+        audit("gateway tracker added", unique_id)
+    flash(message, "success" if ok else "error")
+    return redirect(url_for("trackers_page"))
+
+
+@app.route("/race/<int:race_id>/tracker-trial")
+@app.route("/admin/race/<int:race_id>/tracker-trial")
+def race_tracker_trial(race_id: int):
+    """A second tracker aboard a boat, set against the boat's own over the race."""
+    race = get_race(race_id)
+    if not race:
+        flash("Race not found.", "error")
+        return redirect(url_for("trackers_page"))
+    return render_template(
+        "tracker_trial.html",
+        race=race,
+        comparison=trial_tracker_comparison(race),
+        candidates=trial_tracker_candidates(race_id),
+        tracker_models=tracker_models_by_unique_id(),
+    )
+
+
+@app.route("/race/<int:race_id>/tracker-trial", methods=["POST"])
+@app.route("/admin/race/<int:race_id>/tracker-trial", methods=["POST"])
+def race_tracker_trial_set(race_id: int):
+    """Name or clear the trial tracker aboard one entry."""
+    entry_id = request.form.get("entry_id", type=int)
+    unique_id = request.form.get("unique_id", "").strip()
+    ok, message = set_entry_trial_tracker(race_id, entry_id or 0, unique_id)
+    if ok:
+        audit("trial tracker set" if unique_id else "trial tracker removed",
+              f"race {race_id} entry {entry_id}: {unique_id}")
+    flash(message, "success" if ok else "error")
+    return redirect(url_for("race_tracker_trial", race_id=race_id))
 
 
 @app.route("/trackers/save", methods=["POST"])

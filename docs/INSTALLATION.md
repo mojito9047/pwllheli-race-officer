@@ -139,6 +139,7 @@ GPS tracking is normally configured in **Settings → GPS tracking**, but these 
 - `RO_HOLOGRAM_ENABLED` — set to `1` to show each tracker's SIM state and network on the Trackers page (default off).
 - `RO_HOLOGRAM_API_KEY` — Hologram REST API key. Hologram keys cannot be scoped, so limit the key by limiting its owner: make a separate Hologram user with the **Editor** role rather than using an owner or admin login. Editor is confirmed sufficient — it reads SIM state, usage, plan pricing and the account balance.
 - `RO_HOLOGRAM_ORG_ID` — Hologram organisation to query. Only needed when the key's owner belongs to more than one.
+- `RO_TRACK_GATEWAY_INGEST_SECRET` — a second token for the same endpoint, for a club whose own trackers report through a tracker gateway. It must differ from `RO_TRACK_INGEST_SECRET`; positions sent with it are kept only for trackers added as gateway trackers. See [`TRACKING.md`](TRACKING.md).
 - `RO_TRACK_INGEST_SECRET` — shared secret for Traccar's position forwarder to POST fixes to `/api/track/ingest`. Must match `forward.header` on the relay; without it the endpoint stays closed and positions arrive only on the poll.
 
 ### On-the-water command page (optional)

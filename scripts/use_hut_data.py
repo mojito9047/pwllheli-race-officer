@@ -44,6 +44,7 @@ SECRETS = (
     "ptz_password",
     "assistant_api_key",
     "track_ingest_secret",
+    "track_gateway_ingest_secret",
     "traccar_api_token",
 )
 

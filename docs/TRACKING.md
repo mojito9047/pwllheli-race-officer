@@ -686,6 +686,62 @@ drains a phone battery quickly at race-day reporting rates, and it needs a mobil
 same places the trackers do. `scripts/simulate_trackers.py` speaks the same protocol, which is
 how a simulated fleet can be sailed through the real relay.
 
+## Trackers that report through a gateway
+
+The club's own trackers do not go through Traccar. Their gateway pushes each position
+straight to `/api/track/ingest`, the endpoint Traccar's forwarder uses, under a token of
+its own: **Settings → GPS tracking → Tracker gateway token**. A club with no gateway
+leaves it blank and nothing on this page changes.
+
+The gateway's token is held to tighter rules than the relay's, because it sits on a
+server the club does not run:
+
+- **Only trackers added as gateway trackers are stored.** Anything else pushed under the
+  token is counted and dropped, so the token cannot write a track for another boat's
+  tracker. The reply reports them as `ignored`.
+- **The token must differ from the Push ingest token.** Set to the same value it is
+  treated as the relay's, and the status box in Settings says so.
+- **A list of strangers is bounded.** Up to 200 trackers that are not added are
+  remembered, the one heard longest ago making room for a new one.
+- **A fix with no readable time is refused.** The relay's is called "now", which suits a
+  fix forwarded as it is decoded. The gateway sends hours of saved track at once, and one
+  fix stamped "now" would be the boat's newest position, in the wrong place.
+
+**Adding one.** Switch the tracker on. Once the gateway has pushed something from it, it
+appears on the Trackers page under **Trackers heard through the gateway**. Pick the boat
+and choose **Add**. Positions sent before that are not kept. A tracker already set up
+here through Traccar is offered as **Move to gateway**: it keeps its boat, its label and
+its stored track.
+
+**A late batch.** A tracker back in signal sends what it saved, hundreds or thousands of
+fixes at a time. A push whose newest fix is more than five minutes old is stored and
+nothing more; the background worker looks for finishes on its next pass. A push that
+ends in a live fix is looked at there and then, so the horn still sounds on the fix that
+crossed the line. The worker now runs for a club with a token and no Traccar.
+
+The status box in Settings gains a **Gateway:** line once the token is set, counting what
+has been stored since the app started.
+
+### Trying a tracker beside another
+
+A new tracker should ride beside a proven one before it is relied on, and a boat carries
+one tracker (below). So it is not assigned to the boat. On the race page, under *Position
+on the water*, **Trial trackers** names a second tracker aboard an entry. It must be set
+up on the Trackers page and assigned to no boat.
+
+Its positions are stored against no boat, so they are not on the race chart or the
+leaderboard and cannot finish the boat. The tracker itself still shows, under its own
+id, on the Trackers and dashboard maps. A tracker that is already an entry's own for the
+race cannot be its trial. The page sets the two side by side over the race:
+how many fixes each sent, the usual spacing, the longest silence (the time before a
+tracker's first fix and after its last included), the usual delay from a
+fix being taken to its arriving, and how far apart the two were. *Apart* is measured at
+each of the trial tracker's fixes, against the straight line between the boat's own fixes
+either side, and only where those were within a minute of each other.
+
+Assigning that tracker to a boat later gives the boat its unattributed positions, the
+trial's included. Do that only when the trial is done with.
+
 ## One boat, one tracker
 
 A boat carries one tracker, and from **v1.002** the app holds you to it:

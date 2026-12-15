@@ -513,11 +513,16 @@
       <input form="settingsSaveForm" type="password" name="track_ingest_secret" value="{{ config.track_ingest_secret }}" placeholder="shared secret" autocomplete="off">
       <span class="small muted">Optional. Set the same value in the relay's <code>forward.header</code> so Traccar pushes each fix to this app the moment it arrives, instead of waiting for the next poll. Leave blank to poll only.</span>
     </label>
+    <label>Tracker gateway token
+      <input form="settingsSaveForm" type="password" name="track_gateway_ingest_secret" value="{{ config.track_gateway_ingest_secret }}" placeholder="a different secret" autocomplete="off">
+      <span class="small muted">Only for a club whose own trackers report through a tracker gateway. It must differ from the push ingest token. Positions sent with it are kept only for trackers added from “Trackers heard through the gateway” on the Trackers page.</span>
+    </label>
   </div>
   <div class="status-box {{ 'ok' if track_status.ok else 'warn' }} small-top">
     <strong>GPS tracking:</strong> <span id="trackSettingsStatus">{{ track_status.message }}</span>
     {% if track_status.devices %}<br><span class="small">{{ track_status.devices|length }} tracker(s) reporting{% if track_status.sim %} (simulated){% endif %}.</span>{% endif %}
     {% if track_status.push_text %}<br><span class="small">{{ track_status.push_text }}</span>{% endif %}
+    {% if track_status.gateway_text %}<br><span class="small">{{ track_status.gateway_text }}</span>{% endif %}
     <br><span class="small muted">Assign trackers to boats and add/remove trackers on the <a href="{{ url_for('trackers_page') }}">Trackers</a> page.</span>
   </div>
 

@@ -1,0 +1,59 @@
+{# Copyright © 2026 CapeNet Ltd. MIT licence; see LICENSE. #}
+{% extends "base.html" %}
+{% block title %}Trial trackers - {{ club_brand.app_name }}{% endblock %}
+{% macro secs(v) %}{% if v is none %}—{% elif v < 120 %}{{ '%.0f'|format(v) }} s{% elif v < 7200 %}{{ '%.0f'|format(v / 60) }} min{% else %}{{ '%.1f'|format(v / 3600) }} h{% endif %}{% endmacro %}
+{% macro metres(v) %}{% if v is none %}—{% else %}{{ '%.0f'|format(v) }} m{% endif %}{% endmacro %}
+{% block content %}
+<section class="card">
+  <div class="section-head">
+    <div>
+      <h2>Trial trackers</h2>
+      <p class="muted"><a href="{{ url_for('race_detail', race_id=race.id) }}">{{ race.name or ('Race ' ~ race.id) }}</a>. A trial tracker rides beside the boat's own and is only compared with it here. It is not on the race chart or the leaderboard and cannot finish the boat. It does show, under its own id, on the Trackers and dashboard maps.</p>
+    </div>
+  </div>
+  {% if not comparison.window %}
+  <div class="status-box warn">This race has no start time yet, so there is nothing to compare over.</div>
+  {% endif %}
+  {% if not candidates %}
+  <p class="muted small">No tracker is free to use. A trial tracker must be set up on the <a href="{{ url_for('trackers_page') }}">Trackers</a> page and not assigned to a boat.</p>
+  {% endif %}
+  <table class="compact" id="trialTable">
+    <thead>
+      <tr><th>Boat</th><th>Tracker</th><th>Fixes</th><th>Usual spacing</th><th>Longest gap</th><th>Usual delay</th><th>Apart (median)</th><th>Apart (95%)</th><th>Apart (most)</th></tr>
+    </thead>
+    <tbody>
+      {% for r in comparison.rows %}
+      <tr>
+        <td rowspan="2"><strong>{{ r.boat_name }}</strong>{% if r.sail_no %} <span class="muted small">{{ r.sail_no }}</span>{% endif %}</td>
+        <td class="small">Own: {% if r.own_tracker %}<code>{{ r.own_tracker }}</code> <span class="muted">{{ tracker_models.get(r.own_tracker, '') }}</span>{% else %}<span class="muted">none</span>{% endif %}</td>
+        {% if r.own %}
+        <td>{{ r.own.fixes }}</td><td>{{ secs(r.own.interval_s) }}</td><td>{{ secs(r.own.longest_gap_s) }}</td><td>{{ secs(r.own.delay_s) }}</td>
+        <td rowspan="2">{{ metres(r.separation.median_m) }}{% if r.separation.compared %} <span class="muted small">of {{ r.separation.compared }}</span>{% endif %}</td>
+        <td rowspan="2">{{ metres(r.separation.p95_m) }}</td>
+        <td rowspan="2">{{ metres(r.separation.max_m) }}</td>
+        {% else %}<td colspan="7" rowspan="2" class="muted small">{{ 'No trial tracker aboard.' if not r.trial_tracker else '—' }}</td>{% endif %}
+      </tr>
+      <tr>
+        <td class="small">
+          <form method="post" action="{{ url_for('race_tracker_trial_set', race_id=race.id) }}" class="inline">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="entry_id" value="{{ r.entry_id }}">
+            Trial:
+            <select name="unique_id" aria-label="Trial tracker for {{ r.boat_name }}">
+              <option value="">— none —</option>
+              {% if r.trial_tracker and r.trial_tracker not in candidates|map(attribute='unique_id')|list %}<option value="{{ r.trial_tracker }}" selected>{{ r.trial_tracker }}</option>{% endif %}
+              {% for t in candidates %}<option value="{{ t.unique_id }}" {% if t.unique_id == r.trial_tracker %}selected{% endif %}>{{ t.label or t.unique_id }}{% if t.label %} ({{ t.unique_id }}){% endif %}</option>{% endfor %}
+            </select>
+            <button type="submit" class="button small secondary">Set</button>
+          </form>
+        </td>
+        {% if r.trial %}
+        <td>{{ r.trial.fixes }}</td><td>{{ secs(r.trial.interval_s) }}</td><td>{{ secs(r.trial.longest_gap_s) }}</td><td>{{ secs(r.trial.delay_s) }}</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">Figures cover the race from the warning signal to its end. <strong>Apart</strong> is the distance between the two trackers at each of the trial tracker's fixes, taken only where the boat's own fixes either side were within a minute of each other; a few metres of it is the straight line drawn between those two fixes. <strong>Longest gap</strong> counts the time before a tracker's first fix and after its last. <strong>Usual delay</strong> is from a fix being taken to its arriving here.</p>
+</section>
+{% endblock %}

@@ -245,7 +245,7 @@
       {% if gps_tracking_enabled %}
       <details open class="gps-fleet-details" id="raceFleet" data-race-id="{{ race.id }}">
         <summary>Position on the water (GPS)</summary>
-        <p class="small muted">Every boat entered in the race, ordered by how far round the course it is — this is the order <strong>on the water</strong>, not corrected for handicap. Tracked boats also appear on the course chart above; the list refreshes every few seconds. <a href="{{ url_for('trackers_page') }}">Assign trackers</a>.
+        <p class="small muted">Every boat entered in the race, ordered by how far round the course it is — this is the order <strong>on the water</strong>, not corrected for handicap. Tracked boats also appear on the course chart above; the list refreshes every few seconds. <a href="{{ url_for('trackers_page') }}">Assign trackers</a>. <a href="{{ url_for('race_tracker_trial', race_id=race.id) }}">Trial trackers</a>.
           <button type="button" class="help-link" data-help="gpsFleetHelp" aria-label="About the sailing-to arrows">?</button></p>
         <dialog id="gpsFleetHelp" class="help-dialog">
           <form method="dialog" class="dialog-close-row"><button class="small secondary">Close</button></form>

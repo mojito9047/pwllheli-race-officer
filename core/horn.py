@@ -74,6 +74,9 @@ DEFAULT_HARDWARE_CONFIG = {
     # Shared secret for Traccar's position forwarder (see core.track ingest).
     # Empty disables the push endpoint entirely — the poller is then the only source.
     "track_ingest_secret": os.environ.get("RO_TRACK_INGEST_SECRET", "").strip(),
+    # The same endpoint, for the club's own tracker gateway. A token of its own,
+    # held to the trackers enrolled as gateway trackers (see core.track ingest).
+    "track_gateway_ingest_secret": os.environ.get("RO_TRACK_GATEWAY_INGEST_SECRET", "").strip(),
     # The optional model behind the on-the-water command page. With no key the
     # app falls back to its own grammar, which is a working state rather than a
     # failure: that is what runs the racing when the hut can reach nothing.
@@ -221,6 +224,7 @@ def save_hardware_config(settings: Dict[str, Any]) -> str:
         "server_public_base_url": normalise_public_base_url(settings.get("server_public_base_url")),
         "track_enabled": bool_to_text(text_to_bool(settings.get("track_enabled"), False)),
         "track_ingest_secret": str(settings.get("track_ingest_secret", "") or "").strip(),
+        "track_gateway_ingest_secret": str(settings.get("track_gateway_ingest_secret", "") or "").strip(),
         "assistant_api_key": str(settings.get("assistant_api_key", "") or "").strip(),
         "assistant_model": str(settings.get("assistant_model", "") or "").strip(),
         "assistant_base_url": str(settings.get("assistant_base_url", "") or "").strip(),
@@ -295,6 +299,7 @@ def hardware_config() -> Dict[str, Any]:
             overrides.get("server_public_base_url", cfg["server_public_base_url"]))
         cfg["track_enabled"] = text_to_bool(overrides.get("track_enabled"), bool(cfg["track_enabled"]))
         cfg["track_ingest_secret"] = str(overrides.get("track_ingest_secret", cfg["track_ingest_secret"]) or "").strip()
+        cfg["track_gateway_ingest_secret"] = str(overrides.get("track_gateway_ingest_secret", cfg["track_gateway_ingest_secret"]) or "").strip()
         cfg["traccar_base_url"] = overrides.get("traccar_base_url", cfg["traccar_base_url"]).strip()
         cfg["traccar_token"] = overrides.get("traccar_token", cfg["traccar_token"]).strip()
         cfg["track_poll_seconds"] = int_in_range(overrides.get("track_poll_seconds"), int(cfg["track_poll_seconds"]), 2, 60)

@@ -42,6 +42,7 @@ ingest_forwarded_positions = _app.ingest_forwarded_positions
 track_config = _app.track_config
 tracker_report_status = _app.tracker_report_status
 tracker_markers = _app.tracker_markers
+unregistered_gateway_trackers = _app.unregistered_gateway_trackers
 unregistered_traccar_devices = _app.unregistered_traccar_devices
 list_trackers = _app.list_trackers
 latest_positions = _app.latest_positions
@@ -203,16 +204,23 @@ def api_track_ingest():
     """
     cfg = track_config()
     secret = cfg.get("ingest_secret") or ""
-    if not secret:
+    gateway_secret = cfg.get("gateway_ingest_secret") or ""
+    if not secret and not gateway_secret:
         return jsonify({"ok": False, "message": "Position ingest is not configured."}), 503
-    supplied = request.headers.get("X-RO-Track-Token", "")
-    if not supplied or not secrets.compare_digest(str(supplied), str(secret)):
+    supplied = str(request.headers.get("X-RO-Track-Token", "") or "")
+    # Two tokens, one for each pusher. The relay's is tried first, so a gateway
+    # token set to the same value is simply the relay's: the tighter rules below
+    # apply only to a token that is the gateway's alone. Both are compared
+    # whatever the first says, so the time taken does not tell them apart.
+    is_relay = bool(secret) and secrets.compare_digest(supplied.encode(), str(secret).encode())
+    is_gateway = bool(gateway_secret) and secrets.compare_digest(supplied.encode(), str(gateway_secret).encode())
+    if not supplied or not (is_relay or is_gateway):
         return jsonify({"ok": False, "message": "Bad or missing ingest token."}), 401
     payload = request.get_json(silent=True)
     if payload is None:
         return jsonify({"ok": False, "message": "Expected a JSON body."}), 400
     try:
-        result = ingest_forwarded_positions(payload)
+        result = ingest_forwarded_positions(payload, source="" if is_relay else "gateway")
     except sqlite3.OperationalError as exc:
         # The database is busy. Waiting longer would hold one of the server's
         # request threads for every push in the queue; the relay resends a
@@ -252,7 +260,7 @@ def api_trackers_status():
         "total": len(trackers),
         # How many devices Traccar has seen that are not adopted yet, so the page
         # can say "a new tracker appeared" without a manual refresh.
-        "available": len(unregistered_traccar_devices()[0]),
+        "available": len(unregistered_traccar_devices()[0]) + len(unregistered_gateway_trackers()),
         "markers": tracker_markers(),
     })
     response.headers["Cache-Control"] = "no-store"
