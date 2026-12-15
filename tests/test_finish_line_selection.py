@@ -17,6 +17,7 @@ local variation is about 294.5 true.
 """
 from __future__ import annotations
 
+import json
 import time
 
 import pytest
@@ -139,37 +140,48 @@ class TestTheChartIsToldWhichLine:
 
 
 class TestThePage:
-    def test_the_course_tab_offers_the_choice(self, logged_in_client):
-        """For a made-up course: a fixed course comes with its own lines."""
-        race_id = make_race(None)
-        made_up(race_id)
-        html = logged_in_client.get(f"/admin/race/{race_id}").get_data(as_text=True)
-        assert 'name="finish_line_key"' in html
-        assert "ISORA" in html
+    """A made-up course's lines are chosen with its marks, in the course builder.
+    The Course & start tab shows them and never changes them: two places to change
+    the same thing was two places for them to disagree."""
 
-    def test_choosing_it_is_saved(self, logged_in_client, csrf_post):
-        """Before the gun: a race already started keeps the lines it was sailed on."""
-        race_id = make_race(None)
+    def _later(self, race_id):
         later = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(NOW + 7200))
         with ro.app.app_context():
             with ro.get_db() as db:
                 db.execute("UPDATE races SET start_time = ? WHERE id = ?", (later, race_id))
                 db.commit()
+
+    def test_the_course_tab_shows_a_made_up_courses_lines(self, logged_in_client):
+        race_id = make_race("isora_plas_heli")
+        self._later(race_id)
+        made_up(race_id)
+        html = logged_in_client.get(f"/admin/race/{race_id}").get_data(as_text=True)
+        assert 'name="finish_line_key"' not in html and 'name="start_line_key"' not in html
+        assert 'id="customFinishLine"' in html
+        assert "change them in" in html and f"/race/{race_id}/course/builder" in html
+
+    def test_saving_the_tab_leaves_them_alone(self, logged_in_client, csrf_post):
+        race_id = make_race("isora_plas_heli")
+        self._later(race_id)
         made_up(race_id)
         csrf_post(f"/race/{race_id}/update", {"name": "ISORA", "course_no": "1",
-                                              "finish_line_key": "isora_plas_heli"})
+                                              "finish_line_key": "psc", "start_line_key": "psc"})
         assert track.race_finish_line_key(race(race_id)) == "isora_plas_heli"
 
-    def test_and_can_be_set_back(self, logged_in_client, csrf_post):
-        race_id = make_race("isora_plas_heli")
-        csrf_post(f"/race/{race_id}/update", {"name": "ISORA", "course_no": "1",
-                                              "finish_line_key": "psc"})
-        assert track.race_finish_line_key(race(race_id)) == "psc"
+    def test_the_builder_is_where_they_are_chosen(self, logged_in_client, csrf_post):
+        race_id = make_race(None)
+        self._later(race_id)
+        csrf_post(f"/admin/race/{race_id}/course/builder", {
+            "finish_line_key": "isora_plas_heli",
+            "course_marks_json": json.dumps([{"mark": "1", "rounding": "port"}])})
+        assert track.race_finish_line_key(race(race_id)) == "isora_plas_heli"
 
     def test_a_junk_key_is_not_stored(self, logged_in_client, csrf_post):
         race_id = make_race(None)
-        csrf_post(f"/race/{race_id}/update", {"name": "ISORA", "course_no": "1",
-                                              "finish_line_key": "../../etc"})
+        self._later(race_id)
+        csrf_post(f"/admin/race/{race_id}/course/builder", {
+            "finish_line_key": "../../etc",
+            "course_marks_json": json.dumps([{"mark": "1", "rounding": "port"}])})
         assert track.race_finish_line_key(race(race_id)) == "psc"
 
 

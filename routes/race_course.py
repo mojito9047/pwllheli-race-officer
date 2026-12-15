@@ -27,6 +27,9 @@ get_db = _app.get_db
 get_race = _app.get_race
 json = _app.json
 latest_weather_sample = _app.latest_weather_sample
+current_wind_sample = _app.current_wind_sample
+last_wind_reading = _app.last_wind_reading
+public_wind_sample = _app.public_wind_sample
 list_polar_files = _app.list_polar_files
 race_saved_polar = _app.race_saved_polar
 redirect = _app.redirect
@@ -101,7 +104,7 @@ def manual_course_builder(race_id: int):
     current_course = with_race_line_ends(custom_course_from_race(race), race) \
         if custom_course_from_race(race) else course_for_race(race)
     weather_status = weather_runtime_status()
-    latest_wind = weather_status.get("sample") or weather_status.get("latest") or latest_weather_sample()
+    latest_wind = current_wind_sample(weather_status)
     twd = latest_wind.get("twd") if latest_wind else None
     tws = latest_wind.get("tws") if latest_wind else None
     analysis = analyse_course_with_wind(current_course, twd, tws, polar_path,

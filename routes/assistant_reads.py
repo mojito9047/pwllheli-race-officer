@@ -43,6 +43,9 @@ get_db = _app.get_db
 get_entries = _app.get_entries
 get_race = _app.get_race
 latest_weather_sample = _app.latest_weather_sample
+current_wind_sample = _app.current_wind_sample
+last_wind_reading = _app.last_wind_reading
+public_wind_sample = _app.public_wind_sample
 list_series = _app.list_series
 load_polar = _app.load_polar
 load_sail_chart = _app.load_sail_chart
@@ -129,24 +132,27 @@ def _find_boat(said: str):
 
 
 def _wind(resolved: Dict[str, Any]) -> Tuple[Optional[float], Optional[float], str]:
-    """The wind to plan with: the one named, else the instrument's latest."""
+    """The wind to plan with: the one named, else the instrument's, if current."""
     twd, tws = resolved.get("twd"), resolved.get("tws")
     said = "the wind given"
     if twd is None or tws is None:
         try:
             status = weather_runtime_status()
-            sample = status.get("sample") or status.get("latest") or latest_weather_sample()
+            sample = current_wind_sample(status)
+            last = None if sample else last_wind_reading(status)
         except Exception:
-            sample = None
+            sample = last = None
+        if not sample and last and last.get("t"):
+            # Not planned on: the station has stopped, and a course worked out on
+            # its last reading would be presented as working from the wind now.
+            said = f"the weather station, which has not answered for {_age_words(time.time() - float(last['t']))}"
         if sample and sample.get("twd") is not None:
             twd = float(twd if twd is not None else sample["twd"])
             tws = float(tws if tws is not None else (sample.get("tws") or 0.0))
-            age = (time.time() - float(sample.get("t") or 0)) if sample.get("t") else None
+            # current_wind_sample gives nothing older than WIND_STALE_S, so a
+            # station reading here is the wind now.
             if str(sample.get("source") or "") == "manual":
                 now = "the wind typed into Settings"
-            elif age is not None and age > 15 * 60:
-                # Not "the wind now": the station has stopped reporting.
-                now = f"the last wind reading, {_age_words(age)} old -- nothing newer has come in"
             else:
                 now = "the wind now"
             said = now if resolved.get("twd") is None and resolved.get("tws") is None \
@@ -611,7 +617,9 @@ def wind_history(resolved: Dict[str, Any]) -> str:
 def recommend_courses(resolved: Dict[str, Any]) -> str:
     twd, tws, whose = _wind(resolved)
     if twd is None or tws is None:
-        return "There is no wind reading to recommend a course for. Give a direction and a strength."
+        return ("There is no wind reading to recommend a course for"
+                + (f" from {whose}" if whose.startswith("the weather station") else "")
+                + ". Give a direction and a strength.")
     target = float(resolved["target_minutes"])
     path, which = polar_for(resolved.get("boat"), resolved.get("race_polar", ""))
     # Three, in the words and as cards alike. Five in the words beside three
@@ -634,7 +642,9 @@ def recommend_courses(resolved: Dict[str, Any]) -> str:
 def suggest_course(resolved: Dict[str, Any]) -> str:
     twd, tws, whose = _wind(resolved)
     if twd is None or tws is None:
-        return "There is no wind reading to design a course for. Give a direction and a strength."
+        return ("There is no wind reading to design a course for"
+                + (f" from {whose}" if whose.startswith("the weather station") else "")
+                + ". Give a direction and a strength.")
     target = float(resolved["target_minutes"])
     shape = resolved.get("shape") or "any"
     path, polar_rows, sail_chart, which = _polar_and_chart(resolved.get("boat"),

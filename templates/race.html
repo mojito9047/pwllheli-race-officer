@@ -144,19 +144,15 @@
           })();
         </script>
         {% elif finish_lines %}
+        {# A made-up course's lines are part of the course, chosen with its marks
+           in the builder. Shown here, changed only there: two places to change
+           the same thing is two places for them to disagree. #}
         <label>Start line
-          <select name="start_line_key">
-            {% for fl in finish_lines %}
-            <option value="{{ fl.key }}" {% if fl.key == race_start_line_key %}selected{% endif %}>{{ fl.name }}</option>
-            {% endfor %}
-          </select>
+          <input value="{{ race_lines.start }}" readonly class="readonly-input" id="customStartLine">
         </label>
         <label>Finish line
-          <select name="finish_line_key">
-            {% for fl in finish_lines %}
-            <option value="{{ fl.key }}" {% if fl.key == race_finish_line_key %}selected{% endif %}>{{ fl.name }}</option>
-            {% endfor %}
-          </select>
+          <input value="{{ race_lines.finish }}" readonly class="readonly-input" id="customFinishLine">
+          <span class="small muted">{% if race_started %}The lines this race was sailed on.{% else %}Part of the made up course: change them in <a href="{{ url_for('manual_course_builder', race_id=race.id, polar_file=selected_polar) }}">Build manual course</a>.{% endif %}</span>
         </label>
         {% endif %}
       </div>

@@ -386,10 +386,11 @@
           DEFAULT_EXTENSION_M + ' m past it and a fixed point none.'}),
         el('div', {class: 'ml-usual'}, [
           usual('default_start', 'Usual start line',
-                'Races start here unless their Course & start tab picks another line. ' +
-                'Courses are measured from its seaward mark.'),
+                'Races start here unless their course names another line: a fixed course in ' +
+                'courses.json, a made-up one in Build manual course.'),
           usual('default_finish', 'Usual finish line',
-                'Races finish here unless their Course & start tab picks another line.')]),
+                'Races finish here unless their course names another line. Every course runs from ' +
+                'the centre of its start line to the centre of its finish line.')]),
         el('div', {class: 'ml-devices'}, [
           field('Camera', deviceSelect(line, 'camera', data.cameras, 'No camera here')),
           field('Weather station', deviceSelect(line, 'weather_station', data.weather_stations, 'No weather station here')),

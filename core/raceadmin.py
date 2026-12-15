@@ -393,10 +393,11 @@ def update_race_settings(db: sqlite3.Connection, race: sqlite3.Row, settings: Ra
     is_custom = bool(custom_course_from_race(race))
     if is_custom:
         course_no = int(race["course_no"])
-        if _race_has_started(race):
-            # Sailed already: its lines stay as they were, whatever else is saved.
-            start_line_key = str(row_get(race, "start_line_key", "") or "")
-            finish_line_key = str(row_get(race, "finish_line_key", "") or "")
+        # A made-up course's lines are chosen with it in the course builder
+        # (set_custom_course); the Course & start tab shows them and never
+        # changes them, so saving it leaves them as they are.
+        start_line_key = str(row_get(race, "start_line_key", "") or "")
+        finish_line_key = str(row_get(race, "finish_line_key", "") or "")
     else:
         course_no = settings.course_no
         if course_no not in appstate.COURSE_BY_NO:

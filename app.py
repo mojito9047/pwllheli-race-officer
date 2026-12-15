@@ -303,6 +303,12 @@ from core.weather_store import (
     weather_samples_between,
     insert_weather_sample,
     latest_weather_sample,
+    current_wind_sample,
+    last_wind_reading,
+    public_wind_sample,
+    WIND_STALE_S,
+    wind_sample_age_s,
+    stale_wind_message,
     manual_weather_sample,
     start_weather_background_poller,
     weather_history,
@@ -3056,7 +3062,7 @@ def public_competitor_home_context(mobile_view: bool = False) -> Dict[str, Any]:
         races = []
         race_list_title = "Races"
     weather_status = weather_runtime_status()
-    latest_wind = weather_status.get("sample") or weather_status.get("latest") or latest_weather_sample()
+    latest_wind = current_wind_sample(weather_status)
     video_status = video_runtime_status()
     race_cards = [public_race_card(r, int(current_race["id"]) if current_race else None) for r in races]
     current_card = next((card for card in race_cards if card.get("is_current")), None)
@@ -3723,7 +3729,7 @@ def competitor_race_context(race: sqlite3.Row, mobile_view: bool = False,
     selected_polar = request.args.get("polar_file") or race_saved_polar(race, polar_files)
     polar_path = resolve_polar_path(selected_polar)
     weather_status = weather_runtime_status()
-    latest_wind = weather_status.get("sample") or weather_status.get("latest") or latest_weather_sample()
+    latest_wind = current_wind_sample(weather_status)
     twd = latest_wind.get("twd") if latest_wind else None
     tws = latest_wind.get("tws") if latest_wind else None
     racing_count = sum(1 for e in entries if e["status"] == "RACING")

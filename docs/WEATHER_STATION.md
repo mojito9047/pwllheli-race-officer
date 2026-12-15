@@ -43,6 +43,34 @@ Stored samples are used for:
 - The **record of conditions** on a finished race: once every boat has stopped racing, the public race page's Chart and Course analysis tabs switch from live wind to the **average TWD and TWS between the warning signal and the last boat finishing**. Direction is averaged circularly, so a wind oscillating either side of north averages to north rather than to south.
 - The **wind gauge on the replay chart**, which shows the wind as it was at whatever moment the playback is showing rather than the wind now.
 
+## When the station stops answering
+
+A reading is the wind **now** for five minutes after it was taken. The station is
+polled every few seconds, so five minutes without a reading is a station that has
+stopped answering, not a gap between polls. After that every page, analysis and
+reply treats it as **no wind**:
+
+- The gauges read `—°` / `— kt`, and the status line says *No live wind reading:
+  the weather station last answered at 03:15 on 23 Oct*.
+- The course recommender, the race sheet's leg analysis, the course builder and the
+  live leaderboard have no wind to work from, so they leave the wind-derived figures
+  blank rather than work them out on old wind.
+- The Virtual Race Officer says the station has not answered and asks for a direction
+  and strength. Asked what the wind is, it still gives the last reading and says how
+  old it is.
+
+Wind typed in under **Manual input** always counts as current: someone chose it.
+
+Until v1.022 nothing checked the age. The newest stored reading was the wind now
+however old it was, and because old samples are only trimmed when a new one arrives,
+a station that stopped left its last reading standing for ever — the public gauge
+once showed a six-day-old reading as live.
+
+`/api/weather/current` and `/api/weather/history` give `current` as the wind now or
+`null`, and add `stale`, `age_s` (seconds since the last reading) and
+`last_reading_iso`. A sample's `source` is `"station"` or `"manual"`; it used to be
+the station's LAN address.
+
 ## How long samples are kept
 
 Ambient samples are pruned after 24 hours, but any sample falling within **an hour either side of a race** is kept indefinitely. The wind a race was sailed in is part of that race's record: the two uses above both read it back long after the day it blew, one of them potentially years later. Trimming everything to the last day would leave every race older than yesterday with a wind gauge and no wind to put in it.

@@ -3876,8 +3876,9 @@ def race_leaderboard_series(race_id: int, start_ts: float, end_ts: float,
     # yardstick once it is over; while it is on, the wind now is all there is.
     twd = tws = None
     try:
-        from core.weather_store import latest_weather_sample
-        sample = latest_weather_sample()
+        # The wind now, never a reading the station gave before it stopped.
+        from core.weather_store import current_wind_sample
+        sample = current_wind_sample()
         if sample:
             twd, tws = sample.get("twd"), sample.get("tws")
     except Exception:

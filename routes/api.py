@@ -30,6 +30,9 @@ int_in_range = _app.int_in_range
 json = _app.json
 jsonify = _app.jsonify
 latest_weather_sample = _app.latest_weather_sample
+current_wind_sample = _app.current_wind_sample
+last_wind_reading = _app.last_wind_reading
+public_wind_sample = _app.public_wind_sample
 leg_analysis_json = _app.leg_analysis_json
 parse_float = _app.parse_float
 power_history = _app.power_history
@@ -61,17 +64,39 @@ DASHBOARD_TRACKER_MAX_AGE_S = 3600
 weather_runtime_status = _app.weather_runtime_status
 
 
+def _wind_now_fields(status):
+    """`current` is the wind now or null -- never an old reading passed off as
+    current. `last_reading_iso` and `age_s` say when the station last answered,
+    and `stale` that it has stopped. Sources are named, not addressed: the
+    station's is its LAN URL."""
+    last = last_wind_reading(status)
+    current = current_wind_sample(status)
+    return {
+        "current": public_wind_sample(current),
+        "stale": bool(last) and current is None,
+        "age_s": _app.wind_sample_age_s(last),
+        "last_reading_iso": (last or {}).get("iso"),
+    }
+
+
+def _wind_message(status):
+    """The status line: says the station has stopped, whichever path read it."""
+    last = last_wind_reading(status)
+    if last and current_wind_sample(status) is None:
+        return _app.stale_wind_message(last)
+    return status.get("message")
+
+
 @app.route("/api/weather/current")
 def api_weather_current():
     """Return the latest hut wind sample as JSON."""
     force = request.args.get("force") in ("1", "true", "yes")
     status = fetch_weather_station_sample(force=True) if force else weather_runtime_status()
-    latest = status.get("sample") or status.get("latest") or latest_weather_sample()
     return jsonify({
         "ok": bool(status.get("ok")),
         "enabled": status.get("enabled"),
-        "message": status.get("message"),
-        "current": latest,
+        "message": _wind_message(status),
+        **_wind_now_fields(status),
         "config": {"source": weather_config().get("weather_source"), "enabled": weather_config().get("weather_enabled"), "poll_seconds": weather_config().get("weather_poll_seconds"), "manual_twd": weather_config().get("weather_manual_twd"), "manual_tws": weather_config().get("weather_manual_tws")},
     })
 
@@ -81,15 +106,14 @@ def api_weather_history():
     """Return recent hut wind history for browser charts."""
     minutes = request.args.get("minutes", 10, type=int)
     status = weather_runtime_status()
-    latest = status.get("sample") or status.get("latest") or latest_weather_sample()
     return jsonify({
         "ok": True,
         "enabled": weather_config().get("weather_enabled"),
-        "message": status.get("message"),
+        "message": _wind_message(status),
         "server_now": time.time(),
         "minutes": int_in_range(minutes, 10, 1, 360),
-        "current": latest,
-        "samples": weather_history(minutes),
+        **_wind_now_fields(status),
+        "samples": [public_wind_sample(s) for s in weather_history(minutes)],
     })
 
 
@@ -315,7 +339,7 @@ def api_course_leg_analysis(course_no: int):
     tws = request.args.get("tws", type=float)
     if use_live:
         status = weather_runtime_status()
-        latest_wind = status.get("sample") or status.get("latest") or latest_weather_sample()
+        latest_wind = current_wind_sample(status)
         if latest_wind:
             if latest_wind.get("twd") is not None:
                 twd = float(latest_wind["twd"])
@@ -354,7 +378,7 @@ def api_custom_leg_analysis():
     tws = parse_float(payload.get("tws"))
     if use_live:
         status = weather_runtime_status()
-        latest_wind = status.get("sample") or status.get("latest") or latest_weather_sample()
+        latest_wind = current_wind_sample(status)
         if latest_wind:
             if latest_wind.get("twd") is not None:
                 twd = float(latest_wind["twd"])

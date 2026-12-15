@@ -30,6 +30,9 @@ get_race = _app.get_race
 horn_connection_status = _app.horn_connection_status
 init_db = _app.init_db
 latest_weather_sample = _app.latest_weather_sample
+current_wind_sample = _app.current_wind_sample
+last_wind_reading = _app.last_wind_reading
+public_wind_sample = _app.public_wind_sample
 offsite_dashboard_status = _app.offsite_dashboard_status
 low_battery_trackers = _app.low_battery_trackers
 hologram_sim_warnings = _app.hologram_sim_warnings
@@ -75,7 +78,7 @@ def index():
     init_db()
     race_status = dashboard_current_race_status()
     weather_status = weather_runtime_status()
-    latest_wind = weather_status.get("sample") or weather_status.get("latest") or latest_weather_sample()
+    latest_wind = current_wind_sample(weather_status)
     return render_template(
         "index.html",
         current_race_status=race_status,
@@ -142,7 +145,7 @@ def recommend():
     if race and request.method == "GET" and "use_live_wind" not in request.args:
         use_live_wind = True
     weather_status = weather_runtime_status()
-    latest_wind = weather_status.get("sample") or weather_status.get("latest") or latest_weather_sample()
+    latest_wind = current_wind_sample(weather_status)
     twd = parse_float(request_prefer_form("twd"))
     tws = parse_float(request_prefer_form("tws", "12.0")) or 12.0
     if use_live_wind and latest_wind:

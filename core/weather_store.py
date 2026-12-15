@@ -183,6 +183,87 @@ def latest_weather_sample() -> Optional[Dict[str, Any]]:
     return {"t": row["sample_time"], "iso": row["sample_iso"], "twd": row["twd"], "tws": row["tws_kt"], "gust": row["gust_kt"], "source": row["source"]}
 
 
+# How old the newest reading may be and still be given as the wind now. The
+# station is polled every few seconds, so five minutes without a reading is a
+# station that has stopped answering, not a gap between polls. Until v1.022
+# nothing checked: the newest row was the wind now however old it was, and the
+# 24-hour purge only runs when a new sample arrives, so a station that stopped
+# left its last reading standing for ever -- the public gauge showed a six-day-old
+# 341 deg / 8.9 kt as live, and the course recommender, the leg analysis and the
+# Virtual Race Officer would all have worked from it on a race day.
+WIND_STALE_S = 5 * 60
+
+
+def wind_sample_age_s(sample: Optional[Dict[str, Any]], now: Optional[float] = None) -> Optional[float]:
+    """Seconds since the reading was taken, or None if it carries no time."""
+    if not sample or sample.get("t") in (None, ""):
+        return None
+    try:
+        return max(0.0, (time.time() if now is None else now) - float(sample["t"]))
+    except (TypeError, ValueError):
+        return None
+
+
+def wind_sample_is_current(sample: Optional[Dict[str, Any]], now: Optional[float] = None) -> bool:
+    """Whether the reading can be given as the wind now.
+
+    Wind typed into Settings is current by definition: someone chose it. A
+    station reading is current for WIND_STALE_S after it was taken.
+    """
+    if not sample:
+        return False
+    if str(sample.get("source") or "") == "manual":
+        return True
+    age = wind_sample_age_s(sample, now)
+    return age is not None and age <= WIND_STALE_S
+
+
+def last_wind_reading(status: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    """The newest reading whatever its age -- for saying when it was taken.
+
+    Never use this as the wind now; that is current_wind_sample.
+    """
+    status = status or {}
+    return status.get("sample") or status.get("latest") or latest_weather_sample()
+
+
+def current_wind_sample(status: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    """The wind now, or None when nothing current is being read.
+
+    Every page, analysis and reply that wants "the wind" asks this, so none of
+    them can pass an old reading off as the wind now.
+    """
+    sample = last_wind_reading(status)
+    return sample if wind_sample_is_current(sample) else None
+
+
+def stale_wind_message(sample: Optional[Dict[str, Any]], now: Optional[float] = None) -> str:
+    """What to show in place of the wind when the station has stopped answering."""
+    if not sample or sample.get("t") in (None, ""):
+        return "No live wind reading."
+    try:
+        taken = datetime.fromtimestamp(float(sample["t"]))
+    except (TypeError, ValueError, OSError):
+        return "No live wind reading."
+    today = datetime.fromtimestamp(time.time() if now is None else now).date()
+    when = taken.strftime("%H:%M") if taken.date() == today \
+        else f"{taken.strftime('%H:%M')} on {taken.day} {taken.strftime('%b')}"
+    return f"No live wind reading: the weather station last answered at {when}."
+
+
+def public_wind_sample(sample: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """A reading as the JSON APIs give it: the source named, not addressed.
+
+    A station sample's source is the URL it was read from -- the station's LAN
+    address -- which has no business in a public reply.
+    """
+    if not sample:
+        return None
+    out = dict(sample)
+    out["source"] = "manual" if str(sample.get("source") or "") == "manual" else "station"
+    return out
+
+
 def weather_history(minutes: int = 10) -> List[Dict[str, Any]]:
     """Return recent wind samples for charts and live course analysis."""
     cfg = weather_config()
@@ -257,7 +338,9 @@ def weather_runtime_status() -> Dict[str, Any]:
     cfg = weather_config()
     latest = latest_weather_sample()
     if cfg.get("weather_source") == "manual":
-        return {
+        # Manual with nothing typed in falls back to the station's stored
+        # readings (latest_weather_sample), so the age check applies here too.
+        return _without_stale_wind({
             "ok": bool(latest),
             "enabled": False,
             "source": "manual",
@@ -265,7 +348,7 @@ def weather_runtime_status() -> Dict[str, Any]:
             "sample": latest,
             "latest": latest,
             "background_started": bool(WEATHER_POLLER_STATE.get("started")),
-        }
+        })
     with WEATHER_POLLER_LOCK:
         status = dict(WEATHER_POLLER_STATE.get("last_status") or {})
         last_poll_at = WEATHER_POLLER_STATE.get("last_poll_at")
@@ -279,6 +362,20 @@ def weather_runtime_status() -> Dict[str, Any]:
         status["last_poll_at"] = last_poll_at
     status["background_started"] = started
     status["source"] = "station"
+    return _without_stale_wind(status)
+
+
+def _without_stale_wind(status: Dict[str, Any]) -> Dict[str, Any]:
+    """The wind now or nothing: an old reading is kept only as `latest`, for
+    saying when the station last answered, and the message says so."""
+    if status.get("sample") and not wind_sample_is_current(status["sample"]):
+        status.pop("sample", None)
+    newest = status.get("sample") or status.get("latest")
+    status["age_s"] = wind_sample_age_s(newest)
+    status["stale"] = bool(newest) and not wind_sample_is_current(newest)
+    if status["stale"]:
+        status["ok"] = False
+        status["message"] = stale_wind_message(newest)
     return status
 
 

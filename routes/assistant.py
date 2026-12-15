@@ -103,6 +103,9 @@ get_race = _app.get_race
 init_db = _app.init_db
 jsonify = _app.jsonify
 latest_weather_sample = _app.latest_weather_sample
+current_wind_sample = _app.current_wind_sample
+last_wind_reading = _app.last_wind_reading
+public_wind_sample = _app.public_wind_sample
 dt_display = _app.dt_display
 parse_dt = _app.parse_dt
 race_first_start_time = _app.race_first_start_time
@@ -417,9 +420,9 @@ def _working_race(actor: str = ""):
     return get_current_competitor_race()
 
 
-# A reading older than this is not "the wind now". The instrument samples every
-# few seconds; a quarter of an hour without one is a station that has stopped.
-WIND_STALE_S = 15 * 60
+# A reading older than this is not "the wind now" -- the same figure every page
+# uses (core/weather_store.py), so the VRO and the gauge cannot disagree.
+WIND_STALE_S = _app.WIND_STALE_S
 
 
 def _wind_reading():
@@ -431,7 +434,7 @@ def _wind_reading():
     """
     try:
         status = weather_runtime_status()
-        wind = status.get("sample") or status.get("latest") or latest_weather_sample()
+        wind = last_wind_reading(status)
         if not wind or wind.get("twd") is None:
             return None
         taken = float(wind.get("t") or 0)
@@ -443,10 +446,14 @@ def _wind_reading():
 
 
 def _wind_now():
-    """The wind the club's own instrument is reading, or None. (twd, tws)."""
+    """The wind the club's own instrument is reading now, or None. (twd, tws).
+
+    None once the newest reading is older than WIND_STALE_S: course times worked
+    out on the wind of last week are not the app's working, they are a guess.
+    """
     try:
         status = weather_runtime_status()
-        wind = status.get("sample") or status.get("latest") or latest_weather_sample()
+        wind = current_wind_sample(status)
         if not wind or wind.get("twd") is None:
             return None
         return float(wind["twd"]), float(wind.get("tws") or 0.0)
@@ -877,8 +884,15 @@ def _facts(race) -> list:
                 facts.append(f"Wind now: {said}.")
             facts.extend(_wind_trend())
         else:
-            facts.append("The club's wind instrument is not reading, so nothing about the wind, "
-                         "course lengths or timings can be worked out.")
+            reading = _wind_reading() or {}
+            if reading.get("age_s"):
+                facts.append(f"The wind instrument has not answered for {_plain_age(reading['age_s'])}: "
+                             f"its last reading was {round(reading['twd'])} degrees true at "
+                             f"{round(reading['tws'], 1)} knots. The wind now is NOT known, so no course "
+                             "time has been worked out. Say so, and offer to work from a wind they give.")
+            else:
+                facts.append("The club's wind instrument is not reading, so nothing about the wind, "
+                             "course lengths or timings can be worked out.")
 
     def the_race():
         if race is None:
@@ -1148,7 +1162,7 @@ def _suggested_course(target_minutes: float):
     """
     try:
         status = weather_runtime_status()
-        wind = status.get("sample") or status.get("latest") or latest_weather_sample()
+        wind = current_wind_sample(status)
         if not wind or wind.get("twd") is None:
             return None
         twd = float(wind["twd"])

@@ -274,11 +274,14 @@ class TestEachRaceHasItsOwnStartLine:
                 course_no=int(race(rid)["course_no"])), actor="test")
         assert race(rid)["start_line_key"] == "isora_plas_heli"
 
-    def test_the_race_sheet_offers_it_for_a_made_up_course(self, client, logged_in_client):
+    def test_the_race_sheet_shows_a_made_up_courses_start_line(self, client, logged_in_client):
+        """Shown, not offered: it is changed in the course builder, with the marks."""
         rid = make_race(minutes_ago=-60)
-        made_up(rid, ["7", "O"])
+        made_up(rid, ["7", "O"], start_line_key="isora_plas_heli")
         page = logged_in_client.get(f"/admin/race/{rid}").get_data(as_text=True)
-        assert 'name="start_line_key"' in page
+        assert 'name="start_line_key"' not in page
+        assert 'id="customStartLine"' in page
+        assert lines.line_by_key("isora_plas_heli")["name"] in page
 
 
 class TestTheMarksAndLinesPage:
@@ -411,7 +414,9 @@ def test_the_usual_line_choices_say_what_they_do():
     app-wide full-width input rule stretched them into ovals."""
     root = Path(__file__).resolve().parent.parent
     js = (root / "static" / "marks_editor.js").read_text(encoding="utf-8")
-    assert "unless their Course & start tab picks another line" in js
+    assert "unless their course names another line" in js
+    # Lines come with the course now, not from the Course & start tab.
+    assert "Course & start tab picks" not in js
     assert "class: 'checkbox-card'" in js
     css = (root / "static" / "style.css").read_text(encoding="utf-8")
     assert '.ml-line-form .checkbox-card input[type="radio"] { width: auto;' in css

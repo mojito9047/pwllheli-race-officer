@@ -81,6 +81,9 @@ io = _app.io
 is_pursuit_race = _app.is_pursuit_race
 json = _app.json
 latest_weather_sample = _app.latest_weather_sample
+current_wind_sample = _app.current_wind_sample
+last_wind_reading = _app.last_wind_reading
+public_wind_sample = _app.public_wind_sample
 list_polar_files = _app.list_polar_files
 list_series = _app.list_series
 normalise_start_time_value = _app.normalise_start_time_value
@@ -203,7 +206,7 @@ def race_detail(race_id: int):
     selected_polar = request.args.get("polar_file") or race_saved_polar(race, polar_files)
     polar_path = resolve_polar_path(selected_polar)
     weather_status = weather_runtime_status()
-    latest_wind = weather_status.get("sample") or weather_status.get("latest") or latest_weather_sample()
+    latest_wind = current_wind_sample(weather_status)
     twd = latest_wind.get("twd") if latest_wind else None
     tws = latest_wind.get("tws") if latest_wind else None
     # Measured from this race's own start line, which need not be the usual one.
@@ -229,6 +232,10 @@ def race_detail(race_id: int):
     delete_summary = race_delete_summary(race, entries, get_events(race_id, limit=100000), video_maps["clips"])
     _start_dt = race_first_start_dt(race)
     _has_started = bool(_start_dt and _app.datetime.now() >= _start_dt)
+    race_lines = {"start": (lines.race_start_line(race) or {}).get("name", ""),
+                  "finish": (lines.race_finish_line(race) or {}).get("name", "")}
+    race_started = bool(race["start_time"]) and \
+        str(race["start_time"]) <= datetime.now().isoformat(timespec="seconds")
     return render_template(
         "race.html", race=race, course=course, courses=appstate.COURSES, entries=entries, results=results, dual_results=dual_results,
         legs=legs, course_analysis=course_analysis, start_finish=appstate.START_FINISH, events=events, boats=boats, entry_boats=entry_boats, fleets=fleets,
@@ -245,10 +252,11 @@ def race_detail(race_id: int):
         fixed_course_lines=fixed_course_line_names(),
         # Once started, a race shows the lines it was sailed on, which saving
         # will not change -- even where they are not its course's own.
-        sailed_lines=({"start": (lines.race_start_line(race) or {}).get("name", ""),
-                       "finish": (lines.race_finish_line(race) or {}).get("name", "")}
-                      if race["start_time"] and str(race["start_time"]) <= datetime.now().isoformat(timespec="seconds")
-                      else None),
+        sailed_lines=(race_lines if race_started else None),
+        # The race's own lines, started or not: a made-up course shows them
+        # read-only (they are changed in the course builder, with its marks).
+        race_lines=race_lines,
+        race_started=race_started,
         # A line with no camera gets no clips (core.lines); the sheet says why
         # rather than leaving "clip pending" for ever.
         no_start_camera=lines.no_camera_reason(race, "start"),
