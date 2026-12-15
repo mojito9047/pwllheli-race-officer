@@ -20,8 +20,10 @@ OUT = SRC / f"{TOP_FOLDER}.zip"
 # simulated race app beside them. They are worked examples for setting the app up
 # somewhere else, kept in the repository; a club's installation has its own files in
 # data/, and nothing in that folder belongs on a hut PC.
+# plans holds working plans for development still to be done. They are kept in the
+# repository for whoever does the work, and describe things a club does not have yet.
 EXCLUDE_DIRS = {".venv", ".claude", "runtime", "__pycache__", ".pytest_cache", ".git", "video_clips", "odm_frames",
-                "HutData", "club_configs"}
+                "HutData", "club_configs", "plans"}
 # scripts/ is developer tooling -- PDF builders, screenshot capture, one-off
 # analysis -- and does not ship. With one exception: scripts/replay3d is the 3D
 # replay renderer, and a render machine is built from a release ZIP like

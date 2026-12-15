@@ -263,6 +263,18 @@ class TestOtherClubsDoNotShip:
         assert (_ROOT / "club_configs" / "liverpool_yc" / "marks.json").is_file()
 
 
+class TestDevelopmentPlansDoNotShip:
+    """plans/ is tracked, for whoever does the work it describes. A plan is not
+    documentation for an install: it describes what the app does not do yet."""
+
+    def test_the_folder_is_excluded(self):
+        assert "plans" in _rules()["EXCLUDE_DIRS"]
+
+    def test_the_folder_is_where_the_rule_expects(self):
+        """A renamed folder would leave the rule matching nothing, silently."""
+        assert (_ROOT / "plans" / "isora-tracker-integration.md").is_file()
+
+
 class TestTheClubHandoutsDoNotShip:
     """docs/ ships, but three files in it are papers for the club rather than
     documentation for an install: the costs document, its printable copy, and

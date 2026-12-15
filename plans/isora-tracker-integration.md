@@ -1,0 +1,278 @@
+# Integrating the ISORA tracker into Race Officer: plan
+
+15 December 2026. Investigation only: nothing in either project was changed, run
+or contacted. `T:` is `Projects\ISORA Tracker`, `RO:` is this repository.
+
+Work is tagged **[TRACKER]** (firmware, gateway, dock: the "ISORA tracker design"
+chat) or **[RO]** (this repository's chat). Neither chat edits the other's
+repository. The interface contract in section 3 is what they share.
+
+How it was checked: five readers mapped the code, three designs were merged, and
+two reviewers checked the merged plan against the code. Their corrections are
+folded in. Not inspected: the live home gateway configuration, the live relay
+Caddyfile, and anything at sea or on satellite.
+
+## 1. What exists today
+
+- **Tracker.** Two prototypes, firmware 0.10 in the repository (unit 1 was last
+  recorded on 0.8), never at sea (`T:docs/STATUS.md:5`). It sends positions, its
+  own start, mark and finish claims, status and identity. It fetches a course
+  (marks, lines, one start time, an end time) on phone signal only.
+- **Gateway.** Stores everything, forwards positions only. It already posts to
+  RO's `POST /api/track/ingest` with `protocol: "isora"`
+  (`T:server/isora_gateway/forward.py:217`). Claims, status, charger log,
+  commands and courses stay on its command line and a one-password page on the
+  home network.
+- **No tenancy.** Every fix is queued for every sink
+  (`T:server/isora_gateway/store.py:357-360`). Devices and sinks are read from
+  one file at start-up. The course number is one global 16-bit value.
+- **Race Officer.** Stores pushed fixes and works out finishes itself as
+  proposals. It has no start-crossing model, stores no rounding times, and does
+  not know `isora` as a tracker family (`RO:core/track.py:158-163`). Commands
+  and enrolment go through Traccar.
+- **Dock.** Designed and simulated, not built. It reads the gateway's database
+  and configuration on the same machine.
+- **`course from-api`** on the gateway would fail on RO's real reply (virtual
+  START point, warning time instead of start time, no line ends).
+
+## 2. Target architecture
+
+    tracker --UDP, key per unit--> GATEWAY (one, shared, run by the operator)
+    Race Officer --HTTPS out, club token--> gateway club API  /club/v1/...
+    (phase 1 only: gateway --HTTPS--> RO /api/track/ingest, which exists)
+
+**One shared gateway, not one per club.** A tracker's host, port, unit number and
+key can be set only at its console inside the sealed case
+(`T:docs/COMMANDS.md:25,37`). With a gateway per club, lending a tracker means
+opening the case. With one gateway it is a database row. A gateway per club still
+works and stays the fallback, on the same contract.
+
+**Race Officer always calls out.** The hut is outbound-only, the relay gives the
+hut 5 s to answer and replaces a busy reply with a holding page
+(`RO:deploy/live_stream/Caddyfile:278,287-292`, repository copy). So from phase 2
+RO pulls positions, claims and status over one long-poll. A second club then
+needs no public address, no relay and no Traccar. The existing push is used in
+phase 1 only because it works today.
+
+**Tenancy, all in the gateway.** RO stays single-club: one gateway address and
+one token in Settings.
+
+| Item | Rule |
+|---|---|
+| Club | Name, token (stored hashed), installation id of its RO copy |
+| Unit ownership | Each unit belongs to one club. A dated loan gives another club its positions, status, identify and course rights for that period |
+| Routing | A fix goes to the club holding the unit at the fix's own time, so late satellite data lands correctly after a loan ends |
+| Course numbers | The gateway allocates them and maps each to club, race and start group. RO never chooses one: every club's race ids start at 1 |
+| Isolation | Every call resolves the token to a club. A unit the caller does not hold answers "not found" |
+| Operator only | Keys, adding units, raw console commands, firmware offers |
+| Default course | Never applied to a club's units, enforced in code |
+
+**The club API is a separate process** from the UDP listener, on its own database
+connection, as the command line, page and dock already are. It only writes rows
+the gateway picks up at the next datagram, so "the tracker speaks first" and
+"standard library only" both hold.
+
+## 3. Interface contract, version 1
+
+HTTPS, JSON, UTC times with `Z`, `Authorization: Bearer <club token>`, a
+non-default User-Agent. Readers ignore unknown fields. The contract document and
+example payloads live in the tracker repository; RO copies the examples as test
+fixtures.
+
+| Call | Purpose |
+|---|---|
+| `GET /` | Version, club name, limits (32 marks, 3-character codes, allowed commands) |
+| `GET /fleet` | Per unit: id, name, IMEI, SIM, firmware, last heard, link, battery, mode, network, signal, unsent count, charger, course held and course wanted, next mark, each with its age |
+| `GET /feed?after=<cursor>&wait=20` | Ordered items from an append-only table: `fix`, `claim`, `status`, `charger`, `command_result`, `course_taken`, `track_complete`. Carries a database epoch so RO notices a restored gateway |
+| `GET /fixes?unique_id&from&to` | History for back-fill |
+| `PUT /races/{race_ref}/course` | The race document. Reply per start group: course number, revision, warnings; or a refusal with reasons per field |
+| `PUT /races/{race_ref}/hold` | Start unknown (postponement, general recall): stay at race rates, claim nothing |
+| `DELETE /races/{race_ref}/course` | Race over or abandoned: units parked in standby |
+| `POST /units/{id}/identify` | `{on, for_s}`, with a capped time |
+| `POST /units/{id}/command` | One of a fixed list, with an expiry; the answer arrives on the feed |
+
+A fix item carries position, speed, heading, altitude, HDOP, satellites,
+`link` (`cell` or `sat`) and `received_at`. Battery comes from `/fleet`, not
+from fixes: today a backlog is stamped with the battery at forwarding time
+(`T:server/isora_gateway/store.py:497-499`).
+
+A claim item carries unit, `race_ref`, start group, course number and revision,
+kind (start, mark, finish), mark index and code, method, time to the
+millisecond, position, link, received time and a conflict flag.
+
+Race document, built by RO from its own race model (not the public course API):
+
+    {race_ref, installation_id, name, reason,
+     starts: [{group, start_utc, units: [unique_id...]}],
+     end_utc,
+     start_line:  {a, b},
+     finish_line: {a, b},            (ends already extended)
+     marks: [{code, lat, lon, rounding, radius_m, gate_reach_m}]}
+
+`marks` is the course as sailed now: laps and compound marks expanded, shortened
+if shortened. There is no shortening index. RO republishes whenever a hash of
+the document changes. The gateway decides between a new revision and a new
+course number: **a new number whenever a start time moves**, because the
+firmware keeps `started` and its next mark across a revision of the same number
+(`T:firmware/app/src/main.c:192-200`).
+
+## 4. What full use gives
+
+| Feature | Race officer and competitors get | Phase |
+|---|---|---|
+| Positions with link and delay | New trackers on the chart, leaderboard and replay; "by satellite, 9 min ago" instead of "stale" | 1 |
+| Health | Battery, network, firmware, unsent backlog, charger, last heard on the Trackers page; a readiness check before the start | 2 |
+| Identify | Flash a tracker's lights from the Trackers page or the race sheet | 2 |
+| Course from the race | No hand-built course; a light per boat for "holds the current course" | 3 |
+| Claims | Start, rounding and finish times to the millisecond, shown beside RO's own working. Offshore on satellite (three fixes per 10 minutes) they are the only timely source | 4 |
+| Tracker finish | A finish proposal from the claim, re-checked when the full track uploads | 5 |
+| Commands and firmware | A safe set of commands; firmware version shown, offers stay with the operator | 6 |
+| Second club | Own token, own units, loans | 7 |
+| Dock | Unattended collection sets the boat-to-tracker pairing; overdue list | 8 |
+
+## 5. Phases
+
+Each phase is tested without hardware: the gateway's tests drive real UDP from
+simulated trackers, RO has `scripts/simulate_trackers.py`, and each side gets a
+fake of the other fed from the shared example payloads.
+
+**Phase 0: checks and things that cannot wait**
+- [TRACKER] Put the trackers on a name the operator owns. They hold
+  `hanara-house.myds.me` (`T:docs/STATUS.md:765`), a dynamic-DNS name; if it
+  cannot be re-pointed, moving the gateway means opening every case.
+- [TRACKER] Replace the example firmware signing key before any unit is sealed
+  (`T:docs/STATUS.md:98`).
+- [TRACKER] Decide the `unique_id`. RO types trackers by the first eight digits
+  of a 15-digit IMEI; `ISORA17` gets no type. An IMEI changes if the modem board
+  is swapped, so the choice is IMEI or a stable serial plus a type rule in RO.
+- [TRACKER] Run the firmware's detector over RO's recorded 2026 tracks, and over
+  the same tracks thinned to satellite spacing. This gates phases 4 and 5.
+- [RO] Run RO's own detectors over the same thinned tracks.
+
+**Phase 1 (small): the new trackers appear as boats**
+- [TRACKER] Add the ingest sink for Pwllheli with a unit filter applied when a
+  fix is stored; add `link` and `receivedAt`; send a backlog in few, spaced
+  posts. Today it goes newest first with no pause
+  (`T:server/isora_gateway/store.py:495-512`).
+- [RO] Add the `isora` family and a type. A second, gateway-only ingest secret,
+  accepted only for enrolled gateway trackers; today one secret can write fixes
+  for any tracker (`RO:core/track.py:441,1119`). Add a gateway tracker by id.
+  Run the background sweep without Traccar. Skip inline finish detection for a
+  batch older than 300 s. Reject a fix with no readable time instead of
+  stamping it "now" (`RO:core/track.py:1131`).
+- [RO] A "shadow" tracker on an entry, so a prototype can ride beside the boat's
+  proven tracker. Today a boat has one tracker and assigning a second displaces
+  the first (`RO:core/track.py:1843-1851`).
+- The club can: put a prototype on a boat and compare its track with the
+  existing tracker's.
+
+**Phase 2: club API, health, identify, pull**
+- [TRACKER] The club API process: token and owned units, the append-only feed,
+  `/fleet`, `/fixes`, identify. A test that club B cannot read club A. A limit
+  on each sink's backlog and a disk alarm.
+- [RO] Gateway address and token in Settings; a gateway client worker; a store
+  for status, events and the feed cursor with its own backup section. Positions
+  pulled from the feed, the phase 1 push switched off. Trackers page columns and
+  Identify. Tracker-to-boat assignment kept as a dated history, so late fixes go
+  to the boat that carried the tracker then (today they go to whoever holds it
+  when they arrive, `RO:core/track.py:1568,1592`).
+- [RO] Publishing bound to an installation id that a restored backup does not
+  carry, so a hut backup opened on the development PC cannot re-course real
+  trackers.
+
+**Phase 3: course from the race**
+- [TRACKER] Settle and test what a revision does; `T:server/README.md:722-726`
+  contradicts the firmware. Course calls with a number allocator that can never
+  repeat a (number, revision) pair, an unchanging course history, one course per
+  start group, the hold state, a parking course, queued assignments for
+  back-to-back races, a cap on the tracking window per club. Retire
+  `course from-api`.
+- [RO] The race document builder and a hash-driven publisher: real start times
+  in UTC (RO stores the first warning in local time), line ends, the sailed
+  mark list. Hold on postponement and general recall, delete on abandonment. A
+  per-race end time, extended while any boat is racing. A warning when a course
+  exceeds 32 points. Preview against a hand-built course before publishing live.
+- 3a is one start with no change after the gun; 3b adds changes once the tracker
+  chat has tested them.
+
+**Phase 4: claims as evidence**
+- [TRACKER] Claims on the feed; bench-prove a claim over satellite and a restart
+  mid-race, both untested (`T:docs/STATUS.md:583,630`).
+- [RO] A `tracker_events` store. The race sheet shows each boat's claims beside
+  RO's own finish, with the difference and a flag when the track has a gap
+  there. A finish claim counts only if its course number and revision match the
+  course in force at the claim's own time. Nothing writes a result.
+
+**Phase 5: tracker finish as a proposal**
+- [RO] Change the proposal model first: today there is one proposal per entry
+  and a pending one stops RO's own detection (`RO:core/track.py:2328-2337`), so
+  the two sources could never be compared. Then: agree within tolerance, keep
+  RO's; disagree, show both and never auto-confirm. Record which fixes pinned
+  each finish and re-check when late fixes fill the gap, raising "finish revised
+  by N s" for the officer. Never change a confirmed time silently.
+- [TRACKER] Flag claims interpolated across a gap. Decide whether a finish claim
+  should end satellite reporting: today a false finish sends an offshore boat
+  dark (`T:firmware/core/policy.c:293-302`).
+
+**Phase 6: commands and firmware view.** [TRACKER] fixed command list with
+expiry; no restart in race mode. [RO] buttons with queued, sent and answered
+states, saying how long a tracker takes to hear.
+
+**Phase 7: second club.** [TRACKER] clubs, ownership and loans as tables
+(bring forward to phase 2 if a second club is near: with file configuration, one
+club's typo stops the gateway for all). Move to a hosted server; encrypted
+backup; staged firmware rollout. [RO] onboarding steps in
+`CLUB_CUSTOMISATION.md`.
+
+**Phase 8: dock,** after a cabinet works on hardware. [TRACKER] the dock goes
+through the tenancy layer; today it loads the gateway's whole configuration,
+keys included (`T:dock/isora_dock/server/gatewayview.py:55-57`). [RO] entries
+export; pairing per race from collection to return; overdue list.
+
+## 6. What the tracker cannot do today
+
+| Gap | Handling |
+|---|---|
+| One start time per course; RO allows six starts | One course per start group, assigned per unit |
+| Pursuit: a start per boat | Positions and RO's own finish only |
+| Postponement, general recall | Hold state, then a new course number. After AP the new start can be about 7 minutes away, so a held tracker must take a course within one race-rate send: to be proved |
+| A change cannot reach a tracker on satellite | Show "old course" per boat; fall back on the track |
+| A missed mark stops later claims (marks are strictly in order) | Say "no claim received", never "not finished"; consider an "advance to mark N" command |
+| 32 marks, no laps, 3-character codes | RO expands laps and warns; over the limit the race runs as positions only |
+| No end time in RO | New per-race setting |
+| On satellite, `/fleet` fields other than battery and mode are old | Show each field's age |
+| Bench start 3 s early, unexplained; no sea trial | Evidence only until understood |
+
+## 7. Risks
+
+1. A satellite backlog stalls the hut PC: the positions database blocks readers
+   on each write and each late batch makes open replays reload. Handled on both
+   sides in phase 1.
+2. A wrong course gives confident wrong claims, and a false finish stops
+   satellite reporting.
+3. Two detectors with copied constants (`T:firmware/core/detect.h:5-9`) will
+   drift. One shared test-vector file under both.
+4. One gateway on a home line serves every club. Trackers buffer 4.8 days; RO
+   must run a race without it.
+5. The contract drifts between two chats. One versioned document, example
+   payloads tested on both sides.
+6. Firmware maturity: phases 3 to 5 rest on behaviour not yet proven at sea.
+
+## 8. Decisions for the owner
+
+1. Shared gateway or one per club? **Decided 15 December 2026: shared**, with
+   each club's Race Officer calling out to it.
+2. Tracker identity in RO: IMEI or a stable serial? Recommended: a stable serial
+   as the id, IMEI as an attribute, and RO types gateway trackers by protocol.
+3. Race Officer pulls positions from phase 2, push only in phase 1?
+   Recommended: yes.
+4. Drop Traccar for these units? Recommended: yes; keep it for the bought fleet.
+5. May a tracker finish ever auto-confirm? Recommended: not by default.
+6. Start claims: office-only advisory evidence? Recommended: yes.
+7. First live target: club racing on phone signal, or offshore? Recommended:
+   club racing, where the track can check every claim.
+8. Who operates the gateway and owns the trackers, and is ISORA itself a club
+   with its own RO copy? Needed before phase 7.
+9. Where the gateway is hosted once a second club depends on it.
+10. Live changes each need their own go-ahead: the gateway's sink, a public
+    HTTPS port for the club API, any edit to the live relay.
