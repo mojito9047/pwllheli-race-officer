@@ -46,6 +46,13 @@ A race is not included in the series scoring while any entry in that race is sti
 
 **Pursuit races** score differently: there is no time correction, so a pursuit race in a series scores by the **finishing order recorded on its Finish & positions tab** — first across the line takes first place, and so on — exactly like the places in a normal race. See "Pursuit races" in the Race Officer's workflow guide for how those positions are recorded.
 
+## Time limit
+
+A series can give its races a **time limit**, in hours after each race's last start,
+under **Time limit** on the series form. A race's own, on its *Course & start* tab,
+wins. It decides how long the club's own trackers stay at race rates (an hour after
+it); see [`TRACKING.md`](TRACKING.md).
+
 ## Series constitution threshold
 
 Each series has a configurable minimum number of scored races needed to constitute the series. The default is 3 races. The setting is shown in the same **Series discards** setup box as the discard profile.

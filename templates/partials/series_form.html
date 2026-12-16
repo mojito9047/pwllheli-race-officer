@@ -28,6 +28,15 @@
       </div>
 
       <div class="subsection">
+        <h3>Time limit</h3>
+        <label>Time limit for its races (hours)
+          <input type="number" name="time_limit_h" min="0" max="168" step="0.5"
+                 value="{{ ('%g' % series.time_limit_h) if series.time_limit_h else '' }}" placeholder="none">
+        </label>
+        <p class="small muted">After each race's last start. A race can set its own on its Course &amp; start tab. The club's own trackers stay at race rates until an hour after it, so an offshore race keeps its trackers to the end; blank uses the club's figure in Settings.</p>
+      </div>
+
+      <div class="subsection">
         <h3>Rating-band classes</h3>
         <p class="small muted">Tick the classes you want to use. The series is limited to three IRC classes and three YTC classes.</p>
         {% for rating_type, rows in [('IRC', class_grid['IRC']), ('YTC', class_grid['YTC'])] %}

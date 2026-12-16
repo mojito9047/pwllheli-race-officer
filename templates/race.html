@@ -104,6 +104,14 @@
         </label>
       </div>
       <div class="two-col">
+        <label>Time limit (hours)
+          <input type="number" name="time_limit_h" min="0" max="168" step="0.5"
+                 value="{{ ('%g' % time_limit_h) if time_limit_h else '' }}"
+                 placeholder="{{ ('%g' % time_limit_series_h) ~ ' (series)' if time_limit_series_h else 'none' }}">
+          <span class="muted small">After the last start.{% if time_limit_series_h %} Blank uses the series' {{ '%g' % time_limit_series_h }} h.{% endif %} The club's own trackers stay at race rates until an hour after it{% if not time_limit_series_h %}, or {{ '%g' % tracking_fallback_h }} h after the last start with none{% endif %}.</span>
+        </label>
+      </div>
+      <div class="two-col">
         {% if is_custom_course %}
         <label>Course
           <input value="Made up course" readonly class="readonly-input">

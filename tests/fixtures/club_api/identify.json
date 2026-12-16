@@ -1,9 +1,9 @@
 {
  "id": "ISORA17",
  "on": true,
- "until_utc": "2026-12-16T11:05:44Z",
+ "until_utc": "2026-12-16T18:14:48Z",
  "heard_age_s": 0,
  "link": "cell",
  "expect_within_s": 30,
- "now_utc": "2026-12-16T11:03:14Z"
+ "now_utc": "2026-12-16T18:12:18Z"
 }

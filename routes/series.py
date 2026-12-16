@@ -8,7 +8,7 @@ used are read off the running app module (see routes.app_module) rather than
 app.py`` (module ``__main__``) or imported.
 """
 from core import resultspublish
-from core.raceadmin import RaceValidationError, delete_series, series_delete_block
+from core.raceadmin import RaceValidationError, delete_series, parse_time_limit_h, save_time_limit, series_delete_block
 from core.series import export_attachment
 from routes import app_module
 
@@ -119,7 +119,7 @@ def _blank_series_form_context():
     editor_cfg = class_config_from_grid_rows(class_grid)
     discard_text = DEFAULT_DISCARD_PROFILE
     return dict(
-        series={"name": "", "description": ""},
+        series={"name": "", "description": "", "time_limit_h": None},
         class_grid=class_grid,
         start_plan_grid=start_plan_grid_from_plan({"starts": []}, editor_cfg),
         discard_profile=discard_text,
@@ -144,6 +144,9 @@ def series_new():
         return render_template("series_new.html", **_blank_series_form_context())
     (name, description, class_cfg, start_plan, discard_text,
      min_races, messages) = _series_form_values(request.form)
+    limit, limit_error = parse_time_limit_h(request.form.get("time_limit_h"))
+    if limit_error:
+        messages.append(limit_error + " It was not saved.")
     if not name:
         flash("Series name is required.", "error")
         return redirect(url_for("series_new"))
@@ -160,6 +163,8 @@ def series_new():
         )
         series_id = cur.lastrowid
         db.commit()
+        if limit:
+            save_time_limit(db, "race_series", series_id, limit, actor=current_actor())
     audit("series created",
           f"#{series_id} '{name}' · discards={discard_text} "
           f"· min races={min_races} · classes={len(class_cfg.get('classes', []))}")
@@ -208,12 +213,17 @@ def series_detail(series_id: int):
         # An edit with the name box emptied keeps the series' existing name; the
         # create route rejects it instead, because there is nothing to fall back on.
         name = name or series["name"]
+        limit, limit_error = parse_time_limit_h(request.form.get("time_limit_h"))
+        if limit_error:
+            messages.append(limit_error + " It was not changed.")
         with get_db() as db:
             db.execute(
                 "UPDATE race_series SET name = ?, description = ?, class_config_json = ?, start_plan_json = ?, discard_profile = ?, min_races_to_constitute = ?, updated_at = ? WHERE id = ?",
                 (name, description, json.dumps({"classes": class_cfg.get("classes", [])}), json.dumps({"starts": start_plan.get("starts", [])}), discard_profile_text, min_races_to_constitute, datetime.now().isoformat(timespec="seconds"), series_id),
             )
             db.commit()
+            if "time_limit_h" in request.form and not limit_error:
+                save_time_limit(db, "race_series", series_id, limit, actor=current_actor())
         # The discard profile and the class bands re-score every race in the
         # series at once, so this is a bigger change than it looks.
         audit("series updated",

@@ -545,9 +545,9 @@
       </label>
     </div>
     <div class="two-col">
-      <label>Tracking window after the last start (hours)
+      <label>Tracking cut-off for races with no time limit (hours)
         <input form="settingsSaveForm" type="number" name="gateway_tracking_window_h" min="1" max="48" value="{{ config.gateway_tracking_window_h }}">
-        <span class="small muted">Sent with each race's course: how long after the last start the trackers stay at race rates.</span>
+        <span class="small muted">How long after the last start the trackers stay at race rates, for a race with no time limit of its own or from its series (with one, it is an hour after the time limit). A tracker stops ten minutes after its own finish anyway: this only stops a boat that never finishes from staying at race rates.</span>
       </label>
       <label>Gateway push token
         <input form="settingsSaveForm" type="password" name="track_gateway_ingest_secret" value="{{ config.track_gateway_ingest_secret }}" placeholder="optional" autocomplete="off">

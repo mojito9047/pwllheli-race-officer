@@ -30,7 +30,7 @@ import core.track as track
 from core import classconfig, lines
 from tests.test_gateway_feed import (FakeGateway, TOKEN, _enrol, _error, _feed_reply, _real, _rows, _settings)
 
-EPOCH = "c34edd1499407b09"
+EPOCH = "12b184f8274d8366"
 
 
 # ---------------------------------------------------------------------------
@@ -194,7 +194,7 @@ class TestTheDocument:
         doc = _doc(race_id)
         start = _first_start(race_id)
         assert doc["starts"] == [{"group": "1", "start_utc": _utc(start), "signalled_utc": None, "units": ["ISORA1"]}]
-        assert doc["end_utc"] == _utc(start + timedelta(hours=8)), "the tracking window from Settings, 8 h"
+        assert doc["end_utc"] == _utc(start + timedelta(hours=36)), "the club's cut-off from Settings, 36 h"
         assert doc["force"] is False and doc["name"] == "Race 3"
         assert set(doc) == {"name", "reason", "end_utc", "force", "starts", "start_line", "finish_line", "marks"}
 
@@ -260,7 +260,7 @@ class TestTheDocument:
             {"group": "1", "start_utc": _utc(first), "signalled_utc": None, "units": ["ISORA1"]},
             {"group": "2", "start_utc": _utc(first + timedelta(minutes=5)), "signalled_utc": None,
              "units": ["ISORA2"]}]
-        assert doc["end_utc"] == _utc(first + timedelta(minutes=5, hours=8)), "eight hours after the LAST start"
+        assert doc["end_utc"] == _utc(first + timedelta(minutes=5, hours=36)), "36 hours after the LAST start"
 
     def test_a_trial_tracker_goes_with_its_boat_and_the_boat_s_own_too(self, gw):
         race_id = _race()
@@ -278,6 +278,41 @@ class TestTheDocument:
         race_id = _race()
         _boat_with("ISORA1", race_id=race_id)
         assert _doc(race_id)["end_utc"] == _utc(_first_start(race_id) + timedelta(hours=5))
+
+    def test_a_race_s_time_limit_sets_its_trackers_cut_off(self, gw):
+        """An offshore race must not drop its trackers to standby mid-sea at a
+        figure meant for a club race (the owner, 16 December 2026)."""
+        race_id = _race()
+        _boat_with("ISORA1", race_id=race_id)
+        with ro.get_db() as db:
+            db.execute("UPDATE races SET time_limit_h = 50 WHERE id = ?", (race_id,))
+            db.commit()
+        assert _doc(race_id)["end_utc"] == _utc(_first_start(race_id) + timedelta(hours=51)), "its limit and an hour"
+
+    def test_a_series_time_limit_is_its_races_default(self, gw):
+        with ro.get_db() as db:
+            series_id = db.execute("INSERT INTO race_series (name, created_at, updated_at, time_limit_h)"
+                                   " VALUES ('ISORA 2027', '', '', 20)").lastrowid
+            db.commit()
+        race_id = _race(series_id=series_id)
+        _boat_with("ISORA1", race_id=race_id)
+        assert _doc(race_id)["end_utc"] == _utc(_first_start(race_id) + timedelta(hours=21))
+        with ro.get_db() as db:
+            db.execute("UPDATE races SET time_limit_h = 3 WHERE id = ?", (race_id,))
+            db.commit()
+        assert _doc(race_id)["end_utc"] == _utc(_first_start(race_id) + timedelta(hours=4)), "the race's own wins"
+
+    def test_a_race_still_sailing_past_the_club_figure_keeps_its_course(self, gw):
+        """A 50 h limit sends and keeps the course 40 h after the start, where
+        the club's 36 h would already have taken it back."""
+        race_id = _race(minutes_to_warning=-40 * 60)
+        _boat_with("ISORA1", race_id=race_id)
+        with ro.get_db() as db:
+            db.execute("UPDATE races SET time_limit_h = 50 WHERE id = ?", (race_id,))
+            db.commit()
+        ref = _publish(gw, race_id)
+        courses.publish_step()
+        assert not [r for r in gw.asked(f"/club/v1/races/{ref}/course") if r["method"] == "DELETE"]
 
 
 class TestTheRaceReference:
@@ -493,8 +528,54 @@ class TestTakenBack:
         assert courses.publish_step() is True
         assert courses.publish_step() is False
         (gone,) = _deletes(gw)
-        assert gone["query"] == {"reason": "over"} and gone["path"] == f"/club/v1/races/{ref}/course"
+        assert gone["query"] == {"reason": "over"} and gone["path"] == f"/club/v1/races/{ref}/course", \
+            "the day's last race too: day_over would park at once and cut the end of the track"
         assert _rows("race_publish")[0]["state"] == "deleted"
+
+    def test_over_keeps_its_trackers_at_race_rates(self, gw, logged_in_client):
+        """Contract 1.3: "over" gives the trackers the gateway's between-races
+        course, so the next race's course reaches them in seconds. Seen in the
+        desk run of 16 December 2026, when the old DELETE parked the tracker 7 s
+        after its finish and cut its ten minutes at race rates."""
+        race_id = _race(minutes_to_warning=-60)
+        boat, entry = _boat_with("ISORA1", race_id=race_id)
+        later = _race(minutes_to_warning=30, name="Race 4")
+        _entry(later, boat, "Jackknife")
+        ref = _serve(gw, race_id, gw.numbering)
+        courses.publish_step()
+        until_utc = datetime.fromtimestamp(time.time() + 3600, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        gw.script("DELETE", f"/club/v1/races/{ref}/course",
+                  (200, {**_real("race-delete"), "race_ref": ref, "holding_until_utc": until_utc}))
+        with ro.get_db() as db:
+            db.execute("UPDATE entries SET status = 'FINISHED', finish_time = ? WHERE id = ?",
+                       (datetime.now().isoformat(timespec="seconds"), entry))
+            db.commit()
+        for _ in range(3):
+            courses.publish_step()
+        assert [d["query"] for d in _deletes(gw)] == [{"reason": "over"}]
+        until = courses._clock(feed._utc_ms(until_utc))[:5]
+        page = logged_in_client.get(f"/admin/race/{race_id}").get_data(as_text=True)
+        assert f"They stay at race rates for the next race until {until}." in page
+
+    def test_once_the_holding_time_has_passed_they_are_back_in_standby(self, gw):
+        row = {"deleted_reply": json.dumps({**_real("race-delete"), "holding_until_utc": "2026-01-01T00:00:00Z"})}
+        assert courses._released_to(row) == " They are back in standby."
+
+    def test_day_over_says_the_trackers_are_back_in_standby(self, gw, logged_in_client):
+        race_id = _race(minutes_to_warning=-60)
+        _b, entry = _boat_with("ISORA1", race_id=race_id)
+        ref = _serve(gw, race_id, gw.numbering)
+        courses.publish_step()
+        parked = {**_real("race-delete"), "race_ref": ref, "reason": "day_over", "parked": ["ISORA1"],
+                  "holding": [], "holding_until_utc": None}
+        gw.script("DELETE", f"/club/v1/races/{ref}/course", (200, parked))
+        with ro.get_db() as db:
+            db.execute("UPDATE entries SET status = 'FINISHED', finish_time = ? WHERE id = ?",
+                       (datetime.now().isoformat(timespec="seconds"), entry))
+            db.commit()
+        courses.publish_step()
+        page = logged_in_client.get(f"/admin/race/{race_id}").get_data(as_text=True)
+        assert "The trackers were released: the race was over. They are back in standby." in page
 
     def test_abandoned(self, gw):
         race_id = _race(minutes_to_warning=-10)
@@ -557,7 +638,7 @@ class TestTheGatewaysOwnReplies:
         courses.store_put_reply(ref, race_id, doc, courses.document_hash(doc), facts, _real("race-put"))
         (history,) = _rows("race_courses")
         assert (history["grp"], history["course_id"], history["revision"], history["state"], history["change"],
-                history["in_force_from_utc"]) == ("1", 1, 0, "armed", "new_number", "2026-12-16T11:03:14Z")
+                history["in_force_from_utc"]) == ("1", 1, 0, "armed", "new_number", "2026-12-16T18:12:18Z")
         (unit,) = _rows("race_course_units")
         assert (unit["unit"], unit["taken"], unit["holds_course_id"], unit["link"]) == ("ISORA17", 0, None, None)
         courses.store_put_reply(ref, race_id, doc, courses.document_hash(doc), facts, _real("race-put-held"))
@@ -568,7 +649,8 @@ class TestTheGatewaysOwnReplies:
         gw.script("DELETE", f"/club/v1/races/{ref}/course", (200, _real("race-delete")))
         assert courses._delete(feed.feed_config(), ref, race_id, "abandoned", "", time.time()) is True
         row = _rows("race_publish")[0]
-        assert row["state"] == "deleted" and json.loads(row["deleted_reply"])["reason"] == "abandoned"
+        assert row["state"] == "deleted" and row["deleted_reason"] == "abandoned"
+        assert json.loads(row["deleted_reply"])["holding"] == ["ISORA17"], "1.3: held between races, not parked"
 
     def test_the_history_is_asked_for_when_a_claim_names_a_number_not_on_record(self, gw):
         race_id = _race(minutes_to_warning=-60)
@@ -594,7 +676,7 @@ class TestTheGatewaysOwnReplies:
         feed.feed_step(wait_s=0)
         (taken,) = _rows("course_taken")
         assert (taken["unit"], taken["course_id"], taken["revision"], taken["race_ref"], taken["grp"],
-                taken["taken_utc"], taken["seen_in"]) == ("ISORA17", 1, 0, "race-52", "1", "2026-12-16T10:53:06Z",
+                taken["taken_utc"], taken["seen_in"]) == ("ISORA17", 1, 0, "race-52", "1", "2026-12-16T18:02:10Z",
                                                           "claim")
         assert feed.FEED_STATE["unknown_items"] == 0
 
@@ -987,7 +1069,7 @@ class TestAClubWithNoGateway:
         for new in ("gatewayCourse", "Tracker ", "sent to the trackers", "warn-pill"):
             assert new not in page
         assert _entry_row(entry)["status"] == "RACING"
-        assert "Tracking window after the last start" in logged_in_client.get("/admin/settings").get_data(as_text=True)
+        assert "Tracking cut-off for races with no time limit" in logged_in_client.get("/admin/settings").get_data(as_text=True)
 
     def test_a_race_with_no_gateway_tracker_shows_nothing_new(self, gw, logged_in_client):
         race_id = _race()

@@ -981,8 +981,8 @@ class TestBackup:
 # The gateway's own replies
 # ---------------------------------------------------------------------------
 REAL_UNIT = "ISORA17"       # the one tracker in the gateway's examples
-REAL_CURSOR = "c34edd1499407b09.18.2e81148e"
-REAL_EPOCH = "c34edd1499407b09"
+REAL_CURSOR = "12b184f8274d8366.18.37e5832e"
+REAL_EPOCH = "12b184f8274d8366"
 
 
 @pytest.fixture()
@@ -1022,9 +1022,9 @@ class TestAgainstTheGatewaysOwnReplies:
         """Four fix items, eight positions."""
         feed.worker_step(wait_s=0)
         assert "fix" in feed.FEED_STATE["hello"]["items"]
-        times = sorted(r["fix_time"] for r in _positions(REAL_UNIT) if r["fix_time"] < 1797419000)
-        assert times == [1797418384, 1797418389, 1797418394, 1797418449, 1797418454, 1797418479, 1797418484,
-                         1797418954]
+        times = sorted(r["fix_time"] for r in _positions(REAL_UNIT) if r["fix_time"] < 1797445000)
+        assert times == [1797444128, 1797444133, 1797444138, 1797444193, 1797444198, 1797444223, 1797444228,
+                         1797444698]
         assert feed.FEED_STATE["fixes_stored"] == 8
         assert (feed.FEED_STATE["unknown_items"], feed.FEED_STATE["unreadable_items"],
                 feed.FEED_STATE["other_unit_items"], feed.FEED_STATE["not_kept_items"]) == (0, 0, 0, 0)
@@ -1032,7 +1032,7 @@ class TestAgainstTheGatewaysOwnReplies:
     def test_what_the_gateway_says_about_itself_is_kept(self, real_gateway):
         feed.hello_step()
         hello = feed.FEED_STATE["hello"]
-        assert (hello["contract"], hello["club_name"], hello["installation_bound"]) == ("1.2", "Pwllheli SC", True)
+        assert (hello["contract"], hello["club_name"], hello["installation_bound"]) == ("1.3", "Pwllheli SC", True)
         assert hello["units"] == [REAL_UNIT] and hello["identify_max_s"] == 600
         assert hello["kinds"][4] == "line" and hello["methods"][6] == "early"
 
@@ -1052,7 +1052,7 @@ class TestAgainstTheGatewaysOwnReplies:
             "crossed the finish line with marks to go (not a finish)", "finish", "finish"]
         assert [t["mark"] for t in told] == ["—", "—", "A", "B", "B", "—", "—"]
         assert told[3]["how"] == "inferred, 3983 m from the mark"
-        assert told[5]["time"] == "2026-12-16 11:13:14.4" and {t["course"] for t in told} == {"1 rev 0"}
+        assert told[5]["time"] == "2026-12-16 18:22:18.4" and {t["course"] for t in told} == {"1 rev 0"}
         assert claims[-1]["conflicts"] == [6] and claims[-2]["conflicts"] == []
 
     def test_the_race_a_claim_was_made_in_is_kept(self, real_gateway):
@@ -1063,7 +1063,7 @@ class TestAgainstTheGatewaysOwnReplies:
         for claim in _rows("tracker_events"):
             assert (claim["race_ref"], claim["grp"], claim["start_signalled_utc"], claim["seg_gap_ms"]) == (
                 "race-52", "1", None, None)
-            assert claim["start_utc"] == "2026-12-16T11:33:14Z"
+            assert claim["start_utc"] == "2026-12-16T18:42:18Z"
         start = next(c for c in _rows("tracker_events") if c["kind"] == 1 and c["method"] == 0)
         assert (start["mark_index"], start["mark_code"], start["mark_dist_m"]) == (None, None, None)
 
@@ -1074,8 +1074,8 @@ class TestAgainstTheGatewaysOwnReplies:
         feed.feed_step(wait_s=0)
         feed.feed_step(wait_s=0)
         (charger,) = _rows("tracker_chargers")
-        assert charger["changed_utc"] == charger["received_utc"] == "2026-12-16T11:03:14Z"
-        assert charger["changed_ms"] == feed._utc_ms("2026-12-16T11:03:14Z")
+        assert charger["changed_utc"] == charger["received_utc"] == "2026-12-16T18:12:18Z"
+        assert charger["changed_ms"] == feed._utc_ms("2026-12-16T18:12:18Z")
         assert (charger["is_on"], charger["charging"], charger["missed"], charger["off_for_s"]) == (1, 1, None, None)
 
     def test_a_status_from_a_tracker_with_no_clock_yet_takes_when_it_was_received(self, real_gateway):
@@ -1083,7 +1083,7 @@ class TestAgainstTheGatewaysOwnReplies:
         real_gateway.script("GET", "/club/v1/feed", _feed_reply({**status, "t_utc": None}, epoch=REAL_EPOCH))
         feed.feed_step(wait_s=0)
         (row,) = _rows("tracker_status")
-        assert row["t_utc"] == "2026-12-16T11:03:14Z" and row["t_ms"] == feed._utc_ms("2026-12-16T11:03:14Z")
+        assert row["t_utc"] == "2026-12-16T18:12:18Z" and row["t_ms"] == feed._utc_ms("2026-12-16T18:12:18Z")
         assert (row["firmware"], row["course_id"], row["charger_on"], row["mode"]) == ("0.10", 1, 1, "race")
 
     def test_the_summary_of_each_tracker(self, real_gateway):

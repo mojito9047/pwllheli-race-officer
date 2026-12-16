@@ -902,6 +902,10 @@ def _init_db_uncached() -> None:
         # for RO confirmation (for an unmanned finish).
         ensure_column(db, "races", "gps_finish_enabled", "INTEGER")
         ensure_column(db, "races", "gps_auto_confirm", "INTEGER")
+        # A race's time limit in hours, and a series' default for its races:
+        # how long the club's own trackers stay at race rates after the last
+        # start (core.gatewaycourses.tracking_hours). NULL = none of its own.
+        ensure_column(db, "races", "time_limit_h", "REAL")
         # Trackers: the device catalogue + a permanent tracker->boat assignment.
         db.execute(
             """
@@ -1192,6 +1196,7 @@ def _init_db_uncached() -> None:
         db.execute("CREATE INDEX IF NOT EXISTS idx_published_results_series"
                    " ON published_results (series_id, published_at DESC)")
         ensure_column(db, "race_series", "class_config_json", "TEXT")
+        ensure_column(db, "race_series", "time_limit_h", "REAL")    # its races' default time limit, hours
         ensure_column(db, "race_series", "start_plan_json", "TEXT")
         ensure_column(db, "race_series", "discard_profile", "TEXT")
         ensure_column(db, "race_series", "min_races_to_constitute", "INTEGER")
@@ -4019,7 +4024,7 @@ def read_settings_form() -> Tuple[Dict[str, Any], Dict[str, Any]]:
         "track_gateway_ingest_secret": request.form.get("track_gateway_ingest_secret", ""),
         "gateway_api_url": request.form.get("gateway_api_url", ""),
         "gateway_api_token": request.form.get("gateway_api_token", ""),
-        "gateway_tracking_window_h": request.form.get("gateway_tracking_window_h", "8"),
+        "gateway_tracking_window_h": request.form.get("gateway_tracking_window_h", "36"),
         "hologram_enabled": request.form.get("hologram_enabled") == "1",
         "hologram_api_key": request.form.get("hologram_api_key", ""),
         "hologram_org_id": request.form.get("hologram_org_id", ""),

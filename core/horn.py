@@ -85,7 +85,7 @@ DEFAULT_HARDWARE_CONFIG = {
     # How long after a race's last start its trackers are kept at race rates,
     # in hours: the end of the tracking window sent with the race's course
     # (core.gatewaycourses). Long enough for a slow boat on a long course.
-    "gateway_tracking_window_h": 8,
+    "gateway_tracking_window_h": 36,
     # The optional model behind the on-the-water command page. With no key the
     # app falls back to its own grammar, which is a working state rather than a
     # failure: that is what runs the racing when the hut can reach nothing.
@@ -239,7 +239,7 @@ def save_hardware_config(settings: Dict[str, Any]) -> str:
         # why an address is refused instead of quietly dropping it.
         "gateway_api_url": str(settings.get("gateway_api_url", "") or "").strip(),
         "gateway_api_token": str(settings.get("gateway_api_token", "") or "").strip(),
-        "gateway_tracking_window_h": str(int_in_range(settings.get("gateway_tracking_window_h"), 8, 1, 48)),
+        "gateway_tracking_window_h": str(int_in_range(settings.get("gateway_tracking_window_h"), 36, 1, 48)),
         "assistant_api_key": str(settings.get("assistant_api_key", "") or "").strip(),
         "assistant_model": str(settings.get("assistant_model", "") or "").strip(),
         "assistant_base_url": str(settings.get("assistant_base_url", "") or "").strip(),

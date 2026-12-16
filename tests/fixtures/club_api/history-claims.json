@@ -16,16 +16,16 @@
    "revision": 0,
    "race_ref": "race-52",
    "group": "1",
-   "t_utc": "2026-12-16T10:53:06.000Z",
+   "t_utc": "2026-12-16T18:02:10.000Z",
    "lat": 53.34,
    "lon": -6.1,
    "sog_kn": 6.42,
    "cog_deg": 90.0,
    "seg_gap_ms": null,
-   "start_utc": "2026-12-16T11:33:14Z",
+   "start_utc": "2026-12-16T18:42:18Z",
    "start_signalled_utc": null,
    "link": "cell",
-   "received_utc": "2026-12-16T11:03:14Z",
+   "received_utc": "2026-12-16T18:12:18Z",
    "conflicts_with": []
   },
   {
@@ -44,20 +44,20 @@
    "revision": 0,
    "race_ref": "race-52",
    "group": "1",
-   "t_utc": "2026-12-16T10:53:18.100Z",
+   "t_utc": "2026-12-16T18:02:22.100Z",
    "lat": 53.34,
    "lon": -6.1,
    "sog_kn": 6.42,
    "cog_deg": 90.0,
    "seg_gap_ms": null,
-   "start_utc": "2026-12-16T11:33:14Z",
+   "start_utc": "2026-12-16T18:42:18Z",
    "start_signalled_utc": null,
    "link": "cell",
-   "received_utc": "2026-12-16T11:03:14Z",
+   "received_utc": "2026-12-16T18:12:18Z",
    "conflicts_with": []
   }
  ],
  "more": true,
- "next_from": "2026-12-16T10:53:18.101Z",
- "now_utc": "2026-12-16T11:03:14Z"
+ "next_from": "2026-12-16T18:02:22.101Z",
+ "now_utc": "2026-12-16T18:12:18Z"
 }

@@ -864,9 +864,12 @@ already racing. The start is held
 until the race officer sets a new time for it. An individual recall holds nothing.
 
 **Released.** When the race is over (it has entries and none is racing) or its tracking
-window has closed, the app tells the gateway, and its trackers are *parked*: given a course
-with nothing to detect, so they return to standby. The same happens when the race is
-abandoned, by the Abandon button or AP over A. A race released is not sent again unless
+cut-off has passed, or it is abandoned (the Abandon button or AP over A), the app tells the
+gateway. Its trackers stay at race rates for the gateway's between-races time (an hour
+unless the gateway's operator sets otherwise), so each finishes sending the end of its
+track after its finish and the next race's course reaches it within seconds; then they go
+back to standby by themselves. The race page says until when, and "back in standby" once
+that time has passed. A race released is not sent again unless
 its start time is changed; it is then a new sailing, and claims made in the earlier one
 count for nothing.
 
@@ -934,9 +937,15 @@ with the tracks and the claims to help.
 
 The **Trackers page** names the race beside each claim made in one.
 
-**Setting.** *Tracking window after the last start (hours)*, under **Settings → GPS
-tracking → The club's own trackers**, default 8: how long after a race's last start its
-trackers stay at race rates.
+**How long the trackers stay at race rates.** Each race's course tells its trackers when
+to stop: an hour after the race's **time limit**, counted from its last start. A race's
+time limit is set on its *Course & start* tab, or once for a whole series on the series
+page (a race's own wins). With neither, *Tracking cut-off for races with no time limit
+(hours)*, under **Settings → GPS tracking → The club's own trackers**, applies, default
+36. It is a cut-off, not a keep-alive: a tracker stops ten minutes after its own finish
+whatever it says, so it only matters for a boat that never finishes. An offshore race
+should have its time limit set, so that its trackers are not dropped to standby mid-sea,
+where they would send nothing until back in phone signal.
 
 ### Trying a tracker beside another
 

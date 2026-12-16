@@ -842,3 +842,50 @@ moved to 903), 903 taken makes it "holds the current course".
 router or the Proxmox host firewall), after both chats made frequent SSH
 connections. The tunnel now keeps one long connection. A club API reachable on
 the gateway's LAN address would be steadier than an SSH tunnel for the copy.
+
+### 16 December 2026, late: after the desk run, a finished race holds its trackers (contract 1.3, coming)
+
+Found in the desk run: Race Officer's DELETE (reason "over"), sent 7 s after the
+finish, parked ISORA2 at once, so it dropped to standby about 30 s after its
+finish and its 10-minute post-finish track came at standby rates. In standby it
+would also take a quick next race's course only every 5 to 10 minutes.
+
+Agreed by the owner with the tracker chat: in contract 1.3 a DELETE with reason
+"over" (and, to be confirmed, "abandoned") gives each tracker the club's
+"between races" course: no marks, at race rates, ending after the club's
+between-races time (gateway configuration, default 60 minutes). A new reason
+"day_over" parks at once. Answers gain a "holding" list beside "parked".
+
+Race Officer side, planned, to be built against the 1.3 text and examples:
+- send "day_over" instead of "over" only when no later race that day names the
+  same trackers;
+- each race's course end time from the race's own time limit plus an hour, so an
+  offshore race to Ireland does not drop its trackers to standby mid-race (the
+  owner's concern); this needs a new optional time limit on a race with a series
+  default (owner's yes needed), the club's tracking window staying as the
+  fallback for races without one;
+- store and show the holding list on the race page.
+
+**Built the same evening, at the owner's word ("Yes add it and make the default
+36 hours"):** an optional **time limit** (hours after the last start) on each
+race's Course & start tab and on each series (its races' default; a race's own
+wins). A race's course now ends, and Race Officer keeps it published, until an
+hour after its time limit; with none, the club's cut-off in Settings, renamed
+"Tracking cut-off for races with no time limit" and now 36 hours by default
+(was 8). New columns `races.time_limit_h` and `race_series.time_limit_h`;
+`core.gatewaycourses.tracking_hours`; tests in `tests/test_time_limit.py` and
+`tests/test_gateway_courses.py`.
+
+**Contract 1.3, Race Officer side, built the same night** from the tracker
+repo's CLUB-API.md 1.3 and its regenerated examples (copied into
+`tests/fixtures/club_api`, the fourth copy, equal to the tracker repo's
+336e9e6): an over race always sends `over`, the day's last race too, and
+`abandoned` stays as it was; both hold the trackers between races at the
+gateway. `day_over` is never sent: it parks at once and would cut the end of
+the day's last tracks short, as in the desk run (the tracker chat, with the
+owner's yes; a hand "close the day" could send it later, after the tracks are
+in). The race page says the trackers "stay at race rates for the next race
+until HH:MM" (from the answer's `holding_until_utc`, which a later race's
+release can move on), then "are back in standby" once that has passed, or when
+the gateway parked them. Contract 1.3 went live on the home gateway at 18:49
+UTC (336e9e6).

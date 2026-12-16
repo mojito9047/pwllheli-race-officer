@@ -60,7 +60,9 @@ RACE_REF_SHAPE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
 # When a race's course is with the gateway.
 PUBLISH_AHEAD_S = 24 * 3600          # from a day before its first warning
-TRACKING_WINDOW_DEFAULT_H = 8        # to this long after its last start, unless Settings says otherwise
+TRACKING_WINDOW_DEFAULT_H = 36       # to this long after its last start, unless Settings says otherwise
+TIME_LIMIT_MARGIN_H = 1.0            # after a race's own time limit, before its trackers stop
+TIME_LIMIT_MAX_H = 168.0             # a week: more than any race this is for
 # A held course runs out 90 minutes after the last document that held it
 # (CLUB-API.md, "Held"), so while a race is postponed it is sent again every
 # half hour, changed or not. If the hut goes off, the trackers drop to standby
@@ -219,6 +221,47 @@ def tracking_window_h() -> float:
     return max(1.0, min(48.0, hours))
 
 
+def race_time_limit_h(race: Any) -> Optional[float]:
+    """The race's own time limit in hours, or its series', or None.
+
+    Set per race on its Course & start tab, or once for a whole series; the
+    race's own wins. Nothing, zero or nonsense is None: no limit of its own.
+    """
+    def hours(value: Any) -> Optional[float]:
+        try:
+            h = float(value)
+        except (TypeError, ValueError):
+            return None
+        return min(h, TIME_LIMIT_MAX_H) if h > 0 and h == h else None
+
+    own = hours(row_get(race, "time_limit_h", None))
+    if own is not None:
+        return own
+    series_id = row_get(race, "series_id", None)
+    if not series_id:
+        return None
+    try:
+        with get_db() as db:
+            row = db.execute("SELECT time_limit_h FROM race_series WHERE id = ?", (series_id,)).fetchone()
+    except sqlite3.Error:
+        return None
+    return hours(row[0]) if row else None
+
+
+def tracking_hours(race: Any) -> float:
+    """How long after its last start the race's trackers stay at race rates.
+
+    Its time limit and an hour more, so that a boat still sailing at the limit
+    is still tracked; with no time limit, the club's figure from Settings. It
+    is a cut-off, not a keep-alive: each tracker stops ten minutes after its own
+    finish whatever this says, so it only matters for a boat that never
+    finishes. An offshore race must not lose its trackers mid-sea to a figure
+    meant for a club race, which is why it is the race's own.
+    """
+    limit = race_time_limit_h(race)
+    return limit + TIME_LIMIT_MARGIN_H if limit is not None else tracking_window_h()
+
+
 def race_ref(race: Any) -> str:
     """The name a race's course goes under at the gateway: ``r<id>-<created>``.
 
@@ -249,14 +292,18 @@ def race_name_for_ref(ref: Any) -> str:
     return str(race["name"] or "") if race is not None else ""
 
 
+def _contract_at_least(major: int, minor: int) -> bool:
+    with feed.FEED_LOCK:
+        contract = str((feed.FEED_STATE["hello"] or {}).get("contract") or "")
+    match = re.match(r"^(\d+)\.(\d+)", contract)
+    return bool(match) and (int(match.group(1)), int(match.group(2))) >= (major, minor)
+
+
 def _speaks_courses() -> bool:
     """Whether the gateway has said it takes courses: contract 1.2 or later.
     An older gateway would answer each document 404, and there is no point
     asking it."""
-    with feed.FEED_LOCK:
-        contract = str((feed.FEED_STATE["hello"] or {}).get("contract") or "")
-    match = re.match(r"^(\d+)\.(\d+)", contract)
-    return bool(match) and (int(match.group(1)), int(match.group(2))) >= (1, 2)
+    return _contract_at_least(1, 2)
 
 
 # ---------------------------------------------------------------------------
@@ -536,7 +583,7 @@ def build_document(race: Any, entries: Optional[List[Any]] = None
     doc = {
         "name": str(race["name"] or f"Race {race['id']}")[:80],
         "reason": "set",
-        "end_utc": utc_text(last_start + timedelta(hours=tracking_window_h())),
+        "end_utc": utc_text(last_start + timedelta(hours=tracking_hours(race))),
         "force": False,
         "starts": starts,
         # Each end as [lat, lon], "b" the seaward end, as detection is to use them.
@@ -799,7 +846,6 @@ def _candidates(now: float) -> List[Tuple[Any, Optional[Dict[str, Any]]]]:
         stored = {r["race_ref"]: dict(r) for r in db.execute("SELECT * FROM race_publish")}
     out: List[Tuple[Any, Optional[Dict[str, Any]]]] = []
     seen = set()
-    window_s = tracking_window_h() * 3600.0
     for race in races:
         ref = race_ref(race)
         row = stored.get(ref)
@@ -809,7 +855,7 @@ def _candidates(now: float) -> List[Tuple[Any, Optional[Dict[str, Any]]]]:
         due_from = warning.timestamp() - PUBLISH_AHEAD_S
         # The last start is at most an hour or so after the first warning; the
         # window is worked out exactly once the document is built.
-        due_to = warning.timestamp() + window_s + 6 * 3600.0
+        due_to = warning.timestamp() + tracking_hours(race) * 3600.0 + 6 * 3600.0
         if (due_from <= now <= due_to) or (row and row["state"] == "live"):
             out.append((race, row))
             seen.add(ref)
@@ -933,9 +979,14 @@ def _plan(cfg: Dict[str, str], race: Any, ref: str, row: Optional[Dict[str, Any]
     entries = get_entries(race_id)
     schedule = race_start_schedule(race)
     starts = [s["dt"] for s in schedule if s.get("dt")]
-    window_end = (max(starts) + timedelta(hours=tracking_window_h())).timestamp() if starts else None
+    window_end = (max(starts) + timedelta(hours=tracking_hours(race))).timestamp() if starts else None
     if race_over(race, entries) or (window_end is not None and now > window_end):
         _note(race_id, "")
+        # "over", the day's last race too: since contract 1.3 the gateway keeps
+        # the trackers at race rates for its between-races time, so each sends
+        # the end of its track after its finish and the next race's course
+        # reaches it in seconds; then they drop to standby by themselves.
+        # "day_over" parks at once, which cut the desk run's track short.
         return _delete(cfg, ref, race_id, "over", str(race["start_time"] or ""), now) if live else None
     warning = race_first_warning_dt(race)
     if warning is None or now < warning.timestamp() - PUBLISH_AHEAD_S:
@@ -1032,7 +1083,12 @@ def _put(cfg: Dict[str, str], race: Any, ref: str, doc: Dict[str, Any], doc_hash
 
 
 def _delete(cfg: Dict[str, str], ref: str, race_id: int, reason: str, start: str, now: float) -> bool:
-    """Take a race's course back from the gateway: its trackers are parked."""
+    """Take a race's course back from the gateway.
+
+    Since contract 1.3, "over" and "abandoned" give its trackers the club's
+    between-races course, at race rates until the gateway's between-races time
+    runs out (the reply's "holding" and "holding_until_utc"); "day_over", which
+    this app does not send, parks them at once ("parked")."""
     try:
         reply = feed._call(cfg, "DELETE", f"/races/{urllib.parse.quote(ref, safe='')}/course?reason={reason}")
     except Exception as exc:
@@ -1625,6 +1681,29 @@ def _course_state(unit_row: Optional[Dict[str, Any]], current: Dict[str, Dict[st
     return f"not yet taken since {_clock(since)[:5]}" if since is not None else "not yet taken"
 
 
+def _released_to(row: Dict[str, Any]) -> str:
+    """What the gateway said it did with a released race's trackers.
+
+    The time is from this race's own answer: a later race's release moves the
+    shared between-races course on, so a tracker may stay at race rates longer.
+    """
+    try:
+        reply = json.loads(row.get("deleted_reply") or "{}")
+    except ValueError:
+        return ""
+    if not isinstance(reply, dict):
+        return ""
+    if reply.get("holding"):
+        until = feed._utc_ms(reply.get("holding_until_utc"))
+        if until is not None and until <= time.time() * 1000:
+            return " They are back in standby."
+        return (f" They stay at race rates for the next race until {_clock(until)[:5]}." if until is not None
+                else " They stay at race rates for the next race.")
+    if reply.get("parked"):
+        return " They are back in standby."
+    return ""
+
+
 def race_view(race: Any, entries: List[Any]) -> Optional[Dict[str, Any]]:
     """What the race sheet shows of the trackers' course and claims.
 
@@ -1658,7 +1737,8 @@ def race_view(race: Any, entries: List[Any]) -> Optional[Dict[str, Any]]:
         view["line"] = f"Course not sent to the trackers yet, {why}."
     elif row and row["state"] == "deleted":
         view["line"] = ("The trackers were released: the race was "
-                        f"{'abandoned' if row['deleted_reason'] == 'abandoned' else 'over'}.")
+                        f"{'abandoned' if row['deleted_reason'] == 'abandoned' else 'over'}."
+                        + _released_to(row))
     elif row and row.get("accepted_at"):
         try:
             sent = json.loads(row.get("reply_json") or "{}").get("groups") or []

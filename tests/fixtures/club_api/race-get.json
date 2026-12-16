@@ -7,7 +7,7 @@
   "starts": [
    {
     "group": "1",
-    "start_utc": "2026-12-16T11:33:14Z",
+    "start_utc": "2026-12-16T18:42:18Z",
     "signalled_utc": null,
     "units": [
      "ISORA17"
@@ -51,7 +51,7 @@
    }
   ]
  },
- "doc_hash": "sha256:37dc581c32aca6b8485bb68d32b343a7791718912887896c05939a4fc6d7ebad",
+ "doc_hash": "sha256:9a99db9d42fa9e6762f0d8b63f612af261d5ac79d1949b9db21893c93fa76919",
  "groups": [
   {
    "group": "1",
@@ -59,8 +59,8 @@
    "course_id": 1,
    "revision": 0,
    "change": null,
-   "in_force_from_utc": "2026-12-16T11:03:14Z",
-   "start_utc": "2026-12-16T11:33:14Z",
+   "in_force_from_utc": "2026-12-16T18:12:18Z",
+   "start_utc": "2026-12-16T18:42:18Z",
    "units": [
     {
      "id": "ISORA17",
@@ -84,10 +84,10 @@
    "course_id": 1,
    "revision": 0,
    "state": "armed",
-   "in_force_from_utc": "2026-12-16T11:03:14Z",
+   "in_force_from_utc": "2026-12-16T18:12:18Z",
    "reason": "set"
   }
  ],
  "over": null,
- "now_utc": "2026-12-16T11:03:14Z"
+ "now_utc": "2026-12-16T18:12:18Z"
 }

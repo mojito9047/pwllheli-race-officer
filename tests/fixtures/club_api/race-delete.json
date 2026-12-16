@@ -1,7 +1,11 @@
 {
- "race_ref": "race-53",
- "reason": "abandoned",
+ "race_ref": "race-52",
+ "reason": "over",
  "parked": [],
+ "holding": [
+  "ISORA17"
+ ],
+ "holding_until_utc": "2026-12-16T19:12:18Z",
  "moved": [],
- "now_utc": "2026-12-16T11:03:14Z"
+ "now_utc": "2026-12-16T18:12:18Z"
 }

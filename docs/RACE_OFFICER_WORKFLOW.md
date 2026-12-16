@@ -79,6 +79,11 @@ Use **Course & start** to:
 - Set or change race name.
 - Assign or change series.
 - Set the **first warning signal** time in whole minutes; seconds are forced to `00`.
+- Set the race's **time limit** in hours after its last start, or leave it blank for
+  the series' (set on the series page). The club's own trackers stay at race rates
+  until an hour after it; with no time limit at all, for the club's cut-off in
+  Settings (36 hours by default). Set it for an offshore race. See
+  [`TRACKING.md`](TRACKING.md).
 - Review the default series start plan or untick **Use the series default start plan** and set a race-specific start plan.
 - Select a fixed CHPSC course. Until somebody does, the race reads **Course not
   set** here and on the competitor page, and the spoken VHF course announcement

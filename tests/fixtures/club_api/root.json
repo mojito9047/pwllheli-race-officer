@@ -1,7 +1,7 @@
 {
- "contract": "1.2",
- "gateway": "1.0.0+f4f399a",
- "epoch": "c34edd1499407b09",
+ "contract": "1.3",
+ "gateway": "1.0.0+426c294",
+ "epoch": "12b184f8274d8366",
  "club": {
   "id": "pwllheli",
   "name": "Pwllheli SC"
@@ -51,5 +51,5 @@
   "5": "inferred",
   "6": "early"
  },
- "now_utc": "2026-12-16T11:03:14Z"
+ "now_utc": "2026-12-16T18:12:18Z"
 }

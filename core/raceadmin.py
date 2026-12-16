@@ -1156,3 +1156,35 @@ def delete_series(db: sqlite3.Connection, series_id: int, actor: str = "system")
     db.commit()
     log_activity("series deleted", f"#{series_id} '{name}'", user=actor)
     return name
+
+
+# ---------------------------------------------------------------------------
+# A race's time limit
+# ---------------------------------------------------------------------------
+TIME_LIMIT_MAX_H = 168
+
+
+def parse_time_limit_h(text: Any) -> Tuple[Optional[float], str]:
+    """A time limit typed in hours: (hours, "") or (None, "") for none, or
+    (None, why) when it cannot be one. Blank or 0 is no limit of its own."""
+    raw = str(text or "").strip().replace(",", ".")
+    if not raw:
+        return None, ""
+    try:
+        hours = float(raw)
+    except ValueError:
+        return None, "The time limit must be a number of hours."
+    if hours != hours or hours < 0 or hours > TIME_LIMIT_MAX_H:
+        return None, f"The time limit must be between 0 and {TIME_LIMIT_MAX_H} hours."
+    return (round(hours, 2) if hours > 0 else None), ""
+
+
+def save_time_limit(db: sqlite3.Connection, table: str, row_id: int, hours: Optional[float],
+                    actor: str = "system") -> None:
+    """Store a race's (table "races") or a series' ("race_series") time limit."""
+    if table not in ("races", "race_series"):
+        raise ValueError(table)
+    db.execute(f"UPDATE {table} SET time_limit_h = ? WHERE id = ?", (hours, int(row_id)))
+    db.commit()
+    log_activity("time limit set", f"{'race' if table == 'races' else 'series'} #{row_id} · "
+                 + (f"{hours:g} h" if hours else "none of its own"), user=actor)

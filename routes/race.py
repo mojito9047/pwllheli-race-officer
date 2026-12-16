@@ -11,7 +11,7 @@ import re
 from core import track
 from core import lines
 from core import gatewaycourses
-from core.raceadmin import next_whole_minute
+from core.raceadmin import next_whole_minute, parse_time_limit_h, save_time_limit
 from core.timeutils import suggested_warning_time
 from core.series import export_attachment
 from core.racesignals import LOWER_AP_MIN_LEAD_S
@@ -324,9 +324,22 @@ def race_detail(race_id: int):
         gps_auto_confirm=bool(row_get(race, "gps_auto_confirm", 0)),
         gps_pending_proposals=pending_proposals_for_race(race_id),
         gateway_view=gateway_view,
+        time_limit_h=row_get(race, "time_limit_h", None),
+        time_limit_series_h=_series_time_limit(race),
+        tracking_fallback_h=gatewaycourses.tracking_window_h(),
         trackers=list_trackers(),
         class_config_help=CLASS_CONFIG_HELP, start_plan_help=START_PLAN_HELP
     )
+
+
+def _series_time_limit(race: Any) -> Optional[float]:
+    """The race's series' time limit, for the hint beside the race's own box."""
+    series = race_series_row(race)
+    try:
+        hours = float(row_get(series, "time_limit_h", None) or 0) if series is not None else 0.0
+    except (TypeError, ValueError):
+        hours = 0.0
+    return hours if hours > 0 else None
 
 
 @app.route("/race/<int:race_id>/update", methods=["POST"])
@@ -376,9 +389,16 @@ def update_race(race_id: int):
         choosing_course=bool(course_choice),
         start_plan=start_plan,
     )
+    limit, limit_error = parse_time_limit_h(request.form.get("time_limit_h"))
+    if limit_error:
+        flash(limit_error, "error")
+        return redirect(back)
     try:
         with get_db() as db:
             result = update_race_settings(db, race, settings, actor=current_actor())
+            # Only from a form that shows the box: absent is "leave it alone".
+            if "time_limit_h" in request.form:
+                save_time_limit(db, "races", race_id, limit, actor=current_actor())
     except RaceValidationError as exc:
         flash(exc.message, "error")
         return redirect(back)
