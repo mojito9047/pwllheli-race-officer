@@ -458,93 +458,108 @@
 </details>
 
 <details class="card settings-section" id="gps-tracking">
-  <summary><h3>GPS tracking &amp; automated finishes</h3><span>Boat trackers via Traccar; RO-confirmed GPS finishes</span></summary>
-  <p class="muted small">Boats carry Queclink trackers that report to a Traccar server on the relay. The hut app pulls positions from Traccar (outbound — no open port on the hut), shows the fleet live on the race course chart, and can detect finish-line crossings. Turn on the simulator to preview the map and auto-finish without any hardware.</p>
-  <div class="three-col">
+  <summary><h3>GPS tracking &amp; automated finishes</h3><span>Tracking and finishes; bought trackers through Traccar; the club's own trackers through their gateway</span></summary>
+  <p class="muted small">Positions can come from two kinds of tracker, set up in their own parts below: bought trackers that report to a Traccar server on the relay, and the club's own trackers that report to the club's tracker gateway. A club can use either, both or neither. What is set first applies to all of them. Turn on the simulator to preview the map and auto-finish without any hardware.</p>
+
+  {# What applies to every tracker, whichever way its positions arrive. #}
+  <section class="settings-subsection" id="gps-tracking-common">
+    <h4>Tracking and finishes</h4>
+    <div class="three-col">
+      <label class="checkbox-inline">
+        <input form="settingsSaveForm" type="checkbox" name="track_enabled" value="1" {% if config.track_enabled %}checked{% endif %}>
+        Enable GPS tracking
+      </label>
+      <label class="checkbox-inline">
+        <input form="settingsSaveForm" type="checkbox" name="track_sim_enabled" value="1" {% if config.track_sim_enabled %}checked{% endif %}>
+        Simulate boats (demo without hardware)
+      </label>
+      <label class="checkbox-inline">
+        <input form="settingsSaveForm" type="checkbox" name="gps_finish_horn" value="1" {% if config.gps_finish_horn %}checked{% endif %}>
+        Sound horn on auto-confirmed GPS finish
+      </label>
+    </div>
+    <div class="three-col">
+      <label>Position history retention (days)
+        <input form="settingsSaveForm" type="number" name="track_retention_days" min="1" max="3650" value="{{ config.track_retention_days }}">
+      </label>
+      <label>Mark-rounding radius (metres)
+        <input form="settingsSaveForm" type="number" name="track_rounding_radius_m" min="10" max="500" value="{{ config.track_rounding_radius_m }}">
+      </label>
+      <label>Rounding gate reach (metres)
+        <input form="settingsSaveForm" type="number" name="track_gate_reach_m" min="50" max="5000" value="{{ config.track_gate_reach_m }}">
+      </label>
+    </div>
+    <p class="muted small">Within the <strong>radius</strong> a boat counts as having rounded whichever way it passed. Beyond it, the <strong>gate reach</strong> is how far off it may pass on the hand the course requires and still count. A third test needs no setting. See <a href="{{ url_for('documentation_markdown', slug='tracking') }}">Yacht tracking</a> for how they work together.</p>
+    <div class="status-box {{ 'ok' if track_status.ok else 'warn' }} small-top">
+      <strong>GPS tracking:</strong> <span id="trackSettingsStatus">{{ track_status.message }}</span>
+      {% if track_status.devices %}<br><span class="small">{{ track_status.devices|length }} tracker(s) reporting{% if track_status.sim %} (simulated){% endif %}.</span>{% endif %}
+      <br><span class="small muted">Assign trackers to boats and add/remove trackers on the <a href="{{ url_for('trackers_page') }}">Trackers</a> page.</span>
+    </div>
+  </section>
+
+  {# Bought trackers: Queclink, Teltonika and the like, through Traccar on the relay. #}
+  <section class="settings-subsection" id="gps-tracking-traccar">
+    <h4>Bought trackers (Traccar)</h4>
+    <p class="muted small">Trackers bought in report to a Traccar server on the relay. The hut app pulls their positions from Traccar (outbound, no open port on the hut), and Traccar can also push each fix here as it arrives. Leave this part blank if the club has none.</p>
+    <div class="three-col">
+      <label>Traccar base URL
+        <input form="settingsSaveForm" type="text" name="traccar_base_url" value="{{ config.traccar_base_url }}" placeholder="https://race.yourclub.org/traccar">
+      </label>
+      <label>Traccar API token
+        <input form="settingsSaveForm" type="password" name="traccar_token" value="{{ config.traccar_token }}" placeholder="Bearer token" autocomplete="off">
+      </label>
+      <label>Poll interval (seconds)
+        <input form="settingsSaveForm" type="number" name="track_poll_seconds" min="2" max="60" value="{{ config.track_poll_seconds }}">
+      </label>
+    </div>
+    <div class="two-col">
+      <label>Push ingest token
+        <input form="settingsSaveForm" type="password" name="track_ingest_secret" value="{{ config.track_ingest_secret }}" placeholder="shared secret" autocomplete="off">
+        <span class="small muted">Optional. Set the same value in the relay's <code>forward.header</code> so Traccar pushes each fix to this app the moment it arrives, instead of waiting for the next poll. Leave blank to poll only.</span>
+      </label>
+    </div>
+    {# On its own row: it has an explanation to sit with. #}
     <label class="checkbox-inline">
-      <input form="settingsSaveForm" type="checkbox" name="track_enabled" value="1" {% if config.track_enabled %}checked{% endif %}>
-      Enable GPS tracking
+      <input form="settingsSaveForm" type="checkbox" name="track_race_poll_enabled" value="1" {% if config.track_race_poll_enabled %}checked{% endif %}>
+      Ask racing boats where they are
     </label>
-    <label class="checkbox-inline">
-      <input form="settingsSaveForm" type="checkbox" name="track_sim_enabled" value="1" {% if config.track_sim_enabled %}checked{% endif %}>
-      Simulate boats (demo without hardware)
-    </label>
-    <label class="checkbox-inline">
-      <input form="settingsSaveForm" type="checkbox" name="gps_finish_horn" value="1" {% if config.gps_finish_horn %}checked{% endif %}>
-      Sound horn on auto-confirmed GPS finish
-    </label>
-  </div>
-  {# On its own row rather than a fourth in the grid above. Those tracks cannot shrink
-     below their text, so a fourth entry crowds the row and pushes it past the edge —
-     and this one has an explanation to sit with, which the others do not. #}
-  <label class="checkbox-inline">
-    <input form="settingsSaveForm" type="checkbox" name="track_race_poll_enabled" value="1" {% if config.track_race_poll_enabled %}checked{% endif %}>
-    Ask racing boats where they are
-  </label>
-  <p class="muted small">Asks each racing GL521MG for its position every 20 s, from the warning
-    signal to a minute after it finishes, instead of waiting up to 45 s for its own report.
-    Costs about 1%/h of that tracker's battery. Other models are unaffected — see
-    <a href="{{ url_for('documentation_markdown', slug='tracking') }}">Yacht tracking</a>.</p>
-  <div class="three-col">
-    <label>Traccar base URL
-      <input form="settingsSaveForm" type="text" name="traccar_base_url" value="{{ config.traccar_base_url }}" placeholder="https://race.yourclub.org/traccar">
-    </label>
-    <label>Traccar API token
-      <input form="settingsSaveForm" type="password" name="traccar_token" value="{{ config.traccar_token }}" placeholder="Bearer token" autocomplete="off">
-    </label>
-    <label>Poll interval (seconds)
-      <input form="settingsSaveForm" type="number" name="track_poll_seconds" min="2" max="60" value="{{ config.track_poll_seconds }}">
-    </label>
-  </div>
-  <div class="three-col">
-    <label>Position history retention (days)
-      <input form="settingsSaveForm" type="number" name="track_retention_days" min="1" max="3650" value="{{ config.track_retention_days }}">
-    </label>
-    <label>Mark-rounding radius (metres)
-      <input form="settingsSaveForm" type="number" name="track_rounding_radius_m" min="10" max="500" value="{{ config.track_rounding_radius_m }}">
-    </label>
-    <label>Rounding gate reach (metres)
-      <input form="settingsSaveForm" type="number" name="track_gate_reach_m" min="50" max="5000" value="{{ config.track_gate_reach_m }}">
-    </label>
-  </div>
-  <p class="muted small">Within the <strong>radius</strong> a boat counts as having rounded whichever way it passed. Beyond it, the <strong>gate reach</strong> is how far off it may pass on the hand the course requires and still count. A third test needs no setting. See <a href="{{ url_for('documentation_markdown', slug='tracking') }}">Yacht tracking</a> for how they work together.</p>
-  <div class="two-col">
-    <label>Push ingest token
-      <input form="settingsSaveForm" type="password" name="track_ingest_secret" value="{{ config.track_ingest_secret }}" placeholder="shared secret" autocomplete="off">
-      <span class="small muted">Optional. Set the same value in the relay's <code>forward.header</code> so Traccar pushes each fix to this app the moment it arrives, instead of waiting for the next poll. Leave blank to poll only.</span>
-    </label>
-    <label>Tracker gateway token
-      <input form="settingsSaveForm" type="password" name="track_gateway_ingest_secret" value="{{ config.track_gateway_ingest_secret }}" placeholder="a different secret" autocomplete="off">
-      <span class="small muted">Only for a club whose own trackers report through a tracker gateway. It must differ from the push ingest token. Positions sent with it are kept only for trackers added from “Trackers heard through the gateway” on the Trackers page.</span>
-    </label>
-  </div>
-  <div class="two-col">
-    <label>Tracker gateway address
-      <input form="settingsSaveForm" type="text" name="gateway_api_url" value="{{ config.gateway_api_url }}" placeholder="https://gateway.example.org" autocomplete="off">
-      <span class="small muted">Only for a club with a tracker gateway. It must start with <code>https://</code>, unless the gateway runs on this PC.</span>
-    </label>
-    <label>Tracker gateway feed token
-      <input form="settingsSaveForm" type="password" name="gateway_api_token" value="{{ config.gateway_api_token }}" placeholder="from the gateway's operator" autocomplete="off">
-      <span class="small muted">The token the gateway's operator issued to this club, for reading what its trackers report.</span>
-    </label>
-  </div>
-  <div class="two-col">
-    <label>Tracking window after the last start (hours)
-      <input form="settingsSaveForm" type="number" name="gateway_tracking_window_h" min="1" max="48" value="{{ config.gateway_tracking_window_h }}">
-      <span class="small muted">Sent with each race's course: how long after the last start the trackers stay at race rates.</span>
-    </label>
-  </div>
-  <div class="status-box {{ 'ok' if track_status.ok else 'warn' }} small-top">
-    <strong>GPS tracking:</strong> <span id="trackSettingsStatus">{{ track_status.message }}</span>
-    {% if track_status.devices %}<br><span class="small">{{ track_status.devices|length }} tracker(s) reporting{% if track_status.sim %} (simulated){% endif %}.</span>{% endif %}
-    {% if track_status.push_text %}<br><span class="small">{{ track_status.push_text }}</span>{% endif %}
-    {% if track_status.gateway_text %}<br><span class="small">{{ track_status.gateway_text }}</span>{% endif %}
-    {% if track_status.gateway_feed_text %}<br><span class="small">{{ track_status.gateway_feed_text }}</span>{% endif %}
-    <br><span class="small muted">Assign trackers to boats and add/remove trackers on the <a href="{{ url_for('trackers_page') }}">Trackers</a> page.</span>
-  </div>
+    <p class="muted small">Asks each racing GL521MG for its position every 20 s, from the warning
+      signal to a minute after it finishes, instead of waiting up to 45 s for its own report.
+      Costs about 1%/h of that tracker's battery. Other models are unaffected — see
+      <a href="{{ url_for('documentation_markdown', slug='tracking') }}">Yacht tracking</a>.</p>
+    {% if track_status.push_text %}<p class="small">{{ track_status.push_text }}</p>{% endif %}
+  </section>
+
+  {# The club's own trackers: their gateway, which this app calls out to. #}
+  <section class="settings-subsection" id="gps-tracking-gateway">
+    <h4>The club's own trackers (tracker gateway)</h4>
+    <p class="muted small">The club's own trackers report to its tracker gateway, not to Traccar. This app calls the gateway for their positions, health and claims, and sends each race's course to them. The address and feed token come from the gateway's operator. Leave this part blank if the club has none.</p>
+    <div class="two-col">
+      <label>Gateway address
+        <input form="settingsSaveForm" type="text" name="gateway_api_url" value="{{ config.gateway_api_url }}" placeholder="https://gateway.example.org" autocomplete="off">
+        <span class="small muted">It must start with <code>https://</code>, unless the gateway runs on this PC.</span>
+      </label>
+      <label>Gateway feed token
+        <input form="settingsSaveForm" type="password" name="gateway_api_token" value="{{ config.gateway_api_token }}" placeholder="from the gateway's operator" autocomplete="off">
+        <span class="small muted">The token the gateway's operator issued to this club.</span>
+      </label>
+    </div>
+    <div class="two-col">
+      <label>Tracking window after the last start (hours)
+        <input form="settingsSaveForm" type="number" name="gateway_tracking_window_h" min="1" max="48" value="{{ config.gateway_tracking_window_h }}">
+        <span class="small muted">Sent with each race's course: how long after the last start the trackers stay at race rates.</span>
+      </label>
+      <label>Gateway push token
+        <input form="settingsSaveForm" type="password" name="track_gateway_ingest_secret" value="{{ config.track_gateway_ingest_secret }}" placeholder="optional" autocomplete="off">
+        <span class="small muted">Optional, and not needed with the feed, which brings the positions. Only if the gateway is also set to push positions here; it must differ from the Traccar push ingest token.</span>
+      </label>
+    </div>
+    {% if track_status.gateway_feed_text %}<p class="small">{{ track_status.gateway_feed_text }}</p>{% endif %}
+    {% if track_status.gateway_text %}<p class="small">{{ track_status.gateway_text }}</p>{% endif %}
+  </section>
 
   <section class="settings-subsection">
-    <h4>SIM connectivity (Hologram)</h4>
+    <h4>SIM connectivity for bought trackers (Hologram)</h4>
     <label class="checkbox-inline">
       <input form="settingsSaveForm" type="checkbox" name="hologram_enabled" value="1" {% if config.hologram_enabled %}checked{% endif %}>
       Show SIM status on the Trackers page

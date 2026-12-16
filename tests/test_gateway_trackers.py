@@ -568,3 +568,35 @@ class TestATrialIsJudgedFairly:
         filled, error = track.backfill_positions()
         assert error is None and filled == 20
         assert all(r["boat_id"] is None for r in _stored("TRIAL"))
+
+
+class TestTheSettingsSayWhichTrackersEachPartIsFor:
+    """GPS tracking is in three parts: what applies to every tracker, the
+    bought trackers through Traccar, and the club's own through their gateway
+    (asked for by the owner, 16 December 2026)."""
+
+    def _part(self, page, part_id):
+        start = page.index(f'id="{part_id}"')
+        end = page.find("</section>", start)
+        return page[start:end]
+
+    def test_each_setting_is_in_its_own_part(self, logged_in_client):
+        page = logged_in_client.get("/admin/settings").get_data(as_text=True)
+        common = self._part(page, "gps-tracking-common")
+        traccar = self._part(page, "gps-tracking-traccar")
+        gateway = self._part(page, "gps-tracking-gateway")
+        for name in ("track_enabled", "track_sim_enabled", "gps_finish_horn", "track_retention_days",
+                     "track_rounding_radius_m", "track_gate_reach_m"):
+            assert f'name="{name}"' in common, name
+        for name in ("traccar_base_url", "traccar_token", "track_poll_seconds", "track_ingest_secret",
+                     "track_race_poll_enabled"):
+            assert f'name="{name}"' in traccar, name
+        for name in ("gateway_api_url", "gateway_api_token", "gateway_tracking_window_h",
+                     "track_gateway_ingest_secret"):
+            assert f'name="{name}"' in gateway, name
+        assert "Bought trackers (Traccar)" in traccar
+        assert "The club's own trackers (tracker gateway)" in gateway
+
+    def test_the_gateway_push_line_is_not_mistaken_for_the_feed(self, client):
+        _settings()
+        assert track.track_runtime_status()["gateway_text"].startswith("Gateway push:")

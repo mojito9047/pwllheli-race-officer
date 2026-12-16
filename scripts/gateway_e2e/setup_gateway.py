@@ -17,6 +17,7 @@ GW = HERE / "gateway"
 TRACKER_REPO = Path(r"C:\Users\pdunlop\Projects\ISORA Tracker")
 UDP_PORT = 5693          # not 5683: a real gateway may be listening on this PC
 CLUB_API_PORT = 8096     # not 8095, the club API's default, for the same reason
+UI_PORT = 8091              # not 8090: a real gateway's web page may be on this PC
 
 secrets_path = HERE / "secrets.json"
 saved = json.loads(secrets_path.read_text(encoding="utf-8"))
@@ -25,6 +26,9 @@ saved = json.loads(secrets_path.read_text(encoding="utf-8"))
 # secrets, where run_ro.py reads it. Kept if it is already there, so that
 # running this again does not lock out a Race Officer that is already running.
 saved.setdefault("club_api_token", secrets.token_urlsafe(32))
+# The gateway's own web page, on this PC only, for looking at what it holds.
+saved.setdefault("gateway_ui_password", secrets.token_urlsafe(18))
+saved["gateway_ui_url"] = f"http://127.0.0.1:{UI_PORT}/"
 saved["club_api_url"] = f"http://127.0.0.1:{CLUB_API_PORT}"
 secrets_path.write_text(json.dumps(saved, indent=2), encoding="utf-8")
 GW.mkdir(exist_ok=True)
@@ -47,6 +51,7 @@ config = {
     # The club API (the tracker repository's docs/CLUB-API.md): a process of its
     # own beside the gateway, which the gateway itself does not read. One club,
     # holding the same two units.
+    "ui": {"host": "127.0.0.1", "port": UI_PORT, "password": saved["gateway_ui_password"]},
     "club_api": {"host": "127.0.0.1", "port": CLUB_API_PORT, "clubs": [
         {"id": "pwllheli", "name": "Pwllheli Sailing Club (sandbox)",
          "token_sha256": hashlib.sha256(saved["club_api_token"].encode("utf-8")).hexdigest(),
@@ -61,5 +66,6 @@ course.update({"course_id": 901, "revision": int(sys.argv[1]) if len(sys.argv) >
                "start_time": iso(now - 12 * 3600), "end_time": iso(now + 12 * 3600)})
 (GW / "course.json").write_text(json.dumps(course, indent=2), encoding="utf-8")
 print(f"written {config_path}")
+print(f"the gateway's web page will be at {saved['gateway_ui_url']}; its password is in {secrets_path}")
 print(f"the club API will listen on {saved['club_api_url']}; its token is in {secrets_path}")
 print(f"written {GW / 'course.json'} (start {course['start_time']})")

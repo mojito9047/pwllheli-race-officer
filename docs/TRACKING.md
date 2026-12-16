@@ -690,8 +690,9 @@ how a simulated fleet can be sailed through the real relay.
 
 The club's own trackers do not go through Traccar. Their gateway pushes each position
 straight to `/api/track/ingest`, the endpoint Traccar's forwarder uses, under a token of
-its own: **Settings → GPS tracking → Tracker gateway token**. A club with no gateway
-leaves it blank and nothing on this page changes.
+its own: **Settings → GPS tracking → The club's own trackers → Gateway push token**. It
+is optional: the feed (below) brings the positions as well, and a club reading the feed
+needs no push. A club with no gateway leaves it blank and nothing on this page changes.
 
 The gateway's token is held to tighter rules than the relay's, because it sits on a
 server the club does not run:
@@ -700,8 +701,8 @@ server the club does not run:
   token is counted and dropped, so the token cannot write a track for another boat's
   tracker. The reply counts them in `received`, as it does every usable fix in the
   push, and again in `ignored`.
-- **The token must differ from the Push ingest token.** Set to the same value it is
-  treated as the relay's, and the status box in Settings says so.
+- **The token must differ from the Traccar Push ingest token.** Set to the same value it
+  is treated as the relay's, and Settings says so on its *Gateway push:* line.
 - **A list of strangers is bounded.** Up to 200 trackers that are not added are
   remembered, the one heard longest ago making room for a new one.
 - **A fix with no readable time is refused.** The relay's is called "now", which suits a
@@ -736,12 +737,12 @@ address at all. Where both run, each position arrives twice and is kept once. Be
 gateway's operator takes the push away, check that the **Gateway feed:** line in Settings
 counts positions *received through it*.
 
-Two settings switch it on, both under **Settings → GPS tracking**, and both come from the
-gateway's operator:
+Two settings switch it on, both under **Settings → GPS tracking → The club's own trackers
+(tracker gateway)**, and both come from the gateway's operator:
 
-- **Tracker gateway address**, the gateway's web address.
-- **Tracker gateway feed token**, the token issued to this club. It is not the Tracker
-  gateway token above, which is the one the gateway uses to push positions here.
+- **Gateway address**, the gateway's web address.
+- **Gateway feed token**, the token issued to this club. It is not the Gateway push token
+  above, which is the one the gateway would use to push positions here.
 
 A club with no gateway leaves both blank; nothing is called and nothing on any page
 changes.
@@ -934,7 +935,8 @@ with the tracks and the claims to help.
 The **Trackers page** names the race beside each claim made in one.
 
 **Setting.** *Tracking window after the last start (hours)*, under **Settings → GPS
-tracking**, default 8: how long after a race's last start its trackers stay at race rates.
+tracking → The club's own trackers**, default 8: how long after a race's last start its
+trackers stay at race rates.
 
 ### Trying a tracker beside another
 

@@ -5261,12 +5261,12 @@ def gateway_status_text(configured: bool, same_as_relay: bool, count: int,
     if not configured:
         return ""
     if same_as_relay:
-        return ("Gateway: its token is the same as the push ingest token, so it is being treated "
-                "as the relay. Give the gateway a token of its own.")
+        return ("Gateway push: its token is the same as the push ingest token, so it is being treated "
+                "as the Traccar relay. Give the gateway a token of its own.")
     if last_at is None:
-        return "Gateway: token set, nothing received since the app started."
+        return "Gateway push: token set, nothing pushed since the app started (not needed while the feed brings the positions)."
     fixes = "1 fix" if count == 1 else f"{count:,} fixes"
-    return f"Gateway: {fixes} stored since the app started, last heard {_fmt_age(max(0.0, time.time() - last_at))}."
+    return f"Gateway push: {fixes} stored since the app started, last heard {_fmt_age(max(0.0, time.time() - last_at))}."
 
 
 def push_status_text(configured: bool, forward_count: int, last_forward_at: Optional[float] = None) -> str:
