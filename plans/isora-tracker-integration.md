@@ -800,3 +800,45 @@ The owner deleted ISORA1 and ISORA2 from Traccar the same evening. The home
 gateway still has its Traccar sink (`club-relay`), so it goes on forwarding their
 positions to Traccar; removing that sink is for the tracker chat, with the
 owner's go-ahead.
+
+### 16 December 2026, evening: the desk run (stage C) — a real tracker's finish becomes the result
+
+The first run of real tracker firmware through Race Officer. ISORA2 on the
+bench with a bench build from the tracker repo's current main ("0.10, commit
+56ce69c+bench", which has the inferred-mark, early-start and finish-line rules),
+its GPS fed by the tracker chat's J-Link tool at 7 knots. ISORA1 was left on its
+battery run, untouched. The hut copy (`run_hut_copy.py`) read the home gateway;
+the race was made with `scripts/gateway_e2e/desk_race.py`.
+
+Race 113, "Desk run ISORA2", club course 15 (F, O, 1, finish through the line
+with O to starboard), one boat with ISORA2, auto-confirm on:
+
+| UTC | What happened |
+|---|---|
+| 17:07:39 | The copy published the course; the gateway gave it course 902 |
+| 17:11:39 | ISORA2 took 902 at its standby report |
+| 17:12:49 | Start brought forward to 17:28; the gateway gave it course 903 |
+| 17:16:57 | ISORA2 took 903 and went into race mode |
+| 17:28:57 | Start claim (line), received 3 s later |
+| 17:34:39 / 17:40:34 / 17:42:22 | Mark claims F, O, 1 (radius, 46.5 to 47.7 m) |
+| 17:44:24.2 | Finish claim (line), received at 17:44:31 |
+| 17:44:31 | The copy recorded the finish from the claim, source tracker, no reasons for doubt, auto-confirmed; the race being over, it deleted the course (reason "over") |
+
+Everything arrived through the feed with no conflicts. A start moved after the
+course was taken produced a new course number, which the tracker took at its
+next contact.
+
+**Found:** the copy's per-tracker course table (`race_course_units`) did not
+pick up the takes. Both `course_taken` items were stored, but the table kept
+saying ISORA2 held 902 and had not taken the course, until the next PUT or GET
+refreshed it. **Fixed the same evening:** a course-taken item from
+the feed now updates the race's row for that tracker at once (forwards only;
+"taken" only for the group's newest course and revision), with two tests.
+Replayed on the desk run's data: 902 taken leaves it "not taken" (the start had
+moved to 903), 903 taken makes it "holds the current course".
+
+**Found:** SSH from this PC to the gateway was blocked for about ten minutes
+(16:56 to 17:04) by something on the network path, not the container (the VPN
+router or the Proxmox host firewall), after both chats made frequent SSH
+connections. The tunnel now keeps one long connection. A club API reachable on
+the gateway's LAN address would be steadier than an SSH tunnel for the copy.

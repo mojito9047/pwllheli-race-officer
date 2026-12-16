@@ -1257,7 +1257,39 @@ def _store_course_taken(db: sqlite3.Connection, item: Dict[str, Any], unit: str,
         (unit, course_id, revision, _text(item.get("race_ref")), _text(item.get("group")),
          _text(item.get("taken_utc")), _utc_ms(item.get("taken_utc")), _text(item.get("seen_in")),
          _text(item.get("link")), _text(item.get("received_utc")), seen))
+    _note_taken_in_race_units(db, item, unit, course_id, revision)
     return cur.rowcount == 1
+
+
+def _note_taken_in_race_units(db: sqlite3.Connection, item: Dict[str, Any], unit: str,
+                              course_id: int, revision: int) -> None:
+    """Bring the race's per-tracker row up to date with a course taken.
+
+    That row is otherwise only what the gateway said at the last PUT or GET,
+    which can be half an hour old: without this the race sheet went on saying
+    a tracker had not taken its course long after the feed said it had (the
+    desk run of 16 December 2026). Only ever forwards, since the feed may hand
+    an older take over after a newer one, and only for a tracker the gateway
+    listed for the race. Taken means the group's newest course and revision.
+    """
+    ref, grp = _text(item.get("race_ref")), _text(item.get("group"))
+    if not ref:
+        return
+    row = db.execute("SELECT grp, holds_course_id, holds_revision FROM race_course_units"
+                     " WHERE race_ref = ? AND unit = ?", (ref, unit)).fetchone()
+    if row is None:
+        return
+    grp = grp or row[0]
+    held = (row[1], row[2]) if row[1] is not None and row[2] is not None else None
+    if held is not None and (course_id, revision) < held:
+        return
+    newest = db.execute("SELECT course_id, revision FROM race_courses WHERE race_ref = ? AND grp = ?"
+                        " ORDER BY course_id DESC, revision DESC LIMIT 1", (ref, grp)).fetchone()
+    taken = 1 if newest is not None and (course_id, revision) == (newest[0], newest[1]) else 0
+    db.execute("UPDATE race_course_units SET taken = ?, holds_course_id = ?, holds_revision = ?,"
+               " holds_age_s = 0, link = COALESCE(?, link), heard_age_s = 0, recorded_at = ?"
+               " WHERE race_ref = ? AND unit = ?",
+               (taken, course_id, revision, _text(item.get("link")), time.time(), ref, unit))
 
 
 def fix_positions(unit: str, cols: Any, rows: Any, link: Optional[str] = None) -> List[Dict[str, Any]]:

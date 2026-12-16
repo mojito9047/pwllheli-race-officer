@@ -598,6 +598,41 @@ class TestTheGatewaysOwnReplies:
                                                           "claim")
         assert feed.FEED_STATE["unknown_items"] == 0
 
+    def test_a_course_taken_reaches_the_race_s_tracker_row_at_once(self, gw, racing, logged_in_client):
+        """Seen in the desk run of 16 December 2026: the race sheet said the
+        tracker had not taken its course long after the feed said it had,
+        because the row was only what the last PUT reply said."""
+        def taken(seq, course_id, revision=0):
+            return {"seq": seq, "type": "course_taken", "unit": "ISORA1", "course_id": course_id,
+                    "revision": revision, "race_ref": racing["ref"], "group": "1",
+                    "taken_utc": "2026-12-16T17:16:57Z", "seen_in": "status", "link": "cell",
+                    "received_utc": "2026-12-16T17:16:58Z"}
+
+        (row,) = _rows("race_course_units")
+        assert row["taken"] == 0
+        _deliver(gw, taken(2, racing["number"]))
+        (row,) = _rows("race_course_units")
+        assert (row["taken"], row["holds_course_id"], row["holds_revision"]) == (1, racing["number"], 0)
+        page = logged_in_client.get(f"/admin/race/{racing['race_id']}").get_data(as_text=True)
+        assert "holds the current course" in page and "not yet taken" not in page
+        # An older course handed over late moves nothing back.
+        _deliver(gw, taken(3, racing["number"] - 1))
+        (row,) = _rows("race_course_units")
+        assert (row["taken"], row["holds_course_id"]) == (1, racing["number"])
+
+    def test_an_older_course_taken_is_not_the_current_one(self, gw, racing):
+        """A tracker that takes the race's first number after the start has
+        moved, as ISORA2 did in the desk run, holds a course but not this one."""
+        with feed._feed_db() as db:
+            db.execute("INSERT INTO race_courses (race_ref, grp, course_id, revision, state, recorded_at)"
+                       " VALUES (?, '1', ?, 0, 'armed', ?)", (racing["ref"], racing["number"] + 1, time.time()))
+            db.commit()
+        _deliver(gw, {"seq": 2, "type": "course_taken", "unit": "ISORA1", "course_id": racing["number"],
+                      "revision": 0, "race_ref": racing["ref"], "group": "1", "taken_utc": "2026-12-16T17:11:39Z",
+                      "seen_in": "status", "link": "cell", "received_utc": "2026-12-16T17:11:40Z"})
+        (row,) = _rows("race_course_units")
+        assert (row["taken"], row["holds_course_id"]) == (0, racing["number"])
+
     def test_the_race_s_name_beside_its_claims_on_the_trackers_page(self, gw, logged_in_client):
         race_id = _race(minutes_to_warning=-60, name="Wednesday 4")
         _boat_with("ISORA1", race_id=race_id)
