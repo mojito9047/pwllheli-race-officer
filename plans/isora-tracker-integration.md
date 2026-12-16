@@ -773,3 +773,30 @@ after its start", which is true of the simulator, which sails after the gun.
 **Not built:** asking the race officer before sending a changed course with
 `force` after the start (the gateway's refusal is shown instead); a warning
 before editing the start plan of a race already sent to the trackers.
+
+### 16 December 2026, late: a copy of the hut on the development PC, on the home gateway
+
+`scripts/gateway_e2e/run_hut_copy.py` runs this branch on a cleaned copy of the
+newest hut backup (15 December, after the v1.022 upgrade) at
+`http://127.0.0.1:5066`, with the hut's own logins. Every secret is blanked and
+the horn, camera, video, uploads, off-site backup, phone notifications (whose
+store is not copied), Traccar and Hologram are off. Only GPS tracking and the
+gateway feed run.
+
+It reads the **home gateway** through an SSH tunnel from this PC to the gateway
+container's club API (no change to the gateway), with the club `pwllheli`'s
+token kept in the git-ignored `runtime/hut_copy/gateway.json`. On its first
+call the gateway bound the club `pwllheli` to this copy's installation id.
+ISORA1 and ISORA2, set up in the hut as Traccar trackers, were moved over to
+gateway trackers in the copy, and their history came back from the gateway:
+49,210 positions for ISORA1 since 12 December and 10,168 for ISORA2 since 13
+December, with four claims.
+
+**Go-live checklist, new item:** before the real hut reads the home gateway, run
+`club-release pwllheli` on the gateway, or the hut is refused as an unknown
+installation.
+
+The owner deleted ISORA1 and ISORA2 from Traccar the same evening. The home
+gateway still has its Traccar sink (`club-relay`), so it goes on forwarding their
+positions to Traccar; removing that sink is for the tracker chat, with the
+owner's go-ahead.
