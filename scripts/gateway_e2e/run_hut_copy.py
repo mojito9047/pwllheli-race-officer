@@ -43,60 +43,11 @@ STAMP = SANDBOX / "restored_from.txt"
 GATEWAY_FILE = SANDBOX / "gateway.json"
 PORT = int(os.environ.get("RO_PORT", "5066"))
 
-# Switched off or emptied on the copy: each would make it act outside itself.
-SWITCHED_OFF = {
-    "hardware_settings": {
-        "traccar_base_url": "", "track_ingest_secret": "", "track_gateway_ingest_secret": "",
-        "track_race_poll_enabled": "0", "hologram_enabled": "0",
-        "horn_active": "0", "horn_input_enabled": "0", "serial_port": "",
-        "vedirect_phoenix_port": "", "vedirect_smartshunt_port": "", "vedirect_smartsolar_port": "",
-        "gateway_api_url": "", "gateway_api_token": "",
-    },
-    "app_settings": {
-        "video_enabled": "0", "ptz_enabled": "0", "ptz_camera_url": "",
-        "start_automation_horn_enabled": "0", "start_automation_audio_enabled": "0",
-        "offsite_backup_enabled": "0", "push_enabled": "0",
-        "video_public_provider": "off", "video_public_live_provider": "local",
-    },
-}
 NOT_COPIED = {"push.db", "installation_id.txt"}
 
-
-def _set(db: sqlite3.Connection, table: str, key: str, value: str) -> None:
-    columns = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
-    if "updated_at" in columns:
-        db.execute(f"INSERT INTO {table} (key, value, updated_at) VALUES (?, ?, ?)"
-                   " ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-                   (key, value, datetime.now().isoformat(timespec="seconds")))
-    else:
-        db.execute(f"INSERT INTO {table} (key, value) VALUES (?, ?)"
-                   " ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
-
-
-def clean(db_path: Path) -> None:
-    """Blank every secret and switch off everything that reaches outside."""
-    from core import activitylog
-    db = sqlite3.connect(db_path)
-    try:
-        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-        for table in ("hardware_settings", "app_settings"):
-            if table not in tables:
-                continue
-            for (key,) in db.execute(f"SELECT key FROM {table}").fetchall():
-                if activitylog.is_secret_setting(key):
-                    db.execute(f"UPDATE {table} SET value = '' WHERE key = ?", (key,))
-            for key, value in SWITCHED_OFF[table].items():
-                _set(db, table, key, value)
-        db.commit()
-        left = []
-        for table in ("hardware_settings", "app_settings"):
-            if table in tables:
-                left += [k for k, v in db.execute(f"SELECT key, value FROM {table}")
-                         if activitylog.is_secret_setting(k) and v]
-        if left:
-            raise SystemExit("Refusing to start: still set on the copy: " + ", ".join(left))
-    finally:
-        db.close()
+# The same clean as scripts/use_hut_data.py: every secret blanked in both
+# settings tables, everything outbound switched off, a refusal if any is left.
+from scripts.use_hut_data import sanitise as clean  # noqa: E402
 
 
 backups = sorted((REPO / "HutData").glob("pwllheli-race-officer-backup-*.zip"), key=lambda p: p.name)

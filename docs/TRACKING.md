@@ -837,6 +837,18 @@ a shortened course or its undoing, a mark or a line corrected, a start plan edit
 entered, and a tracker moved to another boat all reach the trackers the same way, without
 anybody pressing anything. Renaming the race sends nothing.
 
+**Changing the course after the start.** Moving a mark, or shortening, reaches the trackers
+as above. Adding, removing or reordering marks once boats have started is different: the
+gateway refuses it unless told to, because each tracker's next mark may then point at a
+different mark. The race page then shows the refusal and a **Send the changed course
+anyway** button, which asks first; until it is pressed, the trackers keep the course they
+had. A further change makes a new course, which is not forced.
+
+**Changing the start after the start.** Once boats have started and the trackers hold the
+course, the *Course & start* tab says that a new first warning time or start plan gives
+the trackers a new course, so that each starts again from the start line and forgets the
+marks it has rounded; saving such a change asks first.
+
 **Two races sharing trackers.** A tracker follows the latest course naming it, so a later
 race is not sent while the boat carrying one of its trackers in an earlier race is still
 racing and that tracker has not claimed its finish; the later race's page and the status

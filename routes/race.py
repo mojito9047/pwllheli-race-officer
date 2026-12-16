@@ -409,6 +409,22 @@ def update_race(race_id: int):
     return redirect(back)
 
 
+@app.route("/race/<int:race_id>/trackers/force-course", methods=["POST"])
+@app.route("/admin/race/<int:race_id>/trackers/force-course", methods=["POST"])
+def race_force_tracker_course(race_id: int):
+    """Send a course changed after the start to the club's own trackers anyway,
+    after the gateway refused it for that reason (core.gatewaycourses.force_course)."""
+    race = get_race(race_id)
+    if not race:
+        flash("Race not found.", "error")
+        return redirect(url_for("races_page"))
+    if gatewaycourses.force_course(race, actor=current_actor()):
+        flash("The changed course is being sent to the trackers.", "success")
+    else:
+        flash("There is no refused course to send for this race.", "error")
+    return redirect(url_for("race_detail", race_id=race_id) + "#gatewayCourse")
+
+
 @app.route("/race/<int:race_id>/delete", methods=["POST"])
 @app.route("/admin/race/<int:race_id>/delete", methods=["POST"])
 def delete_race(race_id: int):

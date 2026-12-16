@@ -770,9 +770,9 @@ the later one waiting and then sent once the first was over; and a final run
 after the last fixes. The only reason for doubt shown was "took the course
 after its start", which is true of the simulator, which sails after the gun.
 
-**Not built:** asking the race officer before sending a changed course with
-`force` after the start (the gateway's refusal is shown instead); a warning
-before editing the start plan of a race already sent to the trackers.
+**Not built then:** asking the race officer before sending a changed course
+with `force` after the start; a warning before editing the start plan of a race
+already sent to the trackers. Both built on 16 December, night (below).
 
 ### 16 December 2026, late: a copy of the hut on the development PC, on the home gateway
 
@@ -932,3 +932,21 @@ tracker still in a race is at race rates and takes a new course within about
 30 s; and a tracker that has claimed its finish in the earlier race is free for
 the next race at once, even while its boat still reads RACING because the race
 officer has not confirmed the finish. Three tests in `TestTheLaterRaceDoesNotWaitTooLong`.
+
+### 16 December 2026, night: the small jobs
+
+- **`scripts/use_hut_data.py` cleaned only `app_settings`**, so the Traccar and
+  gateway tokens and the Hologram and assistant keys, which live in
+  `hardware_settings`, were left in a developer's copy of hut data. It now
+  blanks every setting whose name says it is a secret in both tables (the
+  activity log's rule), switches off Traccar, Hologram, the gateway, the horn,
+  the camera, uploads, the off-site backup and phone notifications, and refuses
+  if any secret is left. `run_hut_copy.py` uses the same clean.
+  `tests/test_use_hut_data.py`.
+- **A course changed after the start.** When the gateway refuses marks added,
+  removed or reordered after a start, the race page offers *Send the changed
+  course anyway* (asked first), which sends that document with `force`.
+- **Editing the start of a race the trackers hold.** Once boats have started,
+  the Course & start tab warns that a new start time or plan sends the trackers
+  back to the start line, and saving such a change asks first. The confirm is
+  page script, tested for its presence, not run in a browser.

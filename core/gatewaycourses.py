@@ -1019,10 +1019,14 @@ def _plan(cfg: Dict[str, str], race: Any, ref: str, row: Optional[Dict[str, Any]
         return None
     _note(race_id, "")
     doc_hash = document_hash(doc, facts.get("units"))
-    if row and row.get("refused_hash") == doc_hash:
+    forced = bool(row and row.get("force_hash") == doc_hash)
+    if row and row.get("refused_hash") == doc_hash and not forced:
         # The gateway refused this very document. Sent again it would be
-        # refused again; a change to the race is what it is waiting for.
+        # refused again; a change to the race is what it is waiting for, or
+        # the race officer's word to send it anyway (force_course).
         return None
+    if forced:
+        doc["force"] = True
     held = any(s["start_utc"] is None for s in doc["starts"])
     due = (not live or row.get("doc_hash") != doc_hash or bool(row.get("republish"))
            or (held and now - float(row.get("held_sent_at") or 0.0) >= HELD_RESEND_S))
@@ -1034,6 +1038,43 @@ def _plan(cfg: Dict[str, str], race: Any, ref: str, row: Optional[Dict[str, Any]
         return None
     doc["reason"] = _reason(doc, facts, row)
     return _put(cfg, race, ref, doc, doc_hash, facts, row, now, takes)
+
+
+FORCE_PROBLEM = '"force" is true'
+
+
+def needs_force(row: Optional[Dict[str, Any]]) -> bool:
+    """Whether the gateway's refusal of the race's document was only that
+    marks were added, removed or reordered after a start (contract: refused
+    unless "force" is true), so that the race officer may send it anyway."""
+    if not row or not row.get("refused_hash") or row.get("force_hash") == row.get("refused_hash"):
+        return False
+    try:
+        fields = json.loads(row.get("refusal_fields") or "[]")
+    except ValueError:
+        return False
+    return bool(fields) and all(isinstance(f, dict) and f.get("path") == "marks"
+                                and FORCE_PROBLEM in str(f.get("problem") or "") for f in fields)
+
+
+def force_course(race: Any, actor: str = "system") -> bool:
+    """The race officer's word to send a race's refused document anyway.
+
+    Only for a refusal that was only about marks changed after the start. The
+    next pass sends that same document with "force": a new revision, after
+    which a boat's next mark may point at another mark, so it is asked, never
+    done by itself. A further change to the race makes a new document, which
+    is sent without force and may be refused again."""
+    ref = race_ref(race)
+    row = published(ref)
+    if not needs_force(row):
+        return False
+    _save(ref, int(race["id"]), force_hash=row["refused_hash"], next_try_at=0, backoff_s=0)
+    try:
+        log_activity("course sent anyway after the start", f"race #{race['id']}", user=actor)
+    except Exception:
+        pass
+    return True
 
 
 def _race_retry(ref: str, race_id: int, row: Optional[Dict[str, Any]], message: str, now: float,
@@ -1724,6 +1765,19 @@ def _released_to(row: Dict[str, Any]) -> str:
     return ""
 
 
+def _sent_and_started(race: Any, row: Optional[Dict[str, Any]]) -> bool:
+    """Whether the trackers hold the race's course and a start has gone: then
+    a new start time or start plan gives them a new course number, and each
+    starts again from the start line, forgetting the marks it has rounded."""
+    if not row or row.get("state") != "live":
+        return False
+    try:
+        starts = [s["dt"] for s in race_start_schedule(race) if s.get("dt")]
+    except Exception:
+        return False
+    return bool(starts) and min(starts).timestamp() <= time.time()
+
+
 def race_view(race: Any, entries: List[Any]) -> Optional[Dict[str, Any]]:
     """What the race sheet shows of the trackers' course and claims.
 
@@ -1748,7 +1802,8 @@ def race_view(race: Any, entries: List[Any]) -> Optional[Dict[str, Any]]:
         if (h["course_id"], h["revision"]) >= (current.get(h["grp"], {}).get("course_id", -1),
                                                current.get(h["grp"], {}).get("revision", -1)):
             current[h["grp"]] = h
-    view: Dict[str, Any] = {"line": "", "refusal": "", "warnings": [], "entries": {}, "notices": []}
+    view: Dict[str, Any] = {"line": "", "refusal": "", "warnings": [], "entries": {}, "notices": [],
+                            "force_needed": needs_force(row), "sent_and_started": _sent_and_started(race, row)}
     why = _notes().get(int(race["id"]), "")
     if row and row["state"] == "live" and row.get("taken_note"):
         # Its trackers are with a later race now; "course sent" would mislead.

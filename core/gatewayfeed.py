@@ -629,7 +629,10 @@ def init_feed_db() -> None:
                     ("finish_claims", "inputs", "TEXT"),
                     # Which of the race's trackers a later race took, and why,
                     # for its page.
-                    ("race_publish", "taken_note", "TEXT")):
+                    ("race_publish", "taken_note", "TEXT"),
+                    # The document the race officer chose to send anyway after
+                    # the gateway refused it for marks changed after the start.
+                    ("race_publish", "force_hash", "TEXT")):
                 if column not in {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}:
                     conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
             conn.execute("INSERT OR IGNORE INTO feed_state (id) VALUES (1)")

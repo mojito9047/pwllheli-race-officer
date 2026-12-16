@@ -32,34 +32,37 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 DATA = REPO / "data"
+# push.db is never copied: it holds real members' phones, and a dev box with it
+# could send them notifications. Nor is installation_id.txt, the hut's identity
+# to the tracker gateway.
 DATABASES = ("race_officer.db", "track_positions.db", "power_history.db")
 KEPT_SUFFIX = ".devcopy"
 
-# Blanked on the copy. Not only for privacy: with these present the dev box can
-# act on the club's own services.
-SECRETS = (
-    "video_public_r2_access_key_id",
-    "video_public_r2_secret_access_key",
-    "offsite_backup_passphrase",
-    "ptz_password",
-    "assistant_api_key",
-    "track_ingest_secret",
-    "track_gateway_ingest_secret",
-    # With this present the dev box would call the club's gateway as the hut.
-    "gateway_api_token",
-    "traccar_api_token",
-)
+# Every setting whose name says it is a secret is blanked on the copy (the rule
+# the activity log uses to keep them out of its lines: password, secret,
+# passphrase, token, access_key, api_key), in both settings tables. Not only for
+# privacy: with these present the dev box can act on the club's own services --
+# call the club's gateway as the hut, Traccar, Hologram, the club's buckets.
+# A list of names was tried first and missed the ones kept in hardware_settings.
+SETTINGS_TABLES = ("hardware_settings", "app_settings")
 
-# Switched off on the copy. Each of these makes the app do something outside
-# itself -- sound a horn, drive a camera, upload a file, pull a stream.
+# Switched off or emptied on the copy. Each of these makes the app do something
+# outside itself -- sound a horn, drive a camera, upload a file, pull a stream,
+# poll a tracker service, send phones a notification, open a serial port.
 SWITCHED_OFF = {
-    "video_enabled": "0",
-    "start_automation_horn_enabled": "0",
-    "start_automation_audio_enabled": "0",
-    "offsite_backup_enabled": "0",
-    "video_public_provider": "off",
-    "video_public_live_provider": "local",
-    "track_ingest_enabled": "0",
+    "hardware_settings": {
+        "traccar_base_url": "", "track_race_poll_enabled": "0", "hologram_enabled": "0",
+        "horn_active": "0", "horn_input_enabled": "0", "serial_port": "",
+        "vedirect_phoenix_port": "", "vedirect_smartshunt_port": "", "vedirect_smartsolar_port": "",
+        "gateway_api_url": "",
+    },
+    "app_settings": {
+        "video_enabled": "0", "ptz_enabled": "0", "ptz_camera_url": "",
+        "start_automation_horn_enabled": "0", "start_automation_audio_enabled": "0",
+        "offsite_backup_enabled": "0", "push_enabled": "0",
+        "video_public_provider": "off", "video_public_live_provider": "local",
+        "track_ingest_enabled": "0",
+    },
 }
 
 
@@ -67,30 +70,46 @@ def kept_path(name: str) -> Path:
     return DATA / (name + KEPT_SUFFIX)
 
 
+def _secret(name: str) -> bool:
+    sys.path.insert(0, str(REPO))
+    from core.activitylog import is_secret_setting
+    return is_secret_setting(name)
+
+
+def _set(db: sqlite3.Connection, table: str, key: str, value: str) -> None:
+    columns = {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
+    if "updated_at" in columns:
+        # updated_at is NOT NULL, so an insert that omits it fails -- and a
+        # key the hut never set is exactly the case that needs inserting.
+        db.execute(f"INSERT INTO {table} (key, value, updated_at) VALUES (?, ?, ?)"
+                   " ON CONFLICT(key) DO UPDATE SET value = excluded.value,"
+                   " updated_at = excluded.updated_at",
+                   (key, value, datetime.now().isoformat(timespec="seconds")))
+    else:
+        db.execute(f"INSERT INTO {table} (key, value) VALUES (?, ?)"
+                   " ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
+
+
 def sanitise(db_path: Path) -> None:
-    """Blank the credentials and switch off everything outbound."""
+    """Blank every secret and switch off everything outbound, in both settings
+    tables. Refuses, rather than leave the copy half-cleaned, if any secret is
+    still set afterwards. Also used by scripts/gateway_e2e/run_hut_copy.py."""
     if not db_path.exists():
         return
     db = sqlite3.connect(db_path)
     try:
-        tables = {r[0] for r in db.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'")}
-        if "app_settings" not in tables:
-            return
-        for key in SECRETS:
-            db.execute("UPDATE app_settings SET value = '' WHERE key = ?", (key,))
-        now = datetime.now().isoformat(timespec="seconds")
-        for key, value in SWITCHED_OFF.items():
-            # updated_at is NOT NULL, so an insert that omits it fails -- and a
-            # key the hut never set is exactly the case that needs inserting.
-            db.execute(
-                "INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)"
-                " ON CONFLICT(key) DO UPDATE SET value = excluded.value,"
-                " updated_at = excluded.updated_at", (key, value, now))
+        tables = {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        for table in SETTINGS_TABLES:
+            if table not in tables:
+                continue
+            for (key,) in db.execute(f"SELECT key FROM {table}").fetchall():
+                if _secret(key):
+                    db.execute(f"UPDATE {table} SET value = '' WHERE key = ?", (key,))
+            for key, value in SWITCHED_OFF[table].items():
+                _set(db, table, key, value)
         db.commit()
-        left = [k for k in SECRETS
-                if (db.execute("SELECT value FROM app_settings WHERE key = ?",
-                               (k,)).fetchone() or [""])[0]]
+        left = [f"{table}.{key}" for table in SETTINGS_TABLES if table in tables
+                for key, value in db.execute(f"SELECT key, value FROM {table}") if _secret(key) and value]
         if left:
             raise SystemExit("Refusing to continue: these are still set: " + ", ".join(left))
     finally:
@@ -136,7 +155,8 @@ def install(source: Path) -> None:
             shutil.copy2(incoming, live)
             print(f"copied in {name} ({live.stat().st_size // 1024} KB)")
     sanitise(DATA / "race_officer.db")
-    print("\ncredentials blanked; recording, horns, audio, uploads and ingest switched off")
+    print("\ncredentials blanked; recording, horns, audio, uploads, ingest, Traccar, Hologram,"
+          " the gateway and phone notifications switched off")
     print("run:  python scripts/use_hut_data.py --restore   to put your own data back")
 
 

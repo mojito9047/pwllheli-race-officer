@@ -622,10 +622,80 @@ class TestARefusal:
         assert rows[courses.race_ref(ro.get_race(good))]["state"] == "live"
         page = logged_in_client.get(f"/admin/race/{bad}").get_data(as_text=True)
         assert "The gateway refused the course" in page and "latitude is missing" in page
+        assert "Send the changed course anyway" not in page, "only for marks changed after the start"
         assert "The gateway refused the course for Bad: marks[0] (A) latitude is missing" in feed.feed_status_text()
         # A change to the race is sent again.
         _boat_with("ISORA2", "Moved", race_id=bad)
         assert courses.publish_step() is True and _puts(gw)[-1]["path"].split("/")[4] == bad_ref
+
+
+class TestACourseChangedAfterTheStart:
+    """The gateway refuses marks added, removed or reordered after a start
+    unless the document says "force"; the race officer is asked, never the
+    app deciding by itself, since a boat's next mark may then point at
+    another mark."""
+
+    REFUSED = {"error": {"code": "invalid", "message": "the race document cannot be used", "fields": [
+        {"path": "marks", "problem": 'group "1" has started: marks may not be added, removed or put in another '
+                                     'order now unless "force" is true, and then a boat\'s next mark may point at '
+                                     'another mark'}]}, "now_utc": "2026-12-16T18:12:18Z"}
+
+    def _refused(self, gw, racing):
+        gw.script("PUT", f"/club/v1/races/{racing['ref']}/course", (422, self.REFUSED))
+        _boat_with("ISORA2", "Second", race_id=racing["race_id"])      # anything that makes a new document
+        assert courses.publish_step() is True
+        assert courses.publish_step() is False, "not sent again by itself"
+
+    def test_the_race_officer_is_asked_and_it_is_sent_with_force(self, gw, racing, logged_in_client, csrf_post):
+        self._refused(gw, racing)
+        page = logged_in_client.get(f"/admin/race/{racing['race_id']}").get_data(as_text=True)
+        assert "Send the changed course anyway" in page and "has started" in page
+        gw.script("PUT", f"/club/v1/races/{racing['ref']}/course", gw.numbering.put)
+        csrf_post(f"/race/{racing['race_id']}/trackers/force-course")
+        assert courses.publish_step() is True
+        assert _puts(gw)[-1]["body"]["force"] is True
+        row = _rows("race_publish")[0]
+        assert row["state"] == "live" and row["refused_hash"] is None
+        page = logged_in_client.get(f"/admin/race/{racing['race_id']}").get_data(as_text=True)
+        assert "Send the changed course anyway" not in page
+
+    def test_a_later_change_is_sent_without_force(self, gw, racing, csrf_post, logged_in_client):
+        self._refused(gw, racing)
+        gw.script("PUT", f"/club/v1/races/{racing['ref']}/course", gw.numbering.put)
+        csrf_post(f"/race/{racing['race_id']}/trackers/force-course")
+        courses.publish_step()
+        _enrol(logged_in_client, "ISORA3")
+        _boat_with("ISORA3", "Third", race_id=racing["race_id"])
+        assert courses.publish_step() is True and _puts(gw)[-1]["body"]["force"] is False
+
+    def test_nothing_to_send_says_so(self, gw, racing, csrf_post):
+        reply = csrf_post(f"/race/{racing['race_id']}/trackers/force-course")
+        assert reply.status_code == 302 and courses.publish_step() is False
+
+
+class TestEditingTheStartOfARaceTheTrackersHold:
+    """A new start time or start plan after the start gives the trackers a new
+    course number: each starts again from the start line. Said, and asked."""
+
+    def test_warned_once_boats_have_started(self, gw, racing, logged_in_client):
+        page = logged_in_client.get(f"/admin/race/{racing['race_id']}").get_data(as_text=True)
+        assert "boats have started. A new" in page and 'data-trackers-started="1"' in page
+
+    def test_not_before_the_start(self, gw, logged_in_client):
+        race_id = _race(minutes_to_warning=30)
+        _boat_with("ISORA1", race_id=race_id)
+        _publish(gw, race_id)
+        page = logged_in_client.get(f"/admin/race/{race_id}").get_data(as_text=True)
+        assert "boats have started. A new" not in page and "data-trackers-started" not in page
+
+    def test_not_once_the_trackers_are_released(self, gw, racing, logged_in_client):
+        with ro.get_db() as db:
+            db.execute("UPDATE entries SET status = 'FINISHED', finish_time = ? WHERE id = ?",
+                       (_local(time.time()), racing["entry"]))
+            db.commit()
+        courses.publish_step()
+        page = logged_in_client.get(f"/admin/race/{racing['race_id']}").get_data(as_text=True)
+        assert "boats have started. A new" not in page
 
 
 class TestTheGatewaysOwnReplies:

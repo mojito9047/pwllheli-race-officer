@@ -892,9 +892,10 @@ class TestSettings:
         assert not activitylog.is_secret_setting("gateway_api_url")
 
     def test_the_token_is_blanked_on_a_developer_s_copy_of_hut_data(self):
-        """With it present a development PC would call the club's gateway."""
+        """With it present a development PC would call the club's gateway.
+        Tested properly, both tables, in tests/test_use_hut_data.py."""
         script = (Path(ro.__file__).parent / "scripts" / "use_hut_data.py").read_text(encoding="utf-8")
-        assert '"gateway_api_token"' in script.split("SECRETS = (", 1)[1].split("\n)", 1)[0]
+        assert "is_secret_setting" in script and '"hardware_settings"' in script
 
     def test_both_are_saved_from_the_settings_form(self, client):
         with ro.app.test_request_context("/settings", method="POST", data={

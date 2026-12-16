@@ -84,7 +84,14 @@
         cleared.</p>
     </dialog>
 
-    <form method="post" action="{{ url_for('update_race', race_id=race.id) }}" class="stacked wide-form">
+    {% set trackers_started = gateway_view and gateway_view.sent_and_started %}
+    {% if trackers_started %}
+    <p class="message small">The club's own trackers hold this race's course and boats have started. A new
+      first warning time or start plan gives them a new course: each then starts again from the start line
+      and forgets the marks it has rounded.</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('update_race', race_id=race.id) }}" class="stacked wide-form"
+          {% if trackers_started %}data-trackers-started="1"{% endif %} id="raceCourseStartForm">
       <input type="hidden" name="polar_file" id="racePolarHidden" value="{{ selected_polar }}">
       <label>Race name
         <input name="name" value="{{ race.name }}">
@@ -213,6 +220,28 @@
       </label>
       <div><button type="submit">Save</button></div>
     </form>
+    {% if trackers_started %}
+    <script>
+    /* Asked only when the start time or the start plan really changed: those
+       give the trackers a new course mid-race (core.gatewaycourses._sent_and_started). */
+    (function () {
+      const form = document.getElementById('raceCourseStartForm');
+      if (!form) return;
+      const startField = el => el.name !== 'start_line_key' && (el.name === 'use_series_start_plan'
+        || el.name.startsWith('start_'));
+      const value = el => (el.type === 'checkbox' || el.type === 'radio') ? String(el.checked) : el.value;
+      const before = new Map();
+      Array.from(form.elements).filter(el => el.name && startField(el)).forEach(el => before.set(el, value(el)));
+      form.addEventListener('submit', function (event) {
+        const changed = Array.from(before).some(([el, was]) => value(el) !== was);
+        if (changed && !confirm('Boats have started and the trackers hold this course. Change the start anyway? '
+            + 'Each tracker will start again from the start line.')) {
+          event.preventDefault();
+        }
+      });
+    })();
+    </script>
+    {% endif %}
     {% if is_custom_course %}
     <form method="post" action="{{ url_for('clear_manual_course', race_id=race.id) }}" class="form-row small-top">
       <button class="small secondary" type="submit">Clear made up course and return to fixed course {{ race.course_no }}</button>
@@ -257,6 +286,14 @@
         <div class="small-top" id="gatewayCourse">
           <p class="small">{{ gateway_view.line }}</p>
           {% if gateway_view.refusal %}<p class="small"><span class="pill warn-pill">refused</span> {{ gateway_view.refusal }}</p>{% endif %}
+          {% if gateway_view.force_needed %}
+          <form method="post" action="{{ url_for('race_force_tracker_course', race_id=race.id) }}" class="small-top"
+                onsubmit="return confirm('Send the changed course to the trackers anyway? Boats have started: a tracker\'s next mark may then point at a different mark.');">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <p class="small">The marks were changed after the start. The trackers keep the course they had until you send this one.</p>
+            <button type="submit" class="secondary">Send the changed course anyway</button>
+          </form>
+          {% endif %}
           {% for w in gateway_view.warnings %}<p class="small muted">Gateway: {{ w }}</p>{% endfor %}
           {% for n in gateway_view.notices %}<p class="small"><span class="pill warn-pill">after results</span> {{ n }}</p>{% endfor %}
           {% set gw_courses = [] %}
