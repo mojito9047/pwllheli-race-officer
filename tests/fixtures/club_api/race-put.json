@@ -1,0 +1,29 @@
+{
+ "race_ref": "race-52",
+ "doc_hash": "sha256:37dc581c32aca6b8485bb68d32b343a7791718912887896c05939a4fc6d7ebad",
+ "groups": [
+  {
+   "group": "1",
+   "state": "armed",
+   "course_id": 1,
+   "revision": 0,
+   "change": "new_number",
+   "in_force_from_utc": "2026-12-16T11:03:14Z",
+   "start_utc": "2026-12-16T11:33:14Z",
+   "units": [
+    {
+     "id": "ISORA17",
+     "taken": false,
+     "holds": null,
+     "holds_age_s": null,
+     "link": null,
+     "heard_age_s": null,
+     "taken_from": null
+    }
+   ],
+   "warnings": []
+  }
+ ],
+ "warnings": [],
+ "now_utc": "2026-12-16T11:03:14Z"
+}

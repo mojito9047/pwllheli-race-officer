@@ -10,6 +10,7 @@ import re
 
 from core import track
 from core import lines
+from core import gatewaycourses
 from core.raceadmin import next_whole_minute
 from core.timeutils import suggested_warning_time
 from core.series import export_attachment
@@ -236,6 +237,13 @@ def race_detail(race_id: int):
                   "finish": (lines.race_finish_line(race) or {}).get("name", "")}
     race_started = bool(race["start_time"]) and \
         str(race["start_time"]) <= datetime.now().isoformat(timespec="seconds")
+    try:
+        # What the trackers were sent and what they claimed. None, and nothing
+        # new on the page, without a gateway or a gateway tracker in the race;
+        # and a race sheet must open whatever the gateway's store is doing.
+        gateway_view = gatewaycourses.race_view(race, entries)
+    except Exception:
+        gateway_view = None
     return render_template(
         "race.html", race=race, course=course, courses=appstate.COURSES, entries=entries, results=results, dual_results=dual_results,
         legs=legs, course_analysis=course_analysis, start_finish=appstate.START_FINISH, events=events, boats=boats, entry_boats=entry_boats, fleets=fleets,
@@ -315,6 +323,7 @@ def race_detail(race_id: int):
         gps_finish_enabled=bool(row_get(race, "gps_finish_enabled", 0)),
         gps_auto_confirm=bool(row_get(race, "gps_auto_confirm", 0)),
         gps_pending_proposals=pending_proposals_for_race(race_id),
+        gateway_view=gateway_view,
         trackers=list_trackers(),
         class_config_help=CLASS_CONFIG_HELP, start_plan_help=START_PLAN_HELP
     )

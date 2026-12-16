@@ -1,0 +1,93 @@
+{
+ "race_ref": "race-52",
+ "doc": {
+  "name": "Race 3",
+  "reason": "set",
+  "end_utc": null,
+  "starts": [
+   {
+    "group": "1",
+    "start_utc": "2026-12-16T11:33:14Z",
+    "signalled_utc": null,
+    "units": [
+     "ISORA17"
+    ]
+   }
+  ],
+  "start_line": {
+   "a": [
+    53.3,
+    -6.1
+   ],
+   "b": [
+    53.303,
+    -6.1
+   ]
+  },
+  "finish_line": {
+   "a": [
+    53.3385,
+    -6.1
+   ],
+   "b": [
+    53.3415,
+    -6.1
+   ]
+  },
+  "marks": [
+   {
+    "code": "A",
+    "name": "Mark A",
+    "lat": 53.3015,
+    "lon": -6.04,
+    "rounding": "port"
+   },
+   {
+    "code": "B",
+    "name": "Mark B",
+    "lat": 53.34,
+    "lon": -6.04,
+    "rounding": "starboard"
+   }
+  ]
+ },
+ "doc_hash": "sha256:37dc581c32aca6b8485bb68d32b343a7791718912887896c05939a4fc6d7ebad",
+ "groups": [
+  {
+   "group": "1",
+   "state": "armed",
+   "course_id": 1,
+   "revision": 0,
+   "change": null,
+   "in_force_from_utc": "2026-12-16T11:03:14Z",
+   "start_utc": "2026-12-16T11:33:14Z",
+   "units": [
+    {
+     "id": "ISORA17",
+     "taken": true,
+     "holds": {
+      "course_id": 1,
+      "revision": 0
+     },
+     "holds_age_s": 0,
+     "link": "cell",
+     "heard_age_s": 0,
+     "taken_from": null
+    }
+   ],
+   "warnings": []
+  }
+ ],
+ "history": [
+  {
+   "group": "1",
+   "course_id": 1,
+   "revision": 0,
+   "state": "armed",
+   "in_force_from_utc": "2026-12-16T11:03:14Z",
+   "reason": "set"
+  }
+ ],
+ "over": null,
+ "now_utc": "2026-12-16T11:03:14Z"
+}

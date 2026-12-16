@@ -784,9 +784,10 @@ A tracker heard by the gateway for three of its own sending intervals and no mor
 *silent: no claim to be expected* under its mode: nothing it claims can arrive until it is
 heard again.
 
-**Claims are shown and not yet used.** Nothing in the feed records a finish or changes an
-entry. Finishes still come from the app's own working on the positions, or from the race
-officer. That working is done as positions arrive by the feed, as by the push: at once
+**A finish claim can record a finish**, in a race whose course this app sent to the
+trackers: see the next section. Any other claim is shown and not used. The app's own
+working on the positions goes on as before, as the check on a claim and the fallback
+where there is none. It is done as positions arrive by the feed, as by the push: at once
 for a position under five minutes old, so the horn sounds on the fix that crossed the
 line, and otherwise by the background sweep. It is done again for a tracker when the
 gateway says its saved track is all in.
@@ -814,6 +815,126 @@ carry the id, so delete `installation_id.txt` from a copy that is not replacing 
 
 What is stored is in `data/gateway_feed.db`, the **Tracker claims and status** option on
 Backup / restore.
+
+### The course from the race, and finishes from claims
+
+With a gateway set up, the app tells the club's own trackers each race's course itself.
+Nobody sets a course on a tracker by hand.
+
+**What is sent.** For each start that has a gateway tracker in it: the start time, in UTC
+to the whole second, and the trackers in that start. A boat's own tracker goes, and a
+trial tracker on its entry too, whatever the entry's status, so a retired boat stays
+tracked. With them go the start line and the finish line, each end carried past its buoy
+by the line's own extension, as finishes are tested; the marks to round, in order, laps
+written out, each with its rounding radius and gate as the app itself uses them; and the
+end of the tracking window. A start with no gateway tracker in it is left out.
+
+**When.** From a day before the race's first warning signal until the race is over. The
+app works the course out again every few seconds from the race as it stands, and sends it
+only when something the trackers act on has changed. So a postponement, a new start time,
+a shortened course or its undoing, a mark or a line corrected, a start plan edited, a boat
+entered, and a tracker moved to another boat all reach the trackers the same way, without
+anybody pressing anything. Renaming the race sends nothing.
+
+**Two races sharing trackers.** A tracker follows the latest course naming it, so a later
+race is not sent while the boat carrying one of its trackers in an earlier race is still
+racing; the later race's page and the status box in Settings say it is waiting. Half an
+hour before its own first warning, the later race takes its trackers whatever the earlier
+race's state, since a boat that never started is often left racing; the earlier race's
+page then says which trackers were taken and why, and it does not take them back.
+
+Nothing is sent while the course is not set, for a pursuit race (each boat has a start of
+its own, which a tracker's course cannot carry; the status box in Settings says so), for a
+race with no gateway tracker entered, or for a course of more than 32 marks.
+
+**Held.** While AP is up and no time has been given for it to come down, every start is
+sent as *not known*. The trackers then stay at race rates and claim nothing. The gateway
+lets a held course run for 90 minutes, so the app sends it again every half hour while the
+race stays postponed: if the hut goes off, the trackers drop back to standby by themselves
+within the hour and a half. Once the race officer gives the time AP comes down, the new
+start times go at once, though the flag is still up.
+
+A **general recall** holds its start in the same way. The app records a general recall only
+as the line the General Recall button writes in the race log, which names no start, so the
+start held is the latest one at or before the press, if it was within ten minutes. Which
+start that was is decided and kept when the button is pressed, so editing the start plan
+afterwards, even before the gateway is reached, cannot move the recall onto a start
+already racing. The start is held
+until the race officer sets a new time for it. An individual recall holds nothing.
+
+**Released.** When the race is over (it has entries and none is racing) or its tracking
+window has closed, the app tells the gateway, and its trackers are *parked*: given a course
+with nothing to detect, so they return to standby. The same happens when the race is
+abandoned, by the Abandon button or AP over A. A race released is not sent again unless
+its start time is changed; it is then a new sailing, and claims made in the earlier one
+count for nothing.
+
+**The start time.** The trackers are given each start's scheduled time, which is when the
+app sounds the start.
+
+**What the race sheet shows.** Under *Position on the water*: when the course was last sent,
+with each start's course number and revision, *held* where it is; anything the gateway
+warned about; a refusal, with what the gateway said was wrong (the course is then not sent
+again until the race changes); and for each boat whether its tracker *holds the current
+course*, has *not yet taken* it since a given time, or is *on satellite* (a tracker takes a
+course on phone signal only).
+
+**How a claim becomes a finish.** Only a finish claim counts, in a race whose course was
+sent from here. It belongs to the boat the tracker was aboard at the claim's own time, not
+to whichever boat carries the tracker today: moving a tracker to another boat after a race
+changes nothing in that race, and a tracker moved to another boat before the start counts
+for the boat it went to. A finish claimed before its start's current start time
+is not counted.
+
+- **GPS finish detection** must be armed for the race. Otherwise the claim is shown only.
+- **Auto-confirm** decides, as for the app's own GPS finishes: on, the finish is recorded at
+  once; off, it is put to the race officer to confirm, with *Confirm* and *Dismiss*. A
+  crossing the app's own working was offering for that boat gives way to the claim.
+- The finish is recorded with the source `tracker`, cut to the whole second as every
+  finish time is. The claim's own time, to the millisecond, is kept with the claim.
+- The horn sounds only for a boat that was racing, when the claim arrives within five
+  minutes of its time, and only with *Sound horn on auto-confirmed GPS finish* on.
+- **A time the race officer pressed or typed is kept.** The claim is shown beside it with the
+  difference. A finish the app worked out from the track is replaced by the claim.
+- A boat retired, DNF, DNS, OCS or the like keeps its status: *claimed a finish at 14:21:07;
+  entry is RET*.
+- A claim from a boat's **trial tracker** is never recorded. It is shown beside the finish
+  with the difference.
+- A claim on a course number that was not this start's is kept as evidence only.
+- Once the race's series has been **published** after the race was over and after its last
+  finish, a claim that arrives later changes nothing. It is kept, and the race sheet says
+  so. A series published while the race was still being sailed holds nothing back.
+- A finish offered for confirmation is refused, with the reason, if a hand time has been
+  entered since, the boat is no longer racing, or the results have been published.
+
+*Crossed early (not a start)* and *crossed the finish line with marks to go (not a finish)*
+are never recorded. A finish undone by the race officer is not put back, whether it was
+recorded at once or confirmed.
+
+Every finish is provisional until the race officer confirms the results, and **a reason
+for doubt does not hold a finish back**: the boat's finish is recorded and marked
+**check** in the Finish time column, with the reasons listed, so it is looked at first.
+The reasons are:
+
+- the tracker took a mark as passed without seeing it rounded (*inferred*), with how near
+  the boat came;
+- the app's own working from the track finds no finish, or one more than 3 s from the claim;
+- the fixes either side of the claim are more than 60 s apart, or not yet received;
+- the boat's next mark was moved on by hand;
+- the claim was made on an older revision of the course;
+- the tracker took the course after its start;
+- a hand time more than 3 s from the claim;
+- the tracker claimed more than one finish;
+- a claim method the app does not know.
+
+They are worked out again whenever any of them may have changed. The tracker is not the
+judge of whether the course was sailed: that is for the race officer and the competitors,
+with the tracks and the claims to help.
+
+The **Trackers page** names the race beside each claim made in one.
+
+**Setting.** *Tracking window after the last start (hours)*, under **Settings → GPS
+tracking**, default 8: how long after a race's last start its trackers stay at race rates.
 
 ### Trying a tracker beside another
 

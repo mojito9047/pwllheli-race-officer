@@ -146,6 +146,8 @@ The **Tracker gateway token** is a second token for the same endpoint, for a clu
 
 The **Tracker gateway address** and **Tracker gateway feed token** let the app ask a tracker gateway what the club's trackers report about themselves and what they have claimed; the address must be `https` unless the gateway runs on this PC, and the status box gains a *Gateway feed:* line. Both are blank for a club with no gateway; see [`TRACKING.md`](TRACKING.md).
 
+**Tracking window after the last start (hours)**, default 8, is how long after a race's last start the club's own trackers are kept at race rates; it is sent with each race's course to the gateway (see [`TRACKING.md`](TRACKING.md)).
+
 Managing which tracker is on which boat — and adding or removing trackers — is done on the separate **Trackers** page (in the bottom group of the side menu), which is available to **race officers** as well as admins, since it is a race-day task. The app can create and delete the Traccar devices for you via the API, and a tracker that Traccar has heard from but that is not set up here yet can be picked off a list rather than typed in as a 15-digit IMEI. Full details, including the live map, *Position on the water* and automated finishes, are in [`TRACKING.md`](TRACKING.md). What each model of tracker actually does — battery, accuracy, how quickly its fixes arrive, and the ways each will mislead you — is in [`TRACKERS.md`](TRACKERS.md).
 
 ## Phone notifications

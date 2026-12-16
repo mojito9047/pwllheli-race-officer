@@ -1,9 +1,9 @@
 {
- "epoch": "24be04820bc0872d",
+ "epoch": "c34edd1499407b09",
  "error": {
   "code": "epoch_changed",
   "message": "that cursor is not from this feed: start again without \"after\"",
   "fields": []
  },
- "now_utc": "2026-12-16T03:43:36Z"
+ "now_utc": "2026-12-16T11:03:14Z"
 }

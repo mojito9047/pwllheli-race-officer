@@ -82,6 +82,10 @@ DEFAULT_HARDWARE_CONFIG = {
     # Both empty for a club with no gateway, and then nothing is called.
     "gateway_api_url": os.environ.get("RO_GATEWAY_API_URL", "").strip(),
     "gateway_api_token": os.environ.get("RO_GATEWAY_API_TOKEN", "").strip(),
+    # How long after a race's last start its trackers are kept at race rates,
+    # in hours: the end of the tracking window sent with the race's course
+    # (core.gatewaycourses). Long enough for a slow boat on a long course.
+    "gateway_tracking_window_h": 8,
     # The optional model behind the on-the-water command page. With no key the
     # app falls back to its own grammar, which is a working state rather than a
     # failure: that is what runs the racing when the hut can reach nothing.
@@ -235,6 +239,7 @@ def save_hardware_config(settings: Dict[str, Any]) -> str:
         # why an address is refused instead of quietly dropping it.
         "gateway_api_url": str(settings.get("gateway_api_url", "") or "").strip(),
         "gateway_api_token": str(settings.get("gateway_api_token", "") or "").strip(),
+        "gateway_tracking_window_h": str(int_in_range(settings.get("gateway_tracking_window_h"), 8, 1, 48)),
         "assistant_api_key": str(settings.get("assistant_api_key", "") or "").strip(),
         "assistant_model": str(settings.get("assistant_model", "") or "").strip(),
         "assistant_base_url": str(settings.get("assistant_base_url", "") or "").strip(),
@@ -312,6 +317,8 @@ def hardware_config() -> Dict[str, Any]:
         cfg["track_gateway_ingest_secret"] = str(overrides.get("track_gateway_ingest_secret", cfg["track_gateway_ingest_secret"]) or "").strip()
         cfg["gateway_api_url"] = str(overrides.get("gateway_api_url", cfg["gateway_api_url"]) or "").strip()
         cfg["gateway_api_token"] = str(overrides.get("gateway_api_token", cfg["gateway_api_token"]) or "").strip()
+        cfg["gateway_tracking_window_h"] = int_in_range(overrides.get("gateway_tracking_window_h"),
+                                                        int(cfg["gateway_tracking_window_h"]), 1, 48)
         cfg["traccar_base_url"] = overrides.get("traccar_base_url", cfg["traccar_base_url"]).strip()
         cfg["traccar_token"] = overrides.get("traccar_token", cfg["traccar_token"]).strip()
         cfg["track_poll_seconds"] = int_in_range(overrides.get("track_poll_seconds"), int(cfg["track_poll_seconds"]), 2, 60)

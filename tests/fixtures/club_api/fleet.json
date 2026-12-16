@@ -8,7 +8,7 @@
     "link": "cell"
    },
    "state": {
-    "mode": "standby",
+    "mode": "race",
     "battery_pct": 86,
     "battery_mv": 4012,
     "gps_fix": false,
@@ -21,15 +21,20 @@
     "firmware": "0.10",
     "unsent": 0,
     "next_mark": 0,
-    "course_held": null,
+    "course_held": {
+     "course_id": 1,
+     "revision": 0,
+     "race_ref": "race-52",
+     "group": "1"
+    },
     "age_s": 0
    },
    "course_wanted": {
-    "course_id": 7,
-    "revision": 2,
-    "race_ref": null,
-    "group": null,
-    "since_age_s": null
+    "course_id": 1,
+    "revision": 0,
+    "race_ref": "race-52",
+    "group": "1",
+    "since_age_s": 0
    },
    "charger": {
     "on": true,
@@ -37,16 +42,16 @@
     "changed_age_s": 0
    },
    "last_fix": {
-    "t_utc": "2026-12-16T03:35:06Z",
+    "t_utc": "2026-12-16T11:02:34Z",
     "lat": 53.2,
     "lon": -5.2,
-    "age_s": 510
+    "age_s": 40
    },
    "identify": {
     "on": true,
-    "until_utc": "2026-12-16T03:50:36Z"
+    "until_utc": "2026-12-16T11:05:44Z"
    }
   }
  ],
- "now_utc": "2026-12-16T03:43:36Z"
+ "now_utc": "2026-12-16T11:03:14Z"
 }

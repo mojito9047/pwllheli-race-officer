@@ -214,76 +214,23 @@ def _pair(point: Tuple[float, float]) -> List[float]:
 
 
 def short_codes(codes: List[str]) -> List[str]:
-    """Codes cut to what a tracker can hold, kept apart from one another.
-
-    A code the tracker can already hold is left exactly as it is. A longer one
-    is cut, and where that would make two different marks read the same, the
-    last character is replaced by a digit. The same mark visited twice keeps the
-    same code both times.
-    """
-    out: Dict[str, str] = {}
-    taken = {c for c in codes if len(c) <= MAX_CODE_LEN}
-    for code in codes:
-        if code in out:
-            continue
-        if len(code) <= MAX_CODE_LEN:
-            out[code] = code
-            continue
-        cut = code[:MAX_CODE_LEN]
-        n = 1
-        while cut in taken and n <= 9:
-            cut = code[:MAX_CODE_LEN - 1] + str(n)
-            n += 1
-        taken.add(cut)
-        out[code] = cut
-    return [out[c] for c in codes]
+    """Codes cut to what a tracker can hold. The rule lives in core.gatewaycourses,
+    which gives the live trackers their courses, so that the export and the
+    trackers are told the same thing."""
+    from core.gatewaycourses import short_codes as rule
+    return rule(codes)
 
 
 def course_marks(marks: List[Dict[str, Any]], default_radius_m: int, gate_reach_m: int) -> List[Dict[str, Any]]:
-    """The marks to be rounded, as a tracker's course lists them.
-
-    Each is given the three figures Race Officer itself tests it with, so that
-    a difference in what the two make of a track is a difference in their rules
-    and not in what they were told.
-    """
-    from core import rounding
-    out: List[Dict[str, Any]] = []
-    for m, code in zip(marks, short_codes([m["code"] for m in marks])):
-        hand = m.get("side") if m.get("side") in ("port", "starboard") else None
-        radius = int(m.get("radius_m") or default_radius_m)
-        mark = {"code": code, "name": m["code"],
-                "lat": round(float(m["lat"]), 7), "lon": round(float(m["lon"]), 7)}
-        if m.get("via"):
-            # A turning point: passed, either hand, by drawing level with it.
-            mark.update({"rounding": "via", "radius_m": radius, "gate_reach_m": int(gate_reach_m)})
-        elif hand:
-            mark.update({"rounding": hand, "radius_m": radius, "gate_reach_m": int(gate_reach_m),
-                         "wrong_side_m": int(round(rounding.undetermined_side_m(m.get("accuracy_m"), radius)))})
-        else:
-            # A real mark with no hand recorded. Race Officer has no gate for
-            # it, only the radius and coming near and leaving. "via" would be
-            # wrong: a tracker counts a waypoint from any distance off. A gate
-            # of no length leaves the tracker the same two tests.
-            mark.update({"rounding": "port", "radius_m": radius, "gate_reach_m": 0, "wrong_side_m": 0})
-        out.append(mark)
-    return out
+    """The marks to be rounded, as a tracker's course lists them (core.gatewaycourses)."""
+    from core.gatewaycourses import course_marks as rule
+    return rule(marks, default_radius_m, gate_reach_m)
 
 
 def start_for_entry(schedule: List[Dict[str, Any]], label: Optional[str]) -> Optional[Dict[str, Any]]:
-    """The start a boat was in, from its class label.
-
-    A boat rated under two rules carries both classes in one label ("IRC2 /
-    YTC"), which matches no start's class list as it stands, so each part is
-    tried in turn.
-    """
-    from core import classconfig
-    parts = [p.strip() for p in str(label or "").split("/") if p.strip()]
-    for part in parts:
-        for start in schedule:
-            classes = [str(c).strip().lower() for c in start.get("classes") or []]
-            if part.lower() in classes:
-                return start
-    return classconfig.start_for_class_from_schedule(schedule, label)
+    """The start a boat was in, from its class label (core.gatewaycourses)."""
+    from core.gatewaycourses import start_for_entry as rule
+    return rule(schedule, label)
 
 
 def local_zone_is_uk() -> bool:

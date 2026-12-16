@@ -1,0 +1,19 @@
+{
+ "race_ref": "race-53",
+ "doc_hash": "sha256:dc3b357b8f864911c345a7bba21f8ac25ab436a343cab570057a1a9e42efa05f",
+ "groups": [
+  {
+   "group": "1",
+   "state": "held",
+   "course_id": 2,
+   "revision": 0,
+   "change": "new_number",
+   "in_force_from_utc": "2026-12-16T11:03:14Z",
+   "start_utc": null,
+   "units": [],
+   "warnings": []
+  }
+ ],
+ "warnings": [],
+ "now_utc": "2026-12-16T11:03:14Z"
+}

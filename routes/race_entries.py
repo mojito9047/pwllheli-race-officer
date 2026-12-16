@@ -211,11 +211,12 @@ def set_gps_finish(race_id: int):
 @app.route("/admin/race/<int:race_id>/finish_proposal/<int:proposal_id>/confirm", methods=["POST"])
 def confirm_finish_proposal(race_id: int, proposal_id: int):
     """Confirm a pending GPS finish proposal → record the finish."""
-    if confirm_proposal(proposal_id):
+    # A tracker's proposal may be refused (a hand time entered since, or the
+    # results published), and the race officer is told why.
+    ok, message = _app.track.confirm_proposal_checked(proposal_id)
+    if ok:
         audit("gps finish confirmed", f"race #{race_id} · proposal {proposal_id}")
-        flash("GPS finish confirmed.", "success")
-    else:
-        flash("That finish proposal was already handled.", "error")
+    flash(message, "success" if ok else "error")
     return redirect(url_for("race_detail", race_id=race_id) + "#tab-admin")
 
 

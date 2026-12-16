@@ -1,0 +1,17 @@
+{
+ "error": {
+  "code": "invalid",
+  "message": "the race document cannot be used",
+  "fields": [
+   {
+    "path": "marks[0] (A)",
+    "problem": "latitude is missing"
+   },
+   {
+    "path": "marks[0] (A)",
+    "problem": "\"rounding\" must be one of port, starboard, via; not None"
+   }
+  ]
+ },
+ "now_utc": "2026-12-16T11:03:14Z"
+}

@@ -20,8 +20,9 @@ outbound-only tunnel. It keeps:
 
 It also asks the gateway to make one tracker flash its light ("identify").
 
-Nothing here records a finish or changes an entry. Claims are stored and shown.
-What a claim does to a race is a later slice of the same contract.
+Slice 2 added positions and history. Slice 3, courses published from a race
+and finishes recorded from the trackers' claims, is core.gatewaycourses, which
+is built on this module; the worker below calls its steps between its own.
 
 Its store is a SQLite file of its own (data/gateway_feed.db), like the power
 history's, so that the feed can be written to without holding the race database.
@@ -446,6 +447,191 @@ def init_feed_db() -> None:
                 )
                 """
             )
+            # Slice 3: the course each race publishes to its trackers
+            # (core.gatewaycourses). One row a race, by its reference rather than
+            # its id: a backup restored onto a database whose ids were re-used
+            # gives the same id to another race, never the same reference.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS race_publish (
+                    race_ref TEXT PRIMARY KEY,
+                    race_id INTEGER NOT NULL,
+                    state TEXT NOT NULL DEFAULT 'live',
+                    doc_hash TEXT,
+                    gateway_hash TEXT,
+                    doc_json TEXT,
+                    meta_json TEXT,
+                    reply_json TEXT,
+                    warnings TEXT,
+                    accepted_at REAL,
+                    held_sent_at REAL,
+                    republish INTEGER NOT NULL DEFAULT 0,
+                    refused_hash TEXT,
+                    refusal TEXT,
+                    refusal_fields TEXT,
+                    refused_at REAL,
+                    error TEXT,
+                    next_try_at REAL NOT NULL DEFAULT 0,
+                    backoff_s REAL NOT NULL DEFAULT 0,
+                    deleted_reason TEXT,
+                    deleted_at REAL,
+                    deleted_start TEXT,
+                    deleted_reply TEXT
+                )
+                """
+            )
+            # Every course number and revision the gateway gave a race's start
+            # groups, with when each came into force. A claim is judged against
+            # this: a number given for that group counts, an older revision of it
+            # is a doubt, and any other number is evidence only.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS race_courses (
+                    race_ref TEXT NOT NULL,
+                    grp TEXT NOT NULL,
+                    course_id INTEGER NOT NULL,
+                    revision INTEGER NOT NULL,
+                    state TEXT,
+                    change TEXT,
+                    in_force_from_utc TEXT,
+                    start_utc TEXT,
+                    reason TEXT,
+                    recorded_at REAL,
+                    UNIQUE (race_ref, grp, course_id, revision)
+                )
+                """
+            )
+            # What the last accepted document's reply said about each tracker:
+            # whether it holds the course yet, and on which link it was heard.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS race_course_units (
+                    race_ref TEXT NOT NULL,
+                    unit TEXT NOT NULL,
+                    grp TEXT,
+                    taken INTEGER,
+                    holds_course_id INTEGER,
+                    holds_revision INTEGER,
+                    holds_age_s REAL,
+                    link TEXT,
+                    heard_age_s REAL,
+                    taken_from TEXT,
+                    recorded_at REAL,
+                    PRIMARY KEY (race_ref, unit)
+                )
+                """
+            )
+            # The first message from a tracker showing it holds a course, once
+            # for each number and revision, as the gateway sends it.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS course_taken (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    unit TEXT NOT NULL,
+                    course_id INTEGER NOT NULL,
+                    revision INTEGER NOT NULL,
+                    race_ref TEXT,
+                    grp TEXT,
+                    taken_utc TEXT,
+                    taken_ms INTEGER,
+                    seen_in TEXT,
+                    link TEXT,
+                    received_utc TEXT,
+                    first_seen TEXT,
+                    UNIQUE (unit, course_id, revision)
+                )
+                """
+            )
+            # What became of each entry's finish claim, and the reasons it is to
+            # be checked. Worked out again whenever anything it rests on may have
+            # changed, so a row is the latest verdict, not a log.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS finish_claims (
+                    race_ref TEXT NOT NULL,
+                    entry_id INTEGER NOT NULL,
+                    role TEXT NOT NULL,
+                    race_id INTEGER NOT NULL,
+                    unit TEXT,
+                    event_id INTEGER,
+                    t_ms INTEGER,
+                    outcome TEXT,
+                    note TEXT,
+                    reasons TEXT,
+                    updated_at REAL,
+                    PRIMARY KEY (race_ref, entry_id, role)
+                )
+                """
+            )
+            # Which entry each tracker stood for in each course number and
+            # revision the gateway accepted. A claim is tied to its boat through
+            # this, not through whichever boat carries the tracker today: a
+            # tracker moved to another boat after a race must not carry that
+            # race's finish over to the new boat.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS course_units_map (
+                    race_ref TEXT NOT NULL,
+                    generation INTEGER NOT NULL,
+                    grp TEXT NOT NULL,
+                    course_id INTEGER NOT NULL,
+                    revision INTEGER NOT NULL,
+                    unit TEXT NOT NULL,
+                    entry_id INTEGER NOT NULL,
+                    role TEXT NOT NULL,
+                    UNIQUE (race_ref, course_id, revision, unit)
+                )
+                """
+            )
+            # The same, with the time each pairing came into force. A tracker
+            # moved from one boat to another within a race changes neither the
+            # course number nor its revision, so a pairing alone cannot say which
+            # boat a claim on that course was made aboard: the claim's own time
+            # does. Replaces course_units_map, which is left as it was.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS course_units_held (
+                    race_ref TEXT NOT NULL,
+                    generation INTEGER NOT NULL,
+                    grp TEXT NOT NULL,
+                    course_id INTEGER NOT NULL,
+                    revision INTEGER NOT NULL,
+                    unit TEXT NOT NULL,
+                    entry_id INTEGER NOT NULL,
+                    role TEXT NOT NULL,
+                    in_force_ms INTEGER NOT NULL,
+                    PRIMARY KEY (race_ref, generation, course_id, revision, unit, in_force_ms)
+                )
+                """
+            )
+            # A general recall, as first seen: the start it recalled and that
+            # start's time then. Kept so that it is not worked out again from a
+            # start plan the race officer has since edited.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS race_recalls (
+                    race_ref TEXT NOT NULL,
+                    event_id INTEGER NOT NULL,
+                    start_index INTEGER,
+                    start_time TEXT,
+                    PRIMARY KEY (race_ref, event_id)
+                )
+                """
+            )
+            # Added after the tables above were first made (all additive).
+            for table, column, definition in (
+                    # Each sailing of a race sheet: begun again by a document
+                    # sent after the gateway was told the race was over.
+                    ("race_publish", "generation", "INTEGER NOT NULL DEFAULT 0"),
+                    ("race_courses", "generation", "INTEGER NOT NULL DEFAULT 0"),
+                    # What a finish claim's verdict was worked out from, so it is
+                    # worked out again only when that changes.
+                    ("finish_claims", "inputs", "TEXT"),
+                    # Which of the race's trackers a later race took, and why,
+                    # for its page.
+                    ("race_publish", "taken_note", "TEXT")):
+                if column not in {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
             conn.execute("INSERT OR IGNORE INTO feed_state (id) VALUES (1)")
             conn.commit()
         finally:
@@ -673,6 +859,10 @@ def _call(cfg: Dict[str, str], method: str, path: str, body: Optional[Dict[str, 
 # and fail on their own. Each keeps its own back-off: a /fleet that answers
 # every minute must not keep resetting the wait that a failing /feed has earned.
 CHANNEL_FEED, CHANNEL_FLEET = "feed", "fleet"
+# Publishing races' courses (core.gatewaycourses) has its own for the same
+# reason: a gateway that refuses a course must not hold up the feed, nor the
+# feed's failures the courses.
+CHANNEL_COURSES = "courses"
 
 
 def _fresh_channel() -> Dict[str, Any]:
@@ -686,7 +876,12 @@ def _fresh_state() -> Dict[str, Any]:
         "stopped": "",             # why calling has stopped, until the settings change
         CHANNEL_FEED: _fresh_channel(),     # GET / and /feed
         CHANNEL_FLEET: _fresh_channel(),    # /fleet
+        CHANNEL_COURSES: _fresh_channel(),  # PUT, GET and DELETE of a race's course
         "last_fleet_at": 0.0,
+        "last_review_at": 0.0,     # when the races' finish claims were last looked over
+        "course_notes": {},        # race id -> why its course is not being sent, for the status line
+        "history_wanted": set(),   # race references whose course history is to be asked for
+        "history_asked": {},       # race reference -> when its course history was last asked for
         "last_reset_at": None,     # when a refused cursor was last forgotten
         "clock_readings": [],      # (when, this PC's clock less the gateway's, stamped to the whole second)
         "unknown_items": 0,
@@ -1042,6 +1237,29 @@ def _store_track_complete(db: sqlite3.Connection, item: Dict[str, Any], unit: st
     return True
 
 
+def _store_course_taken(db: sqlite3.Connection, item: Dict[str, Any], unit: str, epoch: str,
+                        seen: str) -> Optional[bool]:
+    """Keep the first word that a tracker holds a course it was told to hold.
+
+    Once for each tracker, number and revision, as the gateway sends it once:
+    a second delivery of the same item changes nothing. Taken after its group's
+    start, it is a reason to doubt what the tracker then claims.
+    """
+    course_id, revision = _int(item.get("course_id")), _int(item.get("revision"))
+    if course_id is None or revision is None:
+        return None
+    cur = db.execute(
+        """
+        INSERT OR IGNORE INTO course_taken
+            (unit, course_id, revision, race_ref, grp, taken_utc, taken_ms, seen_in, link, received_utc, first_seen)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (unit, course_id, revision, _text(item.get("race_ref")), _text(item.get("group")),
+         _text(item.get("taken_utc")), _utc_ms(item.get("taken_utc")), _text(item.get("seen_in")),
+         _text(item.get("link")), _text(item.get("received_utc")), seen))
+    return cur.rowcount == 1
+
+
 def fix_positions(unit: str, cols: Any, rows: Any, link: Optional[str] = None) -> List[Dict[str, Any]]:
     """A feed fix item's, or a history reply's, rows as this app's positions.
 
@@ -1110,7 +1328,7 @@ def store_positions(positions: List[Dict[str, Any]]) -> int:
 # at the first one it did not know would stop for good. "fix" goes to the track
 # store rather than here; see store_items.
 _ITEM_STORES = {"claim": _store_claim, "status": _store_status, "charger": _store_charger,
-                "track_complete": _store_track_complete}
+                "track_complete": _store_track_complete, "course_taken": _store_course_taken}
 # Types this app knows and does not keep.
 _ITEM_TYPES_NOT_KEPT: frozenset = frozenset()
 
@@ -1380,6 +1598,7 @@ def feed_step(wait_s: float = FEED_WAIT_S) -> float:
         if sent_cursor and held.get("epoch") and epoch != held["epoch"]:
             # The gateway should have refused the cursor. It did not, and what it
             # sent is counted from somewhere this cursor never pointed to.
+            _republish_courses()
             return _cursor_refused(sent_cursor, None, EPOCH_NOTICE, reply)
         try:
             store_items(items, epoch)
@@ -1391,6 +1610,7 @@ def feed_step(wait_s: float = FEED_WAIT_S) -> float:
         _save_cursor(epoch, following)
         _succeeded(reply)
         detect_finishes_after(items)
+        claims_after(items)
         moved_on = following != sent_cursor
         # Again at once only for a reply that carried something. "More to come"
         # beside nothing at all, with a new cursor each time, is a gateway at
@@ -1405,6 +1625,9 @@ def feed_step(wait_s: float = FEED_WAIT_S) -> float:
         # The gateway's record is not the one the cursor was issued from: it was
         # restored from a backup, or replaced. Read the whole feed again. Nothing
         # is stored twice, because the keys do not use the gateway's row numbers.
+        # A restored gateway has also lost the courses given since its backup,
+        # so every race still being raced is published to it again.
+        _republish_courses()
         return _cursor_refused(sent_cursor, None, EPOCH_NOTICE, reply)
     if reply.status == 410:
         # The cursor is older than the gateway keeps. Whatever fell between is
@@ -1453,6 +1676,27 @@ def detect_finishes_after(items: Iterable[Any]) -> int:
         return track.run_finish_detection(only_devices=units) if units else 0
     except Exception:
         return 0
+
+
+def claims_after(items: Iterable[Any]) -> int:
+    """Turn the finish claims in a stored batch into finishes, where they may
+    be (core.gatewaycourses). Never raises, for the same reason as above: the
+    feed must go on being read whatever is made of what it carried."""
+    try:
+        from core import gatewaycourses  # here: that module is built on this one
+        return gatewaycourses.review_after_items(items)
+    except Exception:
+        return 0
+
+
+def _republish_courses() -> None:
+    """Mark every race whose course is with the gateway to be sent again."""
+    try:
+        with _STORE_LOCK, _feed_db() as db:
+            db.execute("UPDATE race_publish SET republish = 1 WHERE state = 'live'")
+            db.commit()
+    except sqlite3.Error:
+        pass
 
 
 # ---------------------------------------------------------------------------
@@ -1563,8 +1807,10 @@ def backfill_step(now: Optional[float] = None) -> bool:
     with FEED_LOCK:
         FEED_STATE["backfill_error"] = ""
     if change.get("claims_done"):
-        # The whole of it is in: a finish in it can be found now.
+        # The whole of it is in: a finish in it can be found now, and a finish
+        # the tracker claimed while it was not yet added here can be judged.
         detect_finishes_after([{"type": "track_complete", "unit": unit}])
+        claims_after([{"type": "track_complete", "unit": unit}])
     return True
 
 
@@ -1592,6 +1838,20 @@ def worker_step(now: Optional[float] = None, wait_s: float = FEED_WAIT_S) -> flo
         fleet_step(now)
     # One page of a newly added tracker's history, if one is wanted.
     backfill_step(now)
+    # One race's course sent, taken back or asked about, if one needs it; and
+    # now and then the finish claims looked over again, which calls nothing.
+    # Never allowed to stop the feed below, whatever a race's data holds.
+    # Each in its own try, so that a fault in one never stops the other.
+    from core import gatewaycourses  # here: that module is built on this one
+    try:
+        gatewaycourses.publish_step(now)
+    except Exception as exc:
+        # Said on the Settings line, and the courses left alone for a while.
+        _failed(f"the races' courses could not be worked out ({exc})", channel=CHANNEL_COURSES)
+    try:
+        gatewaycourses.review_step(now)
+    except Exception as exc:
+        _failed(f"the trackers' finish claims could not be looked over ({exc})", channel=CHANNEL_COURSES)
     if not _may_call(cfg):
         return IDLE_S
     if now < next_try_at:
@@ -1774,7 +2034,17 @@ def feed_status_text() -> str:
         # positions before taking the push away.
         text += (f" {fixes:,} position{'s' if fixes != 1 else ''} received through it since the app started,"
                  f" the last {track._fmt_age(max(0.0, time.time() - last_fix_at))}.")
-    return text + history + _clock_text(*_clock_reading()) + notice
+    return text + history + _courses_text() + _clock_text(*_clock_reading()) + notice
+
+
+def _courses_text() -> str:
+    """What has gone wrong sending races' courses to the trackers, if anything."""
+    try:
+        from core import gatewaycourses  # here: that module is built on this one
+        said = gatewaycourses.status_text()
+    except Exception:
+        return ""
+    return f" {said}" if said else ""
 
 
 def _history_text() -> str:
@@ -1984,9 +2254,19 @@ def claims_for_page(limit: int = 30) -> List[Dict[str, str]]:
     if not feed_configured() or not track.gateway_tracker_ids():
         return []
     try:
-        return [describe_claim(c) for c in recent_claims(limit=limit)]
+        claims = recent_claims(limit=limit)
     except sqlite3.Error:
         return []
+    # The race a claim was made in, by name, where the course was one this app
+    # published. Looked up once for each race, not once for each claim.
+    names: Dict[str, str] = {}
+    try:
+        from core import gatewaycourses  # here: that module is built on this one
+        for ref in {c.get("race_ref") for c in claims if c.get("race_ref")}:
+            names[ref] = gatewaycourses.race_name_for_ref(ref)
+    except Exception:
+        pass
+    return [{**describe_claim(c), "race": names.get(c.get("race_ref") or "", "")} for c in claims]
 
 
 def page_health(now: Optional[float] = None) -> Dict[str, Dict[str, Any]]:

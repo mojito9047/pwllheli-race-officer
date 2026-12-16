@@ -1,13 +1,14 @@
 # The club API's example replies
 
 These are the tracker gateway's own replies, not ones written here. They were
-copied on 16 December 2026 (the second time, for slice 2) from the tracker repository,
+copied on 16 December 2026 (the third time, for slice 3) from the tracker repository,
 `docs/club-api-examples/`, where a test keeps them equal in shape to what the
 gateway answers. The contract they illustrate is that repository's
-`docs/CLUB-API.md`, version 1.1.
+`docs/CLUB-API.md`, version 1.2.
 
-`tests/test_gateway_feed.py` serves them from a fake gateway on 127.0.0.1 and
-drives `core/gatewayfeed.py` from them, so that the client is tested against
+`tests/test_gateway_feed.py` and `tests/test_gateway_courses.py` serve them from a
+fake gateway on 127.0.0.1 and drive `core/gatewayfeed.py` and
+`core/gatewaycourses.py` from them, so that the client is tested against
 what the other side really sends and not against what this side supposed it
 would.
 
@@ -18,7 +19,7 @@ the two sides.
 | File | Reply to |
 |---|---|
 | `root.json` | `GET /club/v1/` |
-| `feed.json` | `GET /club/v1/feed`, with claims, fixes, statuses, a charger change and two track-complete notices |
+| `feed.json` | `GET /club/v1/feed`, with claims tied to a race, fixes, statuses, a charger change, two track-complete notices and a course taken |
 | `feed-empty.json` | `GET /club/v1/feed` with nothing new |
 | `fleet.json` | `GET /club/v1/fleet` |
 | `identify.json` | `POST /club/v1/units/{id}/identify` |
@@ -27,3 +28,8 @@ the two sides.
 | `error-unauthorized.json` | 401, any address without a good token |
 | `error-epoch-changed.json` | 409, a cursor from another feed |
 | `error-invalid.json` | 422, an identify request that cannot be used |
+| `race-put.json` | `PUT /club/v1/races/{race_ref}/course`, a race's first document |
+| `race-put-held.json` | `PUT /club/v1/races/{race_ref}/course`, a document whose start is not known (held) |
+| `race-get.json` | `GET /club/v1/races/{race_ref}/course`, the document, the reply as it stands and the history |
+| `race-delete.json` | `DELETE /club/v1/races/{race_ref}/course?reason=abandoned` |
+| `error-race-invalid.json` | 422, a race document that cannot be used, with each problem in `fields` |

@@ -148,7 +148,7 @@ class FakeGateway:
                 self.end_headers()
                 self.wfile.write(payload)
 
-            do_GET = do_POST = _answer
+            do_GET = do_POST = do_PUT = do_DELETE = _answer
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
@@ -594,7 +594,10 @@ class TestWhatThisAppHasNotBeenTaught:
         gateway.script("GET", "/club/v1/feed", _feed_reply(COURSE_TAKEN, new, CLAIM, "not an item"))
         assert feed.feed_step(wait_s=0) == 0.0
         assert len(_rows("tracker_events")) == 1 and _saved()["cursor"] == CURSOR
-        assert (feed.FEED_STATE["unknown_items"], feed.FEED_STATE["unreadable_items"]) == (2, 1)
+        # course_taken has been kept since slice 3 (core.gatewaycourses); the
+        # type nobody has heard of is the one passed over.
+        assert (feed.FEED_STATE["unknown_items"], feed.FEED_STATE["unreadable_items"]) == (1, 1)
+        assert len(_rows("course_taken")) == 1
 
     def test_a_kind_or_method_number_it_does_not_know_is_kept_as_it_is(self, gateway):
         odd = {**CLAIM, "kind": 7, "kind_name": "gybe", "method": 9, "method_name": "sprint"}
@@ -978,8 +981,8 @@ class TestBackup:
 # The gateway's own replies
 # ---------------------------------------------------------------------------
 REAL_UNIT = "ISORA17"       # the one tracker in the gateway's examples
-REAL_CURSOR = "24be04820bc0872d.16.db5beb50"
-REAL_EPOCH = "24be04820bc0872d"
+REAL_CURSOR = "c34edd1499407b09.18.2e81148e"
+REAL_EPOCH = "c34edd1499407b09"
 
 
 @pytest.fixture()
@@ -1004,7 +1007,7 @@ class TestAgainstTheGatewaysOwnReplies:
 
     def test_the_examples_are_the_ones_the_readme_lists(self):
         listed = set(re.findall(r"`([a-z-]+\.json)`", (FIXTURES / "README.md").read_text(encoding="utf-8")))
-        assert listed == {p.name for p in FIXTURES.glob("*.json")} and len(listed) == 10
+        assert listed == {p.name for p in FIXTURES.glob("*.json")} and len(listed) == 15
 
     def test_one_pass_of_the_worker_reads_them_all(self, real_gateway):
         assert feed.worker_step(wait_s=0) == 0.0
@@ -1016,19 +1019,20 @@ class TestAgainstTheGatewaysOwnReplies:
         assert text.startswith("Gateway feed: working") and "clock" not in text
 
     def test_the_positions_in_the_feed_are_stored(self, real_gateway):
-        """Three fix items, seven positions, one of them in two items."""
+        """Four fix items, eight positions."""
         feed.worker_step(wait_s=0)
         assert "fix" in feed.FEED_STATE["hello"]["items"]
-        times = sorted(r["fix_time"] for r in _positions(REAL_UNIT) if r["fix_time"] < 1797392200)
-        assert times == [1797392006, 1797392011, 1797392016, 1797392071, 1797392076, 1797392101, 1797392106]
-        assert feed.FEED_STATE["fixes_stored"] == 7
+        times = sorted(r["fix_time"] for r in _positions(REAL_UNIT) if r["fix_time"] < 1797419000)
+        assert times == [1797418384, 1797418389, 1797418394, 1797418449, 1797418454, 1797418479, 1797418484,
+                         1797418954]
+        assert feed.FEED_STATE["fixes_stored"] == 8
         assert (feed.FEED_STATE["unknown_items"], feed.FEED_STATE["unreadable_items"],
                 feed.FEED_STATE["other_unit_items"], feed.FEED_STATE["not_kept_items"]) == (0, 0, 0, 0)
 
     def test_what_the_gateway_says_about_itself_is_kept(self, real_gateway):
         feed.hello_step()
         hello = feed.FEED_STATE["hello"]
-        assert (hello["contract"], hello["club_name"], hello["installation_bound"]) == ("1.1", "Pwllheli SC", True)
+        assert (hello["contract"], hello["club_name"], hello["installation_bound"]) == ("1.2", "Pwllheli SC", True)
         assert hello["units"] == [REAL_UNIT] and hello["identify_max_s"] == 600
         assert hello["kinds"][4] == "line" and hello["methods"][6] == "early"
 
@@ -1048,17 +1052,18 @@ class TestAgainstTheGatewaysOwnReplies:
             "crossed the finish line with marks to go (not a finish)", "finish", "finish"]
         assert [t["mark"] for t in told] == ["—", "—", "A", "B", "B", "—", "—"]
         assert told[3]["how"] == "inferred, 3983 m from the mark"
-        assert told[5]["time"] == "2026-12-16 03:53:36.4" and {t["course"] for t in told} == {"7 rev 2"}
+        assert told[5]["time"] == "2026-12-16 11:13:14.4" and {t["course"] for t in told} == {"1 rev 0"}
         assert claims[-1]["conflicts"] == [6] and claims[-2]["conflicts"] == []
 
-    def test_what_a_later_slice_will_fill_in_is_null_and_kept_as_null(self, real_gateway):
-        """race_ref, group and start_signalled_utc are null until courses are
-        published from a race, and a start or a finish has no mark."""
+    def test_the_race_a_claim_was_made_in_is_kept(self, real_gateway):
+        """Since contract 1.2 a claim names the race and start group its course
+        was published for. start_signalled_utc is null when the race office
+        gave no signalled time, and a start or a finish has no mark."""
         feed.feed_step(wait_s=0)
         for claim in _rows("tracker_events"):
             assert (claim["race_ref"], claim["grp"], claim["start_signalled_utc"], claim["seg_gap_ms"]) == (
-                None, None, None, None)
-            assert claim["start_utc"] == "2026-12-16T02:43:36Z"
+                "race-52", "1", None, None)
+            assert claim["start_utc"] == "2026-12-16T11:33:14Z"
         start = next(c for c in _rows("tracker_events") if c["kind"] == 1 and c["method"] == 0)
         assert (start["mark_index"], start["mark_code"], start["mark_dist_m"]) == (None, None, None)
 
@@ -1069,8 +1074,8 @@ class TestAgainstTheGatewaysOwnReplies:
         feed.feed_step(wait_s=0)
         feed.feed_step(wait_s=0)
         (charger,) = _rows("tracker_chargers")
-        assert charger["changed_utc"] == charger["received_utc"] == "2026-12-16T03:43:36Z"
-        assert charger["changed_ms"] == feed._utc_ms("2026-12-16T03:43:36Z")
+        assert charger["changed_utc"] == charger["received_utc"] == "2026-12-16T11:03:14Z"
+        assert charger["changed_ms"] == feed._utc_ms("2026-12-16T11:03:14Z")
         assert (charger["is_on"], charger["charging"], charger["missed"], charger["off_for_s"]) == (1, 1, None, None)
 
     def test_a_status_from_a_tracker_with_no_clock_yet_takes_when_it_was_received(self, real_gateway):
@@ -1078,17 +1083,18 @@ class TestAgainstTheGatewaysOwnReplies:
         real_gateway.script("GET", "/club/v1/feed", _feed_reply({**status, "t_utc": None}, epoch=REAL_EPOCH))
         feed.feed_step(wait_s=0)
         (row,) = _rows("tracker_status")
-        assert row["t_utc"] == "2026-12-16T03:43:36Z" and row["t_ms"] == feed._utc_ms("2026-12-16T03:43:36Z")
-        assert (row["firmware"], row["course_id"], row["charger_on"], row["mode"]) == ("0.10", None, 1, "standby")
+        assert row["t_utc"] == "2026-12-16T11:03:14Z" and row["t_ms"] == feed._utc_ms("2026-12-16T11:03:14Z")
+        assert (row["firmware"], row["course_id"], row["charger_on"], row["mode"]) == ("0.10", 1, 1, "race")
 
     def test_the_summary_of_each_tracker(self, real_gateway):
         assert feed.fleet_step() is True
         fetched = _rows("tracker_fleet")[0]["fetched_at"]
         assert feed.gateway_health(now=fetched + 30)[REAL_UNIT] == {
-            "battery_pct": 86, "battery_age_s": 30, "mode": "standby", "link": "cell", "firmware": "0.10",
-            "heard_age_s": 30, "course_held": None, "unsent": 0, "on_charger": True, "silent": False}
+            "battery_pct": 86, "battery_age_s": 30, "mode": "race", "link": "cell", "firmware": "0.10",
+            "heard_age_s": 30, "course_held": {"course_id": 1, "revision": 0, "race_ref": "race-52", "group": "1"},
+            "unsent": 0, "on_charger": True, "silent": False}
         assert feed.page_health(now=fetched + 30)[REAL_UNIT]["summary"] == (
-            "standby · phone signal · firmware 0.10 · on charger")
+            "race · phone signal · firmware 0.10 · on charger")
 
     def test_a_tracker_never_heard_reads_as_never_not_as_just_now(self, real_gateway):
         """Every part of a tracker's summary is null when the gateway has
@@ -1181,7 +1187,7 @@ class TestAgainstTheGatewaysOwnReplies:
     def test_identify(self, real_gateway):
         ok, message = feed.identify(REAL_UNIT)
         sent = real_gateway.requests[-1]
-        assert ok and message == f"{REAL_UNIT} asked to flash for 2 minutes. It should start flashing within 5 minutes."
+        assert ok and message == f"{REAL_UNIT} asked to flash for 2 minutes. It should start flashing within 1 minute."
         assert sent["body"] == {"on": True, "for_s": 120}
         assert re.fullmatch(r"[A-Za-z0-9_-]{8,64}", sent["headers"]["x-installation-id"]), (
             "a POST without an installation id the gateway accepts is answered 400")

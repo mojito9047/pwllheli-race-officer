@@ -242,6 +242,24 @@
           <p class="small muted course-map-message"></p>
         </div>
       </details>
+      {# What was sent to the club's own trackers through their gateway, and what
+         each holds. Built only for a race with a gateway tracker entered, so a
+         club with no gateway sees nothing new. #}
+      {% set gateway_block %}{% if gateway_view %}
+        <div class="small-top" id="gatewayCourse">
+          <p class="small">{{ gateway_view.line }}</p>
+          {% if gateway_view.refusal %}<p class="small"><span class="pill warn-pill">refused</span> {{ gateway_view.refusal }}</p>{% endif %}
+          {% for w in gateway_view.warnings %}<p class="small muted">Gateway: {{ w }}</p>{% endfor %}
+          {% for n in gateway_view.notices %}<p class="small"><span class="pill warn-pill">after results</span> {{ n }}</p>{% endfor %}
+          {% set gw_courses = [] %}
+          {% for e in entries %}{% set gw = gateway_view.entries.get(e.id) %}{% if gw and gw.course %}{% set _ = gw_courses.append((e, gw)) %}{% endif %}{% endfor %}
+          {% if gw_courses %}
+          <ul class="small muted">
+            {% for e, gw in gw_courses %}<li>{{ e.boat_name }}: {{ gw.course }}</li>{% endfor %}
+          </ul>
+          {% endif %}
+        </div>
+      {% endif %}{% endset %}
       {% if gps_tracking_enabled %}
       <details open class="gps-fleet-details" id="raceFleet" data-race-id="{{ race.id }}">
         <summary>Position on the water (GPS)</summary>
@@ -262,6 +280,12 @@
           <thead><tr><th>#</th><th>Boat</th><th>Sail</th><th>Marks</th><th>Next</th><th>To go</th><th>SOG</th><th>Fix</th><th class="col-next-mark">Sailing to</th></tr></thead>
           <tbody><tr><td colspan="9" class="muted small">Waiting for positions…</td></tr></tbody>
         </table>
+        {{ gateway_block }}
+      </details>
+      {% elif gateway_view %}
+      <details open id="raceTrackersCourse">
+        <summary>The trackers' course</summary>
+        {{ gateway_block }}
       </details>
       {% endif %}
       {% if course_shown %}
@@ -455,7 +479,18 @@
               {% endfor %}
             </select>
           </td>
-          <td><input form="entryUpdate{{ e.id }}" type="datetime-local" step="1" name="finish_time" value="{{ dt_for_input(e.finish_time) if e.finish_time else '' }}"></td>
+          <td><input form="entryUpdate{{ e.id }}" type="datetime-local" step="1" name="finish_time" value="{{ dt_for_input(e.finish_time) if e.finish_time else '' }}">
+            {# The tracker's own finish claim beside the recorded time, and why it
+               is to be checked, for an entry with a gateway tracker. #}
+            {% set gw = gateway_view.entries.get(e.id) if gateway_view else none %}
+            {% if gw %}
+              {% if gw.claim_time %}<br><span class="small">Tracker {{ gw.claim_time }}{% if gw.diff %} ({{ gw.diff }}){% endif %}</span>{% endif %}
+              {% if gw.check %}<br><span class="pill warn-pill" title="Look at this finish before confirming the results">check</span>
+                <ul class="small tracker-check">{% for r in gw.check %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+              {% if gw.note %}<br><span class="small muted">{{ gw.note }}</span>{% endif %}
+              {% if gw.trial %}<br><span class="small muted">{{ gw.trial }}</span>{% endif %}
+            {% endif %}
+          </td>
           <td>{{ row.elapsed_text }}</td>
           <td class="actions-cell">
             <form id="entryUpdate{{ e.id }}" method="post" action="{{ url_for('update_entry', race_id=race.id, entry_id=e.id) }}" class="inline">

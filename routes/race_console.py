@@ -16,6 +16,7 @@ from core.raceadmin import (
 from core import barreplay
 from core import replay3d
 from core.races import postponement_flag
+from core import gatewaycourses
 from routes import app_module
 
 _app = app_module()
@@ -107,6 +108,10 @@ def race_log_event(race_id: int):
     source = (payload.get("source") or request.form.get("source") or "manual").strip()
     event_time = datetime.now().isoformat(timespec="seconds")
     event_id = log_event(race_id, event_type, label, source, payload if payload else {"form": dict(request.form)})
+    if event_type == "recall":
+        # Which start a general recall applies to is decided now, from the plan
+        # as it stands, for the trackers' course (core.gatewaycourses).
+        gatewaycourses.freeze_recall(race_id, event_id)
     if request.is_json or "application/json" in request.headers.get("Accept", ""):
         return {"ok": True, "label": label, "event_id": event_id, "event_time": event_time, "event_time_display": dt_full_display(event_time)}
     flash(f"Logged: {label}", "success")

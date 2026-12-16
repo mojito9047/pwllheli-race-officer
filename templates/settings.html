@@ -528,6 +528,12 @@
       <span class="small muted">The token the gateway's operator issued to this club, for reading what its trackers report.</span>
     </label>
   </div>
+  <div class="two-col">
+    <label>Tracking window after the last start (hours)
+      <input form="settingsSaveForm" type="number" name="gateway_tracking_window_h" min="1" max="48" value="{{ config.gateway_tracking_window_h }}">
+      <span class="small muted">Sent with each race's course: how long after the last start the trackers stay at race rates.</span>
+    </label>
+  </div>
   <div class="status-box {{ 'ok' if track_status.ok else 'warn' }} small-top">
     <strong>GPS tracking:</strong> <span id="trackSettingsStatus">{{ track_status.message }}</span>
     {% if track_status.devices %}<br><span class="small">{{ track_status.devices|length }} tracker(s) reporting{% if track_status.sim %} (simulated){% endif %}.</span>{% endif %}

@@ -1,7 +1,7 @@
 {
- "contract": "1.1",
- "gateway": "1.0.0+5009f10",
- "epoch": "24be04820bc0872d",
+ "contract": "1.2",
+ "gateway": "1.0.0+f4f399a",
+ "epoch": "c34edd1499407b09",
  "club": {
   "id": "pwllheli",
   "name": "Pwllheli SC"
@@ -13,13 +13,15 @@
   }
  ],
  "installation_bound": true,
+ "course_numbers_left": 65533,
  "installation_is_yours": true,
  "items": [
   "claim",
   "fix",
   "status",
   "charger",
-  "track_complete"
+  "track_complete",
+  "course_taken"
  ],
  "commands": [],
  "limits": {
@@ -27,6 +29,9 @@
   "feed_batch_max": 500,
   "identify_max_s": 600,
   "history_fixes_max": 5000,
+  "start_ahead_max_s": 172800,
+  "groups_max": 6,
+  "held_for_s": 5400,
   "history_claims_max": 500,
   "marks_max": 32,
   "code_len_max": 3
@@ -46,5 +51,5 @@
   "5": "inferred",
   "6": "early"
  },
- "now_utc": "2026-12-16T03:43:36Z"
+ "now_utc": "2026-12-16T11:03:14Z"
 }

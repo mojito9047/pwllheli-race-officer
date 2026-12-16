@@ -156,20 +156,21 @@
   </form>
   {% endif %}
   {% endfor %}
-  {# What the trackers themselves say happened. Shown, and not yet used: nothing
-     here records a finish. Closed until asked for, and absent when there is
-     nothing to list. #}
+  {# What the trackers themselves say happened. Nothing on this page records a
+     finish; a finish claim does that on its race's sheet (core.gatewaycourses).
+     Closed until asked for, and absent when there is nothing to list. #}
   {% if tracker_claims %}
   <details class="small-top" id="trackerClaims">
     <summary><strong>What the trackers have claimed</strong> <span class="muted small">— the latest {{ tracker_claims|length }}, newest first</span></summary>
-    <p class="muted small">Each tracker works out its own start, marks and finish. These are shown for checking and do not record a finish.</p>
+    <p class="muted small">Each tracker works out its own start, marks and finish. A finish claimed in a race whose course was sent from here may record that boat's finish: see the race sheet.</p>
     <table class="compact">
-      <thead><tr><th>Time (UTC)</th><th>Tracker</th><th>Claim</th><th>How</th><th>Mark</th><th>Course</th></tr></thead>
+      <thead><tr><th>Time (UTC)</th><th>Tracker</th><th>Race</th><th>Claim</th><th>How</th><th>Mark</th><th>Course</th></tr></thead>
       <tbody>
         {% for c in tracker_claims %}
         <tr>
           <td class="nowrap"><code>{{ c.time }}</code></td>
           <td>{{ c.tracker }}</td>
+          <td class="small">{{ c.race or '—' }}</td>
           <td>{{ c.what }}</td>
           <td class="small">{{ c.how }}</td>
           <td class="small">{{ c.mark }}</td>

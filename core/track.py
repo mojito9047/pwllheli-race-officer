@@ -2850,20 +2850,41 @@ def pending_proposals_for_race(race_id: int) -> List[Dict[str, Any]]:
 
 
 def record_gps_finish(race_id: int, entry_id: int, iso_time: str, source: str,
-                      fire_horn: bool = False, label: str = "") -> None:
+                      fire_horn: bool = False, label: str = "",
+                      only_over: Optional[Iterable[str]] = None) -> bool:
     """Write a finish for an entry, mirroring the manual finish_now side-effects.
 
     Sets finish_time / finish_source / status=FINISHED, logs the event, schedules
     a finish video clip around the moment for later review, and (only if asked)
     fires the horn. Shared by auto-confirm and the RO confirm route.
+
+    ``only_over`` makes the write conditional, in the same statement: it happens
+    only to an entry still RACING, or one FINISHED from one of these sources.
+    A tracker's claim is judged against what the entry held when it was looked
+    at, and a race officer may press Finish in between; checked in the UPDATE
+    itself, the press always wins. Returns whether the finish was written, and
+    nothing else is done when it was not.
     """
     init_db()
     with get_db() as db:
         row = db.execute("SELECT boat_name, sail_no FROM entries WHERE id = ? AND race_id = ?", (entry_id, race_id)).fetchone()
-        db.execute(
-            "UPDATE entries SET finish_time = ?, finish_source = ?, status = 'FINISHED' WHERE id = ? AND race_id = ?",
-            (iso_time, source, entry_id, race_id),
-        )
+        if only_over is None:
+            db.execute(
+                "UPDATE entries SET finish_time = ?, finish_source = ?, status = 'FINISHED' WHERE id = ? AND race_id = ?",
+                (iso_time, source, entry_id, race_id),
+            )
+        else:
+            allowed = [str(s) for s in only_over]
+            marks = ", ".join("?" for _ in allowed) or "NULL"
+            written = db.execute(
+                "UPDATE entries SET finish_time = ?, finish_source = ?, status = 'FINISHED'"
+                " WHERE id = ? AND race_id = ? AND (status = 'RACING'"
+                f" OR (status = 'FINISHED' AND finish_source IN ({marks})))",
+                (iso_time, source, entry_id, race_id, *allowed),
+            ).rowcount
+            if not written:
+                db.commit()
+                return False
         db.commit()
     boat_label = label or (f"{row['boat_name']} ({row['sail_no']})" if row and row["sail_no"] else (row["boat_name"] if row else f"entry {entry_id}"))
     try:
@@ -2881,19 +2902,66 @@ def record_gps_finish(race_id: int, entry_id: int, iso_time: str, source: str,
             scheduler(race_id, "finish", iso_time, entry_id=entry_id, label=f"GPS finish — {boat_label}")
         except Exception:
             pass
+    return True
 
 
 def confirm_proposal(proposal_id: int) -> bool:
-    """RO confirms a pending proposal → record the finish (gps-confirmed)."""
+    """RO confirms a pending proposal → record the finish (gps-confirmed).
+
+    True if a finish was recorded. See confirm_proposal_checked for why one
+    may be refused, and what the race officer is told.
+    """
+    return confirm_proposal_checked(proposal_id)[0]
+
+
+# Finish sources a confirmed tracker claim may write over: one worked out from
+# a track. Anything else is a time somebody pressed, typed or imported.
+FINISH_SOURCES_FROM_A_TRACK = ("gps-auto", "gps-confirmed", "tracker")
+
+
+def confirm_proposal_checked(proposal_id: int) -> Tuple[bool, str]:
+    """Confirm a pending proposal. Returns (recorded, what to tell the race officer).
+
+    A proposal made from a tracker's own finish claim (core.gatewaycourses) is
+    recorded as ``tracker``: confirming it says the claim is right, and the
+    results should still say where the time came from. Such a proposal can sit
+    on the page while things change under it, so it is held to the same rules
+    as the claim itself: never over a time the race officer pressed or typed,
+    never for a boat no longer racing (RET, DNF and the like), and never once
+    the race's results have been published. The check on the entry is made in
+    the write itself; a refused proposal is closed, and the reason given.
+    """
     init_db()
     with get_db() as db:
         row = db.execute("SELECT * FROM finish_proposals WHERE id = ? AND status = 'pending'", (proposal_id,)).fetchone()
         if not row:
-            return False
-        db.execute("UPDATE finish_proposals SET status = 'confirmed' WHERE id = ?", (proposal_id,))
+            return False, "That finish proposal was already handled."
+    race_id, entry_id = int(row["race_id"]), int(row["entry_id"])
+    if str(row["source"] or "") != "tracker":
+        with get_db() as db:
+            db.execute("UPDATE finish_proposals SET status = 'confirmed' WHERE id = ?", (proposal_id,))
+            db.commit()
+        record_gps_finish(race_id, entry_id, str(row["detected_time"]), "gps-confirmed")
+        return True, "GPS finish confirmed."
+    refusal = ""
+    try:
+        # Imported here: core.gatewaycourses is built on this module.
+        from core import gatewaycourses
+        from core.races import get_race
+        race = get_race(race_id)
+        if race is not None and gatewaycourses.results_confirmed(race):
+            refusal = "Not recorded: this race's results have been published since the tracker claimed it."
+    except Exception:
+        refusal = ""
+    if not refusal and not record_gps_finish(race_id, entry_id, str(row["detected_time"]), "tracker",
+                                             only_over=FINISH_SOURCES_FROM_A_TRACK):
+        refusal = ("Not recorded: that boat now has a finish time entered by hand, or is no longer racing. "
+                   "Its time and status were kept.")
+    with get_db() as db:
+        db.execute("UPDATE finish_proposals SET status = ? WHERE id = ?",
+                   ("superseded" if refusal else "confirmed", proposal_id))
         db.commit()
-    record_gps_finish(int(row["race_id"]), int(row["entry_id"]), str(row["detected_time"]), "gps-confirmed")
-    return True
+    return (False, refusal) if refusal else (True, "Tracker finish confirmed.")
 
 
 def dismiss_proposal(proposal_id: int) -> bool:
@@ -3565,8 +3633,15 @@ def run_finish_detection(only_devices: Optional[Iterable[str]] = None) -> int:
                 # of signal -- is still a finish, but a horn minutes afterwards would
                 # be sounding for nobody.
                 fresh = time.time() - crossing["t"] <= GPS_FINISH_HORN_MAX_LATE_S
-                record_gps_finish(int(race["id"]), int(entry["id"]), iso, "gps-auto",
-                                  fire_horn=cfg["finish_horn"] and fresh)
+                # Only over an entry still RACING, checked in the write itself:
+                # the walk above read the entry some time ago, and a race
+                # officer's Finish, or a tracker's own claim recorded by the
+                # gateway's worker meanwhile, must not be overwritten, nor its
+                # horn sounded a second time. Nothing is written, and no horn
+                # sounds, when the entry has moved on.
+                if not record_gps_finish(int(race["id"]), int(entry["id"]), iso, "gps-auto",
+                                         fire_horn=cfg["finish_horn"] and fresh, only_over=()):
+                    continue
                 # Record a confirmed proposal too, so the review UI has provenance.
                 with get_db() as db:
                     db.execute(

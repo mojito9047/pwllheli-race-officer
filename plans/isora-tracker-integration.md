@@ -711,3 +711,65 @@ through it since the app started". Nothing found to fix.
 **Not yet:** finishes recorded from claims, and courses published from a race
 (slice 3); commands (slice 4). The live push is still the hut's route until the
 owner decides to take it away.
+
+### 16 December 2026, evening: slice 3, the course from the race and finishes from claims
+
+**Decided by the owner:** go ahead with slice 3, including recording finishes
+from claims. And: the club never starts a race by hand; the app sounds every
+start horn itself at the scheduled time. So no signal time is recorded or sent
+(`signalled_utc` is always null) and the scheduled start is the start. A
+recording of it, first built, was removed and `core/startsequence.py` left as
+it was. The proposal's wording on `signalled_utc` is superseded.
+
+**Tracker repository** (contract 1.2, not committed when this was written): the
+course calls (`PUT`/`GET`/`DELETE /club/v1/races/{race_ref}/course`), the
+course-number allocator with a jump of 1,024 after a restore, the course
+history, `course_taken`, and claims tied to their race and start. Held and
+parked courses proved on the firmware's own code with no firmware change. A
+held course lasts 90 minutes from each PUT and is renewed by a fresh PUT, so a
+long postponement cannot keep boats offshore on satellite at race rates for
+hours. With `force`, marks changed after the start give a new revision, not a
+new number (accepted: a new number sends every boat back to the first mark).
+
+**Race Officer** (`core/gatewaycourses.py`, `tests/test_gateway_courses.py`):
+- Each race's course is rebuilt every pass from 24 hours before its first
+  warning and sent when anything the trackers use changes: start times, marks,
+  lines, shortening, which trackers are in which start. Held while postponed or
+  after a general recall of that start, renewed every 30 minutes; released when
+  over, abandoned or the tracking window (a new setting, 8 hours after the last
+  start) ends.
+- A later race does not take shared trackers from an earlier one while the boat
+  carrying the tracker is still racing, unless its own first warning is under 30
+  minutes away; the earlier race's page then says which were taken.
+- A finish claim is tied to the boat the tracker was on, by start group, course
+  number and the time the pairing came into force. Recorded with source
+  `tracker` under the race's auto-confirm switch, otherwise offered for one-tap
+  confirmation; never over a time the race officer pressed or typed (or one
+  imported); kept and shown for a retired boat; never from a trial tracker, a
+  "line" crossing or an early start; nothing changed once the series results
+  are published after the race is over.
+- Reasons for doubt are shown on the race page: an inferred mark, the app's own
+  working from the track disagreeing by more than 3 seconds or finding no
+  finish, fixes more than a minute apart around the claim, a mark moved on by
+  hand, an older revision, the course taken after the start, a hand time that
+  differs, conflicting claims.
+
+**How it was checked:** built, reviewed (12 findings, all real), fixed, checked
+(4 partly fixed and 1 new), fixed again. The findings that mattered most: a
+tracker moved between boats could move a finish; a later race could take the
+trackers from an earlier one; a stale proposal could be confirmed over a hand
+time; publishing a series mid-race blocked that race's claims; a general recall
+of a later start could hold a racing group; a re-sailed race could take a
+finish from the first sailing; a rare second finish horn. Full suite passed
+after each round.
+
+**Stage B, three runs against the real course calls:** a race published, taken
+by both simulated trackers, both finishes recorded from their claims (source
+`tracker`), the trackers parked when it was over; two races sharing trackers,
+the later one waiting and then sent once the first was over; and a final run
+after the last fixes. The only reason for doubt shown was "took the course
+after its start", which is true of the simulator, which sails after the gun.
+
+**Not built:** asking the race officer before sending a changed course with
+`force` after the start (the gateway's refusal is shown instead); a warning
+before editing the start plan of a race already sent to the trackers.

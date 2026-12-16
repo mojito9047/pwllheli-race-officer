@@ -4019,6 +4019,7 @@ def read_settings_form() -> Tuple[Dict[str, Any], Dict[str, Any]]:
         "track_gateway_ingest_secret": request.form.get("track_gateway_ingest_secret", ""),
         "gateway_api_url": request.form.get("gateway_api_url", ""),
         "gateway_api_token": request.form.get("gateway_api_token", ""),
+        "gateway_tracking_window_h": request.form.get("gateway_tracking_window_h", "8"),
         "hologram_enabled": request.form.get("hologram_enabled") == "1",
         "hologram_api_key": request.form.get("hologram_api_key", ""),
         "hologram_org_id": request.form.get("hologram_org_id", ""),
