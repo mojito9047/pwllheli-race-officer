@@ -675,3 +675,39 @@ answers 401; the installation id is optional on a read and required on a
 write; no 410 or 429 yet; a claim's `mark_index` is null for a start or finish.
 The tracker repository's `docs/CLUB-API.md` is the contract from here on; the
 proposal stands for the slices not yet built.
+
+### 16 December 2026, later: slice 2, positions pulled
+
+**Tracker repository:** slice 1 committed and running on the home gateway, inside
+its container only (on the owner's word); slice 2 built and committed
+(`7573f5f`): the history calls (`GET /units/{id}/fixes`, `GET /claims`) and the
+`track_complete` item. Contract version 1.1. Its next piece is the courses
+slice, beginning with a proof on the simulator of the held and parked courses
+and of the course-number allocator.
+
+**Race Officer** (branch `isora-gateway-trackers`):
+- Positions in the feed are stored in the track store, as the push stores them,
+  each kept once however it arrives. A fresh one is looked at for a finish at
+  once; an old batch is left to the sweep, as a late push is.
+- `track_complete` is kept, and the tracker's finish worked out again then.
+- A tracker added here has its last seven days of positions and claims fetched
+  from the gateway's history, a page per pass of the worker, its progress kept
+  through a restart.
+- A club reading the feed with no push is offered its trackers to add from the
+  gateway's own list; tracking counts as active with the feed alone.
+- Settings counts positions received through the feed, so the push can be taken
+  away knowingly. A silent tracker reads "no claim to be expected".
+- The gateway's example replies re-copied (ten now); `tests/test_gateway_feed.py`
+  has 217 tests.
+
+**Stage B, third run: no push at all.** The gateway with no sinks, its club API,
+the simulator and the sandboxed Race Officer. A voyage by an added tracker: its
+126 positions and its claims arrived by the feed alone. A voyage by a tracker
+not yet added: nothing kept, the tracker offered from the gateway's list.
+Added on the page: its earlier voyages' 16 claims and 252 positions fetched
+from the history within a few passes. Settings read "378 positions received
+through it since the app started". Nothing found to fix.
+
+**Not yet:** finishes recorded from claims, and courses published from a race
+(slice 3); commands (slice 4). The live push is still the hut's route until the
+owner decides to take it away.

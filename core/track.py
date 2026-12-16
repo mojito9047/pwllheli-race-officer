@@ -458,6 +458,10 @@ def track_config() -> Dict[str, Any]:
         # can be changed or withdrawn alone, and so that what arrives under it
         # can be held to the trackers enrolled as gateway trackers.
         "gateway_ingest_secret": str(cfg.get("track_gateway_ingest_secret", "") or "").strip(),
+        # The gateway's feed, read by core.gatewayfeed. Here only so that the
+        # worker knows positions may be arriving that way.
+        "gateway_feed": bool(str(cfg.get("gateway_api_url", "") or "").strip()
+                             and str(cfg.get("gateway_api_token", "") or "").strip()),
     }
 
 
@@ -479,7 +483,8 @@ def track_active(cfg: Optional[Dict[str, Any]] = None) -> bool:
     """
     cfg = cfg or track_config()
     return bool(cfg["enabled"] and (cfg["sim_enabled"] or traccar_configured(cfg)
-                                    or cfg.get("ingest_secret") or cfg.get("gateway_ingest_secret")))
+                                    or cfg.get("ingest_secret") or cfg.get("gateway_ingest_secret")
+                                    or cfg.get("gateway_feed")))
 
 
 # ---------------------------------------------------------------------------
@@ -2449,6 +2454,15 @@ def add_gateway_tracker(unique_id: str, name: str = "", boat_id: Optional[int] =
         note += (" A boat carries one tracker, so " + ", ".join(displaced)
                  + (" was" if len(displaced) == 1 else " were")
                  + " unassigned; past fixes keep the boat they were recorded against.")
+    try:
+        # What it sent before it was added was set aside. Fetch the last few
+        # days of it from the gateway, if this club reads the gateway's feed.
+        from core import gatewayfeed
+        if gatewayfeed.feed_configured():
+            gatewayfeed.want_backfill(unique_id)
+            note += " Its last few days of positions and claims are being fetched from the gateway."
+    except Exception:
+        pass
     return True, f"Tracker '{label or unique_id}' added from the gateway." + note
 
 

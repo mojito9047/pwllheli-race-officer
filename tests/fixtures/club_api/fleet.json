@@ -9,7 +9,7 @@
    },
    "state": {
     "mode": "standby",
-    "battery_pct": 87,
+    "battery_pct": 86,
     "battery_mv": 4012,
     "gps_fix": false,
     "rsrp_dbm": -95,
@@ -37,16 +37,16 @@
     "changed_age_s": 0
    },
    "last_fix": {
-    "t_utc": "2026-12-15T23:41:29Z",
+    "t_utc": "2026-12-16T03:35:06Z",
     "lat": 53.2,
     "lon": -5.2,
     "age_s": 510
    },
    "identify": {
     "on": true,
-    "until_utc": "2026-12-15T23:56:59Z"
+    "until_utc": "2026-12-16T03:50:36Z"
    }
   }
  ],
- "now_utc": "2026-12-15T23:49:59Z"
+ "now_utc": "2026-12-16T03:43:36Z"
 }

@@ -1,7 +1,7 @@
 {
- "contract": "1.0",
- "gateway": "1.0.0+dde53bb",
- "epoch": "b788f67da043922c",
+ "contract": "1.1",
+ "gateway": "1.0.0+5009f10",
+ "epoch": "24be04820bc0872d",
  "club": {
   "id": "pwllheli",
   "name": "Pwllheli SC"
@@ -13,17 +13,21 @@
   }
  ],
  "installation_bound": true,
+ "installation_is_yours": true,
  "items": [
   "claim",
   "fix",
   "status",
-  "charger"
+  "charger",
+  "track_complete"
  ],
  "commands": [],
  "limits": {
   "feed_wait_max_s": 25.0,
   "feed_batch_max": 500,
   "identify_max_s": 600,
+  "history_fixes_max": 5000,
+  "history_claims_max": 500,
   "marks_max": 32,
   "code_len_max": 3
  },
@@ -42,5 +46,5 @@
   "5": "inferred",
   "6": "early"
  },
- "now_utc": "2026-12-15T23:49:59Z"
+ "now_utc": "2026-12-16T03:43:36Z"
 }

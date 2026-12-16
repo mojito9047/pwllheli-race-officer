@@ -1,12 +1,12 @@
 {
- "epoch": "b788f67da043922c",
+ "epoch": "24be04820bc0872d",
  "items": [
   {
    "seq": 1,
    "type": "fix",
    "unit": "ISORA17",
    "link": "cell",
-   "received_utc": "2026-12-15T23:49:59Z",
+   "received_utc": "2026-12-16T03:43:36Z",
    "cols": [
     "t",
     "lat",
@@ -19,7 +19,7 @@
    ],
    "fixes": [
     [
-     1797377989,
+     1797392006,
      53.19986,
      -5.19982,
      6.5,
@@ -29,7 +29,7 @@
      11
     ],
     [
-     1797377994,
+     1797392011,
      53.19993,
      -5.19991,
      6.5,
@@ -39,7 +39,7 @@
      10
     ],
     [
-     1797377999,
+     1797392016,
      53.2,
      -5.2,
      6.5,
@@ -66,16 +66,16 @@
    "revision": 2,
    "race_ref": null,
    "group": null,
-   "t_utc": "2026-12-15T23:39:51.000Z",
+   "t_utc": "2026-12-16T03:33:28.000Z",
    "lat": 53.34,
    "lon": -6.1,
    "sog_kn": 6.42,
    "cog_deg": 90.0,
    "seg_gap_ms": null,
-   "start_utc": "2026-12-15T22:49:59Z",
+   "start_utc": "2026-12-16T02:43:36Z",
    "start_signalled_utc": null,
    "link": "cell",
-   "received_utc": "2026-12-15T23:49:59Z",
+   "received_utc": "2026-12-16T03:43:36Z",
    "conflicts_with": []
   },
   {
@@ -94,16 +94,16 @@
    "revision": 2,
    "race_ref": null,
    "group": null,
-   "t_utc": "2026-12-15T23:40:03.100Z",
+   "t_utc": "2026-12-16T03:33:40.100Z",
    "lat": 53.34,
    "lon": -6.1,
    "sog_kn": 6.42,
    "cog_deg": 90.0,
    "seg_gap_ms": null,
-   "start_utc": "2026-12-15T22:49:59Z",
+   "start_utc": "2026-12-16T02:43:36Z",
    "start_signalled_utc": null,
    "link": "cell",
-   "received_utc": "2026-12-15T23:49:59Z",
+   "received_utc": "2026-12-16T03:43:36Z",
    "conflicts_with": []
   },
   {
@@ -122,16 +122,16 @@
    "revision": 2,
    "race_ref": null,
    "group": null,
-   "t_utc": "2026-12-15T23:49:59.000Z",
+   "t_utc": "2026-12-16T03:43:36.000Z",
    "lat": 53.34,
    "lon": -6.1,
    "sog_kn": 6.42,
    "cog_deg": 90.0,
    "seg_gap_ms": null,
-   "start_utc": "2026-12-15T22:49:59Z",
+   "start_utc": "2026-12-16T02:43:36Z",
    "start_signalled_utc": null,
    "link": "cell",
-   "received_utc": "2026-12-15T23:49:59Z",
+   "received_utc": "2026-12-16T03:43:36Z",
    "conflicts_with": []
   },
   {
@@ -150,16 +150,16 @@
    "revision": 2,
    "race_ref": null,
    "group": null,
-   "t_utc": "2026-12-15T23:54:59.250Z",
+   "t_utc": "2026-12-16T03:48:36.250Z",
    "lat": 53.34,
    "lon": -6.1,
    "sog_kn": 6.42,
    "cog_deg": 90.0,
    "seg_gap_ms": null,
-   "start_utc": "2026-12-15T22:49:59Z",
+   "start_utc": "2026-12-16T02:43:36Z",
    "start_signalled_utc": null,
    "link": "cell",
-   "received_utc": "2026-12-15T23:49:59Z",
+   "received_utc": "2026-12-16T03:43:36Z",
    "conflicts_with": []
   },
   {
@@ -178,16 +178,16 @@
    "revision": 2,
    "race_ref": null,
    "group": null,
-   "t_utc": "2026-12-15T23:55:49.000Z",
+   "t_utc": "2026-12-16T03:49:26.000Z",
    "lat": 53.34,
    "lon": -6.1,
    "sog_kn": 6.42,
    "cog_deg": 90.0,
    "seg_gap_ms": null,
-   "start_utc": "2026-12-15T22:49:59Z",
+   "start_utc": "2026-12-16T02:43:36Z",
    "start_signalled_utc": null,
    "link": "cell",
-   "received_utc": "2026-12-15T23:49:59Z",
+   "received_utc": "2026-12-16T03:43:36Z",
    "conflicts_with": []
   },
   {
@@ -206,16 +206,16 @@
    "revision": 2,
    "race_ref": null,
    "group": null,
-   "t_utc": "2026-12-15T23:59:59.482Z",
+   "t_utc": "2026-12-16T03:53:36.482Z",
    "lat": 53.34,
    "lon": -6.1,
    "sog_kn": 6.42,
    "cog_deg": 90.0,
    "seg_gap_ms": null,
-   "start_utc": "2026-12-15T22:49:59Z",
+   "start_utc": "2026-12-16T02:43:36Z",
    "start_signalled_utc": null,
    "link": "cell",
-   "received_utc": "2026-12-15T23:49:59Z",
+   "received_utc": "2026-12-16T03:43:36Z",
    "conflicts_with": []
   },
   {
@@ -234,16 +234,16 @@
    "revision": 2,
    "race_ref": null,
    "group": null,
-   "t_utc": "2026-12-16T00:00:59.000Z",
+   "t_utc": "2026-12-16T03:54:36.000Z",
    "lat": 53.34,
    "lon": -6.1,
    "sog_kn": 6.42,
    "cog_deg": 90.0,
    "seg_gap_ms": null,
-   "start_utc": "2026-12-15T22:49:59Z",
+   "start_utc": "2026-12-16T02:43:36Z",
    "start_signalled_utc": null,
    "link": "cell",
-   "received_utc": "2026-12-15T23:49:59Z",
+   "received_utc": "2026-12-16T03:43:36Z",
    "conflicts_with": [
     6
    ]
@@ -253,7 +253,7 @@
    "type": "fix",
    "unit": "ISORA17",
    "link": "sat",
-   "received_utc": "2026-12-15T23:49:59Z",
+   "received_utc": "2026-12-16T03:43:36Z",
    "cols": [
     "t",
     "lat",
@@ -266,7 +266,7 @@
    ],
    "fixes": [
     [
-     1797378054,
+     1797392071,
      53.19993,
      -5.19991,
      6.5,
@@ -276,7 +276,7 @@
      10
     ],
     [
-     1797378059,
+     1797392076,
      53.2,
      -5.2,
      6.5,
@@ -292,8 +292,8 @@
    "type": "status",
    "unit": "ISORA17",
    "full": true,
-   "t_utc": "2026-12-15T23:49:29Z",
-   "received_utc": "2026-12-15T23:49:59Z",
+   "t_utc": "2026-12-16T03:43:06Z",
+   "received_utc": "2026-12-16T03:43:36Z",
    "link": "cell",
    "mode": "standby",
    "battery_pct": 87,
@@ -313,6 +313,17 @@
   },
   {
    "seq": 11,
+   "type": "track_complete",
+   "unit": "ISORA17",
+   "through_utc": "2026-12-16T03:43:06Z",
+   "unsent": 0,
+   "course_id": null,
+   "race_ref": null,
+   "group": null,
+   "received_utc": "2026-12-16T03:43:36Z"
+  },
+  {
+   "seq": 12,
    "type": "charger",
    "unit": "ISORA17",
    "id": 1,
@@ -322,14 +333,14 @@
    "charging": true,
    "battery_pct": 87,
    "missed": null,
-   "received_utc": "2026-12-15T23:49:59Z"
+   "received_utc": "2026-12-16T03:43:36Z"
   },
   {
-   "seq": 12,
+   "seq": 13,
    "type": "fix",
    "unit": "ISORA17",
    "link": "cell",
-   "received_utc": "2026-12-15T23:49:59Z",
+   "received_utc": "2026-12-16T03:43:36Z",
    "cols": [
     "t",
     "lat",
@@ -342,7 +353,7 @@
    ],
    "fixes": [
     [
-     1797378084,
+     1797392101,
      53.19993,
      -5.19991,
      6.5,
@@ -352,7 +363,7 @@
      10
     ],
     [
-     1797378089,
+     1797392106,
      53.2,
      -5.2,
      6.5,
@@ -362,9 +373,68 @@
      9
     ]
    ]
+  },
+  {
+   "seq": 14,
+   "type": "status",
+   "unit": "ISORA17",
+   "full": true,
+   "t_utc": "2026-12-16T03:43:16Z",
+   "received_utc": "2026-12-16T03:43:36Z",
+   "link": "cell",
+   "mode": "standby",
+   "battery_pct": 86,
+   "battery_mv": 4012,
+   "gps_fix": false,
+   "firmware": "0.10",
+   "rsrp_dbm": -95,
+   "lte_mode": 7,
+   "plmn": 23415,
+   "unsent": 200,
+   "course_held": null,
+   "next_mark": 0,
+   "charger": {
+    "on": true,
+    "charging": true
+   }
+  },
+  {
+   "seq": 15,
+   "type": "status",
+   "unit": "ISORA17",
+   "full": true,
+   "t_utc": "2026-12-16T03:43:26Z",
+   "received_utc": "2026-12-16T03:43:36Z",
+   "link": "cell",
+   "mode": "standby",
+   "battery_pct": 86,
+   "battery_mv": 4012,
+   "gps_fix": false,
+   "firmware": "0.10",
+   "rsrp_dbm": -95,
+   "lte_mode": 7,
+   "plmn": 23415,
+   "unsent": 0,
+   "course_held": null,
+   "next_mark": 0,
+   "charger": {
+    "on": true,
+    "charging": true
+   }
+  },
+  {
+   "seq": 16,
+   "type": "track_complete",
+   "unit": "ISORA17",
+   "through_utc": "2026-12-16T03:43:26Z",
+   "unsent": 0,
+   "course_id": null,
+   "race_ref": null,
+   "group": null,
+   "received_utc": "2026-12-16T03:43:36Z"
   }
  ],
- "next": "b788f67da043922c.12.ac01baba",
+ "next": "24be04820bc0872d.16.db5beb50",
  "more": false,
- "now_utc": "2026-12-15T23:49:59Z"
+ "now_utc": "2026-12-16T03:43:36Z"
 }

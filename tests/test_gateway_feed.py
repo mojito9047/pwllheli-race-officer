@@ -187,9 +187,10 @@ def _settings(**values):
                           "track_sim_enabled": False, **values})
 
 
-def _enrol(client, unique_id="ISORA1"):
-    """Heard once through the push, then added: the only way a gateway tracker
-    is enrolled."""
+def _enrol(client, unique_id="ISORA1", history=False):
+    """Heard once through the push, then added. Adding a tracker asks for its
+    history from the gateway; most tests are about something else and would
+    otherwise see that call first, so it is forgotten unless ``history``."""
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     client.post("/api/track/ingest", headers={"X-RO-Track-Token": PUSH_TOKEN}, json={
         "position": {"deviceId": 1, "protocol": "isora", "valid": True, "latitude": 52.88, "longitude": -4.40,
@@ -198,6 +199,17 @@ def _enrol(client, unique_id="ISORA1"):
     track._GATEWAY_SEEN_WRITTEN.clear()
     ok, message = track.add_gateway_tracker(unique_id)
     assert ok, message
+    if not history:
+        with feed._feed_db() as db:
+            db.execute("DELETE FROM backfill_wanted")
+            db.commit()
+
+
+def _positions(unit):
+    track.init_track_db()
+    with track.get_track_db() as db:
+        return [dict(r) for r in db.execute("SELECT * FROM track_positions WHERE unique_id = ? ORDER BY fix_time",
+                                            (unit,))]
 
 
 def _feed_reply(*items, next_cursor=CURSOR, more=False, epoch=EPOCH):
@@ -966,8 +978,8 @@ class TestBackup:
 # The gateway's own replies
 # ---------------------------------------------------------------------------
 REAL_UNIT = "ISORA17"       # the one tracker in the gateway's examples
-REAL_CURSOR = "b788f67da043922c.12.ac01baba"
-REAL_EPOCH = "b788f67da043922c"
+REAL_CURSOR = "24be04820bc0872d.16.db5beb50"
+REAL_EPOCH = "24be04820bc0872d"
 
 
 @pytest.fixture()
@@ -992,30 +1004,31 @@ class TestAgainstTheGatewaysOwnReplies:
 
     def test_the_examples_are_the_ones_the_readme_lists(self):
         listed = set(re.findall(r"`([a-z-]+\.json)`", (FIXTURES / "README.md").read_text(encoding="utf-8")))
-        assert listed == {p.name for p in FIXTURES.glob("*.json")} and len(listed) == 8
+        assert listed == {p.name for p in FIXTURES.glob("*.json")} and len(listed) == 10
 
     def test_one_pass_of_the_worker_reads_them_all(self, real_gateway):
         assert feed.worker_step(wait_s=0) == 0.0
         assert [r["path"] for r in real_gateway.requests] == ["/club/v1/", "/club/v1/fleet", "/club/v1/feed"]
-        assert [len(_rows(t)) for t in ("tracker_events", "tracker_status", "tracker_chargers", "tracker_fleet")] == [
-            7, 1, 1, 1]
+        assert [len(_rows(t)) for t in ("tracker_events", "tracker_status", "tracker_chargers", "tracker_fleet",
+                                        "tracker_track_in")] == [7, 1, 1, 1, 1]
         assert (_saved()["epoch"], _saved()["cursor"]) == (REAL_EPOCH, REAL_CURSOR)
         text = feed.feed_status_text()
         assert text.startswith("Gateway feed: working") and "clock" not in text
 
-    def test_the_positions_in_the_feed_are_passed_over_without_complaint(self, real_gateway):
-        """GET / lists "fix" among what this gateway sends. Positions still come
-        by the push, so a fix item is expected and left, not counted unknown."""
+    def test_the_positions_in_the_feed_are_stored(self, real_gateway):
+        """Three fix items, seven positions, one of them in two items."""
         feed.worker_step(wait_s=0)
         assert "fix" in feed.FEED_STATE["hello"]["items"]
-        assert feed.FEED_STATE["not_kept_items"] == 3
+        times = sorted(r["fix_time"] for r in _positions(REAL_UNIT) if r["fix_time"] < 1797392200)
+        assert times == [1797392006, 1797392011, 1797392016, 1797392071, 1797392076, 1797392101, 1797392106]
+        assert feed.FEED_STATE["fixes_stored"] == 7
         assert (feed.FEED_STATE["unknown_items"], feed.FEED_STATE["unreadable_items"],
-                feed.FEED_STATE["other_unit_items"]) == (0, 0, 0)
+                feed.FEED_STATE["other_unit_items"], feed.FEED_STATE["not_kept_items"]) == (0, 0, 0, 0)
 
     def test_what_the_gateway_says_about_itself_is_kept(self, real_gateway):
         feed.hello_step()
         hello = feed.FEED_STATE["hello"]
-        assert (hello["contract"], hello["club_name"], hello["installation_bound"]) == ("1.0", "Pwllheli SC", True)
+        assert (hello["contract"], hello["club_name"], hello["installation_bound"]) == ("1.1", "Pwllheli SC", True)
         assert hello["units"] == [REAL_UNIT] and hello["identify_max_s"] == 600
         assert hello["kinds"][4] == "line" and hello["methods"][6] == "early"
 
@@ -1035,7 +1048,7 @@ class TestAgainstTheGatewaysOwnReplies:
             "crossed the finish line with marks to go (not a finish)", "finish", "finish"]
         assert [t["mark"] for t in told] == ["—", "—", "A", "B", "B", "—", "—"]
         assert told[3]["how"] == "inferred, 3983 m from the mark"
-        assert told[5]["time"] == "2026-12-15 23:59:59.4" and {t["course"] for t in told} == {"7 rev 2"}
+        assert told[5]["time"] == "2026-12-16 03:53:36.4" and {t["course"] for t in told} == {"7 rev 2"}
         assert claims[-1]["conflicts"] == [6] and claims[-2]["conflicts"] == []
 
     def test_what_a_later_slice_will_fill_in_is_null_and_kept_as_null(self, real_gateway):
@@ -1045,7 +1058,7 @@ class TestAgainstTheGatewaysOwnReplies:
         for claim in _rows("tracker_events"):
             assert (claim["race_ref"], claim["grp"], claim["start_signalled_utc"], claim["seg_gap_ms"]) == (
                 None, None, None, None)
-            assert claim["start_utc"] == "2026-12-15T22:49:59Z"
+            assert claim["start_utc"] == "2026-12-16T02:43:36Z"
         start = next(c for c in _rows("tracker_events") if c["kind"] == 1 and c["method"] == 0)
         assert (start["mark_index"], start["mark_code"], start["mark_dist_m"]) == (None, None, None)
 
@@ -1056,8 +1069,8 @@ class TestAgainstTheGatewaysOwnReplies:
         feed.feed_step(wait_s=0)
         feed.feed_step(wait_s=0)
         (charger,) = _rows("tracker_chargers")
-        assert charger["changed_utc"] == charger["received_utc"] == "2026-12-15T23:49:59Z"
-        assert charger["changed_ms"] == feed._utc_ms("2026-12-15T23:49:59Z")
+        assert charger["changed_utc"] == charger["received_utc"] == "2026-12-16T03:43:36Z"
+        assert charger["changed_ms"] == feed._utc_ms("2026-12-16T03:43:36Z")
         assert (charger["is_on"], charger["charging"], charger["missed"], charger["off_for_s"]) == (1, 1, None, None)
 
     def test_a_status_from_a_tracker_with_no_clock_yet_takes_when_it_was_received(self, real_gateway):
@@ -1065,14 +1078,14 @@ class TestAgainstTheGatewaysOwnReplies:
         real_gateway.script("GET", "/club/v1/feed", _feed_reply({**status, "t_utc": None}, epoch=REAL_EPOCH))
         feed.feed_step(wait_s=0)
         (row,) = _rows("tracker_status")
-        assert row["t_utc"] == "2026-12-15T23:49:59Z" and row["t_ms"] == feed._utc_ms("2026-12-15T23:49:59Z")
+        assert row["t_utc"] == "2026-12-16T03:43:36Z" and row["t_ms"] == feed._utc_ms("2026-12-16T03:43:36Z")
         assert (row["firmware"], row["course_id"], row["charger_on"], row["mode"]) == ("0.10", None, 1, "standby")
 
     def test_the_summary_of_each_tracker(self, real_gateway):
         assert feed.fleet_step() is True
         fetched = _rows("tracker_fleet")[0]["fetched_at"]
         assert feed.gateway_health(now=fetched + 30)[REAL_UNIT] == {
-            "battery_pct": 87, "battery_age_s": 30, "mode": "standby", "link": "cell", "firmware": "0.10",
+            "battery_pct": 86, "battery_age_s": 30, "mode": "standby", "link": "cell", "firmware": "0.10",
             "heard_age_s": 30, "course_held": None, "unsent": 0, "on_charger": True, "silent": False}
         assert feed.page_health(now=fetched + 30)[REAL_UNIT]["summary"] == (
             "standby · phone signal · firmware 0.10 · on charger")
@@ -1096,7 +1109,7 @@ class TestAgainstTheGatewaysOwnReplies:
         real_gateway.script("GET", "/club/v1/fleet", (200, {"units": [unknown]}))
         feed.fleet_step()
         report = feed.tracker_report()[REAL_UNIT]
-        assert (report["text"], report["battery_text"]) == ("never", "87%")
+        assert (report["text"], report["battery_text"]) == ("never", "86%")
 
     def test_a_tracker_on_satellite(self, real_gateway):
         """Its radio mode stays 14 with no signal strength and no network."""
@@ -2018,3 +2031,245 @@ class TestAStatusSentBeforeTheTrackerHadAClock:
         feed.store_items(items, EPOCH)
         feed.store_items(items, EPOCH)
         assert _rows("tracker_status")[0]["mode"] == "race"
+
+
+# ---------------------------------------------------------------------------
+# Slice 2: positions pulled from the feed, history, and the track being in
+# ---------------------------------------------------------------------------
+def _fix_item(unit="ISORA1", rows=None, cols=None, link="cell"):
+    return {"seq": 40, "type": "fix", "unit": unit, "link": link, "received_utc": _iso(time.time()),
+            "cols": cols or ["t", "lat", "lon", "sog_kn", "cog_deg", "alt_m", "hdop", "sats"],
+            "fixes": rows if rows is not None else [[int(time.time()) - 5, 52.88, -4.40, 6.1, 270.0, 2, 0.9, 11]]}
+
+
+def _iso(t):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+
+@pytest.fixture()
+def detections(monkeypatch):
+    """Every call to finish detection, with the trackers it was asked about."""
+    calls = []
+    monkeypatch.setattr(track, "run_finish_detection", lambda only_devices=None: calls.append(only_devices) or 0)
+    return calls
+
+
+class TestPositionsFromTheFeed:
+    """A club whose positions come only from the feed needs no public address
+    and no push. Until now fix items were passed over."""
+
+    def test_a_fix_item_is_stored_as_the_push_would_store_it(self, gateway):
+        t = int(time.time()) - 5
+        counts = feed.store_items([_fix_item(rows=[[t, 52.881, -4.401, 6.1, 270.0, 2, 0.9, 11]])], EPOCH)
+        assert counts["fixes"] == 1
+        row = next(r for r in _positions("ISORA1") if r["fix_time"] == t)
+        assert (row["lat"], row["lon"], row["speed_kn"], row["course_deg"]) == (52.881, -4.401, 6.1, 270.0)
+        assert (row["altitude"], row["hdop"], row["sat"], row["protocol"]) == (2, 0.9, 11, "isora")
+        assert row["battery_pct"] is None, "battery belongs to the tracker's status, not to a fix"
+
+    def test_one_that_came_by_the_push_as_well_is_kept_once(self, client, gateway):
+        """While both run, every position arrives twice."""
+        t = int(time.time()) - 5
+        client.post("/api/track/ingest", headers={"X-RO-Track-Token": PUSH_TOKEN}, json={
+            "position": {"deviceId": 1, "protocol": "isora", "valid": True, "latitude": 52.881,
+                         "longitude": -4.401, "fixTime": _iso(t)},
+            "device": {"id": 1, "uniqueId": "ISORA1", "name": "ISORA1"}})
+        feed.store_items([_fix_item(rows=[[t, 52.881, -4.401, 6.1, 270.0, 2, 0.9, 11]])], EPOCH)
+        feed.store_items([_fix_item(rows=[[t, 52.881, -4.401, 6.1, 270.0, 2, 0.9, 11]])], EPOCH)
+        assert [r["fix_time"] for r in _positions("ISORA1")].count(t) == 1
+
+    def test_a_saved_track_arriving_late_is_kept_whole(self, gateway):
+        """Out of order, behind what the tracker has sent since."""
+        now = int(time.time())
+        feed.store_items([_fix_item(rows=[[now - 2, 52.88, -4.40, 6, 0, None, None, None]])], EPOCH)
+        old = [[now - 3600 + i * 10, 52.87, -4.40, 6, 0, None, None, None] for i in range(50)]
+        assert feed.store_items([_fix_item(rows=old)], EPOCH)["fixes"] == 50
+
+    def test_rows_are_read_by_the_column_names_sent(self, gateway):
+        """The gateway may add columns after these, and order is not promised."""
+        t = int(time.time()) - 5
+        feed.store_items([_fix_item(cols=["lon", "lat", "t", "spare"], rows=[[-4.402, 52.882, t, "x"]])], EPOCH)
+        row = next(r for r in _positions("ISORA1") if r["fix_time"] == t)
+        assert (row["lat"], row["lon"], row["speed_kn"]) == (52.882, -4.402, 0.0)
+
+    def test_a_row_that_is_not_a_place_at_a_time_is_left_out(self, gateway):
+        now = int(time.time())
+        rows = [[now - 9, 95.0, -4.4], [now - 8, 52.8, 200.0], [None, 52.8, -4.4], [now + 3600, 52.8, -4.4],
+                ["x", 52.8, -4.4], [now - 7, 1e999, -4.4], "not a row", [now - 6, 52.8, -4.4]]
+        assert feed.store_items([_fix_item(cols=["t", "lat", "lon"], rows=rows)], EPOCH)["fixes"] == 1
+
+    def test_another_clubs_tracker_is_not_stored(self, gateway):
+        counts = feed.store_items([_fix_item(unit="ISORA2")], EPOCH)
+        assert counts["fixes"] == 0 and counts["other_units"] == 1 and _positions("ISORA2") == []
+
+    def test_if_the_rest_cannot_be_stored_the_cursor_stays_and_nothing_doubles(self, gateway, monkeypatch):
+        """Positions go to another database first. The batch comes again."""
+        t = int(time.time()) - 5
+        batch = _feed_reply(_fix_item(rows=[[t, 52.88, -4.40, 6, 0, None, None, None]]), CLAIM, next_cursor="c2")
+        gateway.script("GET", "/club/v1/feed", batch, batch)
+        real_store = feed._store_claim
+
+        def locked(*a, **k):
+            raise sqlite3.OperationalError("database is locked")
+        monkeypatch.setattr(feed, "_ITEM_STORES", {**feed._ITEM_STORES, "claim": locked})
+        feed.feed_step(0)
+        assert _saved()["cursor"] != "c2"
+        monkeypatch.setattr(feed, "_ITEM_STORES", {**feed._ITEM_STORES, "claim": real_store})
+        feed.feed_step(0)
+        assert _saved()["cursor"] == "c2"
+        assert [r["fix_time"] for r in _positions("ISORA1")].count(t) == 1 and len(_rows("tracker_events")) == 1
+
+
+class TestFinishesAreLookedForAsPositionsArrive:
+    def test_a_fresh_position_is_looked_at_at_once(self, gateway, detections):
+        """So the horn sounds on the fix that crossed the line, as with the push."""
+        gateway.script("GET", "/club/v1/feed", _feed_reply(_fix_item(), next_cursor="c2"))
+        feed.feed_step(0)
+        assert detections == [{"ISORA1"}]
+
+    def test_a_batch_of_old_positions_is_left_to_the_sweep(self, gateway, detections):
+        old = [[int(time.time()) - 3600 + i, 52.88, -4.40, 6, 0, None, None, None] for i in range(20)]
+        gateway.script("GET", "/club/v1/feed", _feed_reply(_fix_item(rows=old), next_cursor="c2"))
+        feed.feed_step(0)
+        assert detections == []
+
+    def test_the_track_being_in_is_looked_at(self, gateway, detections):
+        """A finish worked out from part of a track can be worked out better
+        from the whole of it."""
+        done = {"seq": 50, "type": "track_complete", "unit": "ISORA1", "through_utc": _iso(time.time() - 60),
+                "unsent": 3, "course_id": 7, "race_ref": None, "group": None, "received_utc": _iso(time.time())}
+        gateway.script("GET", "/club/v1/feed", _feed_reply(done, next_cursor="c2"))
+        feed.feed_step(0)
+        assert detections == [{"ISORA1"}]
+        row = _rows("tracker_track_in")[0]
+        assert (row["unit"], row["unsent"], row["course_id"]) == ("ISORA1", 3, 7)
+
+    def test_an_older_track_complete_does_not_replace_a_newer(self, gateway):
+        newer = {"type": "track_complete", "unit": "ISORA1", "through_utc": "2026-12-16T03:43:26Z", "unsent": 0,
+                 "course_id": 7, "received_utc": "2026-12-16T03:43:36Z"}
+        older = {**newer, "through_utc": "2026-12-16T02:00:00Z", "received_utc": "2026-12-16T02:00:10Z"}
+        feed.store_items([newer, older, newer], EPOCH)
+        assert _rows("tracker_track_in")[0]["through_utc"] == "2026-12-16T03:43:26Z"
+
+    def test_finish_detection_failing_does_not_stop_the_feed(self, gateway, monkeypatch):
+        def broken(only_devices=None):
+            raise RuntimeError("a bug in detection")
+        monkeypatch.setattr(track, "run_finish_detection", broken)
+        gateway.script("GET", "/club/v1/feed", _feed_reply(_fix_item(), next_cursor="c2"))
+        feed.feed_step(0)
+        assert _saved()["cursor"] == "c2"
+
+
+class TestATrackerAddedLateGetsItsHistory:
+    """Before a tracker is added here, the push and the feed both set its
+    positions aside. Its last few days are fetched from the gateway when it is."""
+
+    def test_adding_a_tracker_asks_for_its_history(self, client, gateway):
+        _enrol(client, "ISORA5", history=True)
+        (want,) = feed.backfill_pending()
+        assert want["unit"] == "ISORA5" and abs(want["from_s"] - (time.time() - 7 * 86400)) < 60
+
+    def test_not_when_the_club_reads_no_feed(self, client):
+        _settings(gateway_api_url="", gateway_api_token="")
+        _enrol(client, "ISORA5", history=True)
+        assert feed.backfill_pending() == []
+
+    def test_positions_then_claims_page_by_page_then_done(self, client, real_gateway, detections):
+        hist = f"/club/v1/units/{REAL_UNIT}/fixes"
+        # The example says there is more after it.
+        real_gateway.script("GET", hist, (200, _real("history-fixes")),
+                            (200, {**_real("history-fixes"), "fixes": [], "more": False, "next_from": None}))
+        real_gateway.script("GET", "/club/v1/claims", (200, _real("history-claims")),
+                            (200, {"items": [], "more": False, "next_from": None}))
+        feed.want_backfill(REAL_UNIT)
+        assert feed.backfill_step() is True              # the first page of positions
+        stored = {r["fix_time"] for r in _positions(REAL_UNIT)}
+        assert {f[0] for f in _real("history-fixes")["fixes"]} <= stored
+        assert feed.backfill_step() is True              # the second, empty
+        assert real_gateway.asked(hist)[-1]["query"]["from"] == _real("history-fixes")["next_from"]
+        assert feed.backfill_step() is True              # the first page of claims
+        claims_asked = real_gateway.asked("/club/v1/claims")
+        assert claims_asked[0]["query"]["unit"] == REAL_UNIT
+        assert len(_rows("tracker_events")) == len(_real("history-claims")["items"])
+        assert feed.backfill_step() is True              # the second, empty
+        assert real_gateway.asked("/club/v1/claims")[-1]["query"]["from"] == _real("history-claims")["next_from"]
+        assert feed.backfill_pending() == [] and detections == [{REAL_UNIT}]
+        assert feed.backfill_step() is False, "nothing left to fetch"
+
+    def test_it_is_fetched_by_the_worker_between_the_summary_and_the_feed(self, client, real_gateway):
+        real_gateway.script("GET", f"/club/v1/units/{REAL_UNIT}/fixes", (200, _real("history-fixes")))
+        feed.want_backfill(REAL_UNIT)
+        feed.worker_step(wait_s=0)
+        assert [r["path"] for r in real_gateway.requests] == [
+            "/club/v1/", "/club/v1/fleet", f"/club/v1/units/{REAL_UNIT}/fixes", "/club/v1/feed"]
+
+    def test_a_tracker_the_gateway_does_not_hold_is_dropped(self, client, real_gateway):
+        real_gateway.script("GET", f"/club/v1/units/{REAL_UNIT}/fixes",
+                            (404, {"error": {"code": "not_found", "message": "no such unit", "fields": []}}))
+        feed.want_backfill(REAL_UNIT)
+        assert feed.backfill_step() is False
+        assert feed.backfill_pending() == []
+
+    def test_a_failure_waits_a_minute_and_leaves_the_feed_alone(self, client, real_gateway):
+        real_gateway.script("GET", f"/club/v1/units/{REAL_UNIT}/fixes",
+                            (500, {"error": {"code": "server_error", "message": "oops", "fields": []}}))
+        feed.want_backfill(REAL_UNIT)
+        assert feed.backfill_step() is False
+        assert feed.backfill_step() is False and len(real_gateway.asked(f"/club/v1/units/{REAL_UNIT}/fixes")) == 1
+        assert feed.FEED_STATE[feed.CHANNEL_FEED]["backoff_s"] == 0, "the history's failure backed off the feed"
+        assert "Fetching the history of ISORA17" in feed.feed_status_text()
+        assert feed.backfill_pending(), "kept, to be tried again"
+
+    def test_a_gateway_naming_the_same_place_again_does_not_hold_it_for_ever(self, client, real_gateway):
+        """"More from here" with "here" where it was asked from would be the
+        same call for ever. Taken as the end."""
+        page = {**_real("history-fixes"), "more": True, "next_from": "1797000000"}
+        real_gateway.script("GET", f"/club/v1/units/{REAL_UNIT}/fixes", (200, page))
+        feed.want_backfill(REAL_UNIT)
+        with feed._feed_db() as db:
+            db.execute("UPDATE backfill_wanted SET fixes_from = '1797000000'")
+            db.commit()
+        feed.backfill_step()
+        assert feed.backfill_pending()[0]["fixes_done"] == 1
+
+    def test_its_progress_survives_a_restart(self, client, real_gateway):
+        page = {**_real("history-fixes"), "more": True, "next_from": "2026-12-16T03:44:00Z"}
+        real_gateway.script("GET", f"/club/v1/units/{REAL_UNIT}/fixes", (200, page))
+        feed.want_backfill(REAL_UNIT)
+        feed.backfill_step()
+        feed.reset_feed_state()
+        (want,) = feed.backfill_pending()
+        assert want["fixes_from"] == "2026-12-16T03:44:00Z" and not want["fixes_done"]
+
+
+class TestAClubThatOnlyReadsTheFeed:
+    def test_its_trackers_are_offered_from_the_summary(self, client, gateway):
+        """With no push, nothing else would ever offer a tracker to add."""
+        gateway.script("GET", "/club/v1/fleet", (200, {"units": [FLEET_UNIT, {**FLEET_UNIT, "id": "ISORA9",
+                                                                            "name": "New one"}]}))
+        track._GATEWAY_SEEN_WRITTEN.clear()
+        assert feed.fleet_step() is True
+        offered = {d["unique_id"]: d["name"] for d in track.unregistered_gateway_trackers()}
+        assert offered.get("ISORA9") == "New one" and "ISORA1" not in offered
+
+    def test_tracking_is_active_with_the_feed_alone(self, client):
+        save_hardware_config({**hardware_config(), "track_enabled": True, "track_ingest_secret": "",
+                              "track_gateway_ingest_secret": "", "traccar_base_url": "", "traccar_token": "",
+                              "track_sim_enabled": False, "gateway_api_url": "https://gw.example.org",
+                              "gateway_api_token": TOKEN})
+        assert track.track_active(), "finishes in a late batch would never be looked for"
+        save_hardware_config({**hardware_config(), "gateway_api_token": ""})
+        assert not track.track_active()
+
+    def test_settings_says_positions_are_arriving_by_the_feed(self, gateway):
+        """So that whoever runs the gateway can see it before taking the push away."""
+        gateway.script("GET", "/club/v1/feed", _feed_reply(_fix_item(), next_cursor="c2"))
+        feed.worker_step(wait_s=0)
+        assert "1 position received through it since the app started" in feed.feed_status_text()
+
+    def test_a_silent_tracker_says_no_claim_is_to_be_expected(self, gateway):
+        quiet = {**FLEET_UNIT, "heard": {"age_s": 1200, "link": "cell"},
+                 "state": {**FLEET_UNIT["state"], "mode": "race", "age_s": 1200}}
+        gateway.script("GET", "/club/v1/fleet", (200, {"units": [quiet]}))
+        feed.worker_step(wait_s=0)
+        assert "silent: no claim to be expected" in feed.page_health()["ISORA1"]["summary"]

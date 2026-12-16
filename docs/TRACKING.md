@@ -731,6 +731,11 @@ finish, and those stop at the gateway unless this app asks for them. The feed is
 asking. The app always calls the gateway, never the other way round, so it works from
 behind the hut's outbound-only link.
 
+**The feed carries positions too**, so a club that reads it needs no push and no public
+address at all. Where both run, each position arrives twice and is kept once. Before the
+gateway's operator takes the push away, check that the **Gateway feed:** line in Settings
+counts positions *received through it*.
+
 Two settings switch it on, both under **Settings → GPS tracking**, and both come from the
 gateway's operator:
 
@@ -775,9 +780,22 @@ again from the start, is added to the line with its time and shown for a day.
   (not a finish)* is what it says. *Inferred* is a mark the tracker did not see rounded but
   took as rounded because the boat reached the next one; the distance is how near it came.
 
+A tracker heard by the gateway for three of its own sending intervals and no more reads
+*silent: no claim to be expected* under its mode: nothing it claims can arrive until it is
+heard again.
+
 **Claims are shown and not yet used.** Nothing in the feed records a finish or changes an
 entry. Finishes still come from the app's own working on the positions, or from the race
-officer.
+officer. That working is done as positions arrive by the feed, as by the push: at once
+for a position under five minutes old, so the horn sounds on the fix that crossed the
+line, and otherwise by the background sweep. It is done again for a tracker when the
+gateway says its saved track is all in.
+
+**A tracker added late gets its history.** Until a tracker is added here, what it sends is
+set aside. When it is added, its last seven days of positions and claims are fetched from
+the gateway, a page at a time between the feed's own calls; the status box says whose
+history is being fetched. A club that reads the feed and has no push is offered its
+trackers to add from the gateway's own list of them.
 
 Only trackers added here as gateway trackers are kept, as with the push. Every item is
 stored once however often the gateway delivers it. If the gateway is restored from a

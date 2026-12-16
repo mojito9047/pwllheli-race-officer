@@ -96,6 +96,14 @@ NOTICE_KEPT_S = 24 * 3600.0
 HEALTH_MAX_AGE_S = 300.0
 
 IDENTIFY_DEFAULT_S = 120
+# How far back a tracker's history is fetched when it is first added here.
+# Before that, the push and the feed both set its positions aside, and this is
+# what gets them back. A week covers a tracker switched on and tried out ashore
+# for some days before anyone added it; older than that is not worth the call.
+BACKFILL_DAYS = 7
+HISTORY_FIXES_LIMIT = 5000       # the most the gateway gives in one history call
+HISTORY_CLAIMS_LIMIT = 500
+BACKFILL_RETRY_S = 60.0          # the wait after a history call that failed
 IDENTIFY_MAX_S = 600
 
 # How often each kind of tracker sends, for deciding that one has gone silent:
@@ -407,6 +415,37 @@ def init_feed_db() -> None:
                 )
                 """
             )
+            # The last time each tracker's saved track was all in. A finish is
+            # worked out again then, from the whole of it.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS tracker_track_in (
+                    unit TEXT PRIMARY KEY,
+                    through_utc TEXT,
+                    unsent INTEGER,
+                    course_id INTEGER,
+                    received_utc TEXT,
+                    received_ms INTEGER,
+                    updated_at REAL
+                )
+                """
+            )
+            # Trackers whose history is to be fetched, and how far each has got.
+            # Kept in the store, not in memory, so a restart part way through a
+            # long one carries on rather than starting again or forgetting it.
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS backfill_wanted (
+                    unit TEXT PRIMARY KEY,
+                    from_s INTEGER NOT NULL,
+                    fixes_from TEXT,
+                    claims_from TEXT,
+                    fixes_done INTEGER NOT NULL DEFAULT 0,
+                    claims_done INTEGER NOT NULL DEFAULT 0,
+                    asked_at REAL NOT NULL
+                )
+                """
+            )
             conn.execute("INSERT OR IGNORE INTO feed_state (id) VALUES (1)")
             conn.commit()
         finally:
@@ -654,6 +693,10 @@ def _fresh_state() -> Dict[str, Any]:
         "not_kept_items": 0,
         "other_unit_items": 0,
         "unreadable_items": 0,
+        "fixes_stored": 0,         # positions this app stored from the feed since it started
+        "last_fix_stored_at": None,
+        "backfill_next_try_at": 0.0,
+        "backfill_error": "",
     }
 
 
@@ -982,14 +1025,94 @@ def _store_charger(db: sqlite3.Connection, item: Dict[str, Any], unit: str, epoc
     return cur.rowcount == 1
 
 
-# The item types this slice keeps. Any other is passed over and counted: the
+def _store_track_complete(db: sqlite3.Connection, item: Dict[str, Any], unit: str, epoch: str,
+                          seen: str) -> Optional[bool]:
+    """Keep the latest word that a tracker's saved track is all in."""
+    received_ms = _utc_ms(item.get("received_utc"))
+    if received_ms is None:
+        return None
+    held = db.execute("SELECT received_ms FROM tracker_track_in WHERE unit = ?", (unit,)).fetchone()
+    if held is not None and held["received_ms"] is not None and received_ms <= held["received_ms"]:
+        return False
+    db.execute(
+        "INSERT OR REPLACE INTO tracker_track_in (unit, through_utc, unsent, course_id, received_utc, received_ms,"
+        " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (unit, _text(item.get("through_utc")), _int(item.get("unsent")), _int(item.get("course_id")),
+         _text(item.get("received_utc")), received_ms, time.time()))
+    return True
+
+
+def fix_positions(unit: str, cols: Any, rows: Any, link: Optional[str] = None) -> List[Dict[str, Any]]:
+    """A feed fix item's, or a history reply's, rows as this app's positions.
+
+    Read by the column names the gateway sends, since it may add columns after
+    these. A row that is not a real place at a real time is left out: this is
+    a stranger's server, and one bad row stored would be the boat's newest
+    position. Battery is not here; it belongs to the tracker's status.
+    """
+    if not isinstance(cols, list) or not isinstance(rows, list):
+        return []
+    at = {str(name): i for i, name in enumerate(cols)}
+    if not {"t", "lat", "lon"} <= set(at):
+        return []
+
+    def cell(row: List[Any], name: str) -> Any:
+        i = at.get(name)
+        return row[i] if i is not None and i < len(row) else None
+
+    now = time.time()
+    out: List[Dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, list):
+            continue
+        t, lat, lon = _float(cell(row, "t")), _float(cell(row, "lat")), _float(cell(row, "lon"))
+        if t is None or lat is None or lon is None:
+            continue
+        if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0) or t > now + track.FIX_FUTURE_TOLERANCE_S:
+            continue
+        sats = _int(cell(row, "sats"))
+        out.append({
+            "device_id": "", "unique_id": unit, "name": "",
+            "lat": lat, "lon": lon,
+            "speed_kn": _float(cell(row, "sog_kn")) or 0.0,
+            "course_deg": _float(cell(row, "cog_deg")) or 0.0,
+            "fix_time": t, "battery_pct": None,
+            "altitude": _float(cell(row, "alt_m")), "accuracy": None,
+            "hdop": _float(cell(row, "hdop")), "pdop": None,
+            "sat": sats, "rssi": None, "valid": 1,
+            # How these trackers are told apart, as the push marks them.
+            "protocol": track.GATEWAY_PROTOCOL,
+        })
+    return out
+
+
+def store_positions(positions: List[Dict[str, Any]]) -> int:
+    """Store positions from the gateway into the track store. Returns how many were new.
+
+    Late ones are taken, as from the push: a tracker back in phone signal sends
+    what it saved, behind what it has sent since. One already stored is not
+    stored again, so a position that comes by the push and again by the feed,
+    or twice by the feed, is kept once. Raises sqlite3.Error with nothing kept
+    in this call when the track store cannot be written.
+    """
+    if not positions:
+        return 0
+    stored = track.insert_positions(positions, busy_timeout_s=track.INGEST_BUSY_TIMEOUT_S, accept_late=True)
+    if stored:
+        with FEED_LOCK:
+            FEED_STATE["fixes_stored"] += stored
+            FEED_STATE["last_fix_stored_at"] = time.time()
+    return stored
+
+
+# The item types this app keeps. Any other is passed over and counted: the
 # gateway will grow types before this app learns them, and a feed that stopped
-# at the first one it did not know would stop for good.
-_ITEM_STORES = {"claim": _store_claim, "status": _store_status, "charger": _store_charger}
-# Types this app knows and does not keep yet. The gateway's GET / lists "fix"
-# among what it sends, and positions still arrive by the push: passing them
-# over is the plan, not something to count as unknown.
-_ITEM_TYPES_NOT_KEPT = frozenset({"fix"})
+# at the first one it did not know would stop for good. "fix" goes to the track
+# store rather than here; see store_items.
+_ITEM_STORES = {"claim": _store_claim, "status": _store_status, "charger": _store_charger,
+                "track_complete": _store_track_complete}
+# Types this app knows and does not keep.
+_ITEM_TYPES_NOT_KEPT: frozenset = frozenset()
 
 
 def store_items(items: Iterable[Any], epoch: str = "") -> Dict[str, int]:
@@ -1006,12 +1129,28 @@ def store_items(items: Iterable[Any], epoch: str = "") -> Dict[str, int]:
     and the cursor moved past it for good. The caller leaves the cursor where
     it is and the gateway sends the batch again.
     """
-    counts = {"stored": 0, "repeated": 0, "unknown": 0, "not_kept": 0, "other_units": 0, "unreadable": 0}
+    counts = {"stored": 0, "repeated": 0, "unknown": 0, "not_kept": 0, "other_units": 0, "unreadable": 0,
+              "fixes": 0}
     items = list(items)
     if not items:
         return counts
     enrolled = track.gateway_tracker_ids(strict=True)
     seen = _iso_utc()
+    # Positions first, and into the track store, which is another database: the
+    # two cannot share a transaction. If what follows fails, the cursor is not
+    # moved, the batch comes again, and the positions already kept are kept
+    # once, because one already stored is not stored again.
+    positions: List[Dict[str, Any]] = []
+    for item in items:
+        if isinstance(item, dict) and item.get("type") == "fix":
+            unit = str(item.get("unit") or "")
+            if unit not in enrolled:
+                continue
+            got = fix_positions(unit, item.get("cols"), item.get("fixes"), _text(item.get("link")))
+            if not got and item.get("fixes"):
+                counts["unreadable"] += 1
+            positions.extend(got)
+    counts["fixes"] = store_positions(positions)
     with _STORE_LOCK, _feed_db() as db:
         try:
             db.execute("BEGIN IMMEDIATE")
@@ -1020,6 +1159,10 @@ def store_items(items: Iterable[Any], epoch: str = "") -> Dict[str, int]:
                     counts["unreadable"] += 1
                     continue
                 kind = str(item.get("type") or "")
+                if kind == "fix":
+                    if str(item.get("unit") or "") not in enrolled:
+                        counts["other_units"] += 1
+                    continue
                 store = _ITEM_STORES.get(kind)
                 if store is None:
                     counts["not_kept" if kind in _ITEM_TYPES_NOT_KEPT else "unknown"] += 1
@@ -1142,6 +1285,12 @@ def fleet_step(now: Optional[float] = None) -> bool:
         enrolled = track.gateway_tracker_ids(strict=True)
         rows = [(str(u.get("id")), json.dumps(u), reply.received_at)
                 for u in units if isinstance(u, dict) and str(u.get("id") or "") in enrolled]
+        # The club's trackers not yet added here are offered on the Trackers
+        # page, as the push offers the ones it hears. Without this a club that
+        # only reads the feed, with no push, could never add a tracker at all.
+        track.note_gateway_seen({_one_line(u.get("id"), 64): _one_line(u.get("name") or "", 80)
+                                 for u in units if isinstance(u, dict) and u.get("id")
+                                 and str(u.get("id")) not in enrolled})
         with _STORE_LOCK, _feed_db() as db:
             # Replaced whole. The reply is every tracker the club holds now, so one
             # that is not in it is no longer the club's and its row would only age.
@@ -1241,6 +1390,7 @@ def feed_step(wait_s: float = FEED_WAIT_S) -> float:
         following = following or sent_cursor
         _save_cursor(epoch, following)
         _succeeded(reply)
+        detect_finishes_after(items)
         moved_on = following != sent_cursor
         # Again at once only for a reply that carried something. "More to come"
         # beside nothing at all, with a new cursor each time, is a gateway at
@@ -1269,6 +1419,155 @@ def feed_step(wait_s: float = FEED_WAIT_S) -> float:
     return _failed(reply.describe(), reply.retry_after_s())
 
 
+def units_to_look_at(items: Iterable[Any], now: Optional[float] = None) -> set:
+    """The trackers whose finish is worth looking for after this batch.
+
+    One whose newest position in it is fresh, as the push does, so that the
+    horn sounds on the fix that crossed the line; and one whose saved track is
+    now all in, since a finish worked out from part of a track can be worked
+    out better from the whole of it. A batch that is all old positions is left
+    to the background sweep, as a late push is.
+    """
+    now = time.time() if now is None else now
+    out = set()
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        unit = str(item.get("unit") or "")
+        if not unit:
+            continue
+        if item.get("type") == "track_complete":
+            out.add(unit)
+        elif item.get("type") == "fix":
+            times = [p["fix_time"] for p in fix_positions(unit, item.get("cols"), item.get("fixes"))]
+            if times and now - max(times) <= track.GPS_FINISH_HORN_MAX_LATE_S:
+                out.add(unit)
+    return out
+
+
+def detect_finishes_after(items: Iterable[Any]) -> int:
+    """Look for finishes for the trackers a stored batch concerns. Never raises:
+    the feed must go on being read whatever finish detection makes of it."""
+    try:
+        units = units_to_look_at(items) & track.gateway_tracker_ids()
+        return track.run_finish_detection(only_devices=units) if units else 0
+    except Exception:
+        return 0
+
+
+# ---------------------------------------------------------------------------
+# History: what the feed did not give
+# ---------------------------------------------------------------------------
+def want_backfill(unique_id: str, days: float = BACKFILL_DAYS, now: Optional[float] = None) -> None:
+    """Ask for a tracker's positions and claims of the last few days to be
+    fetched from the gateway. Called when a tracker is added here: until then,
+    what it sent was set aside. Never raises; the worker does the fetching."""
+    now = time.time() if now is None else now
+    try:
+        with _STORE_LOCK, _feed_db() as db:
+            db.execute("INSERT OR REPLACE INTO backfill_wanted (unit, from_s, asked_at) VALUES (?, ?, ?)",
+                       (str(unique_id), int(now - days * 86400), now))
+            db.commit()
+    except sqlite3.Error:
+        pass
+    with FEED_LOCK:
+        FEED_STATE["backfill_next_try_at"] = 0.0
+
+
+def backfill_pending() -> List[Dict[str, Any]]:
+    try:
+        with _feed_db() as db:
+            return [dict(r) for r in db.execute("SELECT * FROM backfill_wanted ORDER BY asked_at")]
+    except sqlite3.Error:
+        return []
+
+
+def _backfill_failed(message: str, wait_s: Optional[float] = None) -> bool:
+    with FEED_LOCK:
+        FEED_STATE["backfill_error"] = _one_line(message)
+        FEED_STATE["backfill_next_try_at"] = time.time() + max(BACKFILL_RETRY_S, wait_s or 0.0)
+    return False
+
+
+def backfill_step(now: Optional[float] = None) -> bool:
+    """Fetch one page of one tracker's history and store it. True if a page was stored.
+
+    One call a pass, so a long history never holds up the feed. Positions
+    first, then claims, each followed page by page through ``next_from``. A
+    tracker the gateway no longer holds for this club is dropped from the list.
+    Its failures wait a minute and touch nothing else: the feed has its own.
+    """
+    now = time.time() if now is None else now
+    cfg = feed_config()
+    if not _may_call(cfg):
+        return False
+    with FEED_LOCK:
+        if now < FEED_STATE["backfill_next_try_at"]:
+            return False
+    pending = backfill_pending()
+    if not pending:
+        return False
+    want = pending[0]
+    unit = str(want["unit"])
+    quoted = urllib.parse.quote(unit, safe="")
+    doing_fixes = not want["fixes_done"]
+    start = want["fixes_from" if doing_fixes else "claims_from"] or str(int(want["from_s"]))
+    if doing_fixes:
+        path = f"/units/{quoted}/fixes?" + urllib.parse.urlencode({"from": start, "limit": HISTORY_FIXES_LIMIT})
+    else:
+        path = "/claims?" + urllib.parse.urlencode({"from": start, "unit": unit, "limit": HISTORY_CLAIMS_LIMIT})
+    try:
+        reply = _call(cfg, "GET", path)
+    except Exception as exc:
+        return _backfill_failed(f"could not reach the gateway: {exc}")
+    if not _reply_is_current(cfg, reply):
+        return False
+    if reply.status == 404:
+        # Not this club's tracker at the gateway, or the gateway has no history
+        # calls yet. Either way asking again will not change the answer.
+        try:
+            with _STORE_LOCK, _feed_db() as db:
+                db.execute("DELETE FROM backfill_wanted WHERE unit = ?", (unit,))
+                db.commit()
+        except sqlite3.Error:
+            pass
+        return _backfill_failed(f"the gateway has no history for {unit}: {reply.describe()}", 0.0)
+    if reply.status != 200:
+        if _stops_the_client(reply):
+            return False
+        return _backfill_failed(reply.describe(), reply.retry_after_s())
+    body = reply.body
+    following = body.get("next_from") if body.get("more") else None
+    following = str(following) if isinstance(following, (str, int, float)) and str(following) != start else None
+    try:
+        if doing_fixes:
+            if not isinstance(body.get("fixes"), list):
+                return _backfill_failed(NOT_A_GATEWAY)
+            store_positions(fix_positions(unit, body.get("cols"), body.get("fixes")))
+            change = {"fixes_from": following} if following else {"fixes_done": 1}
+        else:
+            if not isinstance(body.get("items"), list):
+                return _backfill_failed(NOT_A_GATEWAY)
+            store_items([i for i in body["items"] if isinstance(i, dict) and i.get("type", "claim") == "claim"
+                         and str(i.get("unit") or unit) == unit], "")
+            change = {"claims_from": following} if following else {"claims_done": 1}
+        with _STORE_LOCK, _feed_db() as db:
+            if change.get("claims_done"):
+                db.execute("DELETE FROM backfill_wanted WHERE unit = ?", (unit,))
+            else:
+                columns = ", ".join(f"{k} = ?" for k in change)
+                db.execute(f"UPDATE backfill_wanted SET {columns} WHERE unit = ?", (*change.values(), unit))
+            db.commit()
+    except sqlite3.Error as exc:
+        return _backfill_failed(f"the history could not be stored yet ({exc})")
+    with FEED_LOCK:
+        FEED_STATE["backfill_error"] = ""
+    if change.get("claims_done"):
+        # The whole of it is in: a finish in it can be found now.
+        detect_finishes_after([{"type": "track_complete", "unit": unit}])
+    return True
+
+
 def worker_step(now: Optional[float] = None, wait_s: float = FEED_WAIT_S) -> float:
     """One pass of the worker: at most one call of each kind. Returns how long
     to wait before the next pass. Does nothing while no gateway is set."""
@@ -1291,6 +1590,8 @@ def worker_step(now: Optional[float] = None, wait_s: float = FEED_WAIT_S) -> flo
         # Its failure is its own. The feed below is tried, or left alone, by
         # what the feed's own last call earned.
         fleet_step(now)
+    # One page of a newly added tracker's history, if one is wanted.
+    backfill_step(now)
     if not _may_call(cfg):
         return IDLE_S
     if now < next_try_at:
@@ -1456,16 +1757,36 @@ def feed_status_text() -> str:
         notice = _notice_text(_load_feed_row(cfg["url"]))
     except sqlite3.Error:
         pass
+    history = _history_text()
     if feed["ok_at"] is None:
         return ("Gateway feed: never reached" + (f". Last error: {feed['error']}." if feed["error"] else " yet.")
-                + notice)
+                + history + notice)
     text = f"Gateway feed: working, last answered {track._fmt_age(max(0.0, time.time() - feed['ok_at']))}."
     if feed["error"] and feed["error_at"] and feed["error_at"] > feed["ok_at"]:
         text = (f"Gateway feed: last answered {track._fmt_age(max(0.0, time.time() - feed['ok_at']))}. "
                 f"Since then: {feed['error']}.")
     if fleet["error"] and fleet["error_at"] and fleet["error_at"] > (fleet["ok_at"] or 0.0):
         text += f" The trackers' own summary was not fetched: {fleet['error']}."
-    return text + _clock_text(*_clock_reading()) + notice
+    with FEED_LOCK:
+        fixes, last_fix_at = FEED_STATE["fixes_stored"], FEED_STATE["last_fix_stored_at"]
+    if fixes:
+        # Said, so that whoever runs the gateway can see the feed carries
+        # positions before taking the push away.
+        text += (f" {fixes:,} position{'s' if fixes != 1 else ''} received through it since the app started,"
+                 f" the last {track._fmt_age(max(0.0, time.time() - last_fix_at))}.")
+    return text + history + _clock_text(*_clock_reading()) + notice
+
+
+def _history_text() -> str:
+    """Which trackers' history is still being fetched, and why not, if it failed."""
+    pending = backfill_pending()
+    if not pending:
+        return ""
+    with FEED_LOCK:
+        backfill_error = FEED_STATE["backfill_error"]
+    text = (" Fetching the history of " + ", ".join(_one_line(p["unit"], 64) for p in pending[:3])
+            + (" and others" if len(pending) > 3 else "") + ".")
+    return text + (f" Last try: {backfill_error}." if backfill_error else "")
 
 
 # ---------------------------------------------------------------------------
@@ -1685,7 +2006,10 @@ def page_health(now: Optional[float] = None) -> Dict[str, Dict[str, Any]]:
     for unit, h in health.items():
         parts = [h["mode"], LINK_TEXT.get(h["link"] or "", h["link"]),
                  f"firmware {h['firmware']}" if h["firmware"] else None,
-                 "on charger" if h["on_charger"] else None]
+                 "on charger" if h["on_charger"] else None,
+                 # Three of its own sending intervals with nothing heard. No
+                 # claim can come from it until it is heard again.
+                 "silent: no claim to be expected" if h["silent"] else None]
         out[unit] = {**h, "summary": " · ".join(str(p) for p in parts if p)}
     return out
 

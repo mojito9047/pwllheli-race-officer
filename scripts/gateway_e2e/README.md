@@ -69,6 +69,8 @@ It needs the tracker repository beside this one, at
 | Add `ISORA1`, sail it, open the Trackers page | Under *Last reported*: its mode, its link and its firmware. Its battery is the one it reported to the gateway. `ISORA3`, not added, shows nothing. |
 | Sail `ISORA1` round the course (`--speedup 60`) | *What the trackers have claimed* appears under the table: a start, each mark and a finish, newest first, against course 901. Sailing the same voyage again adds nothing. |
 | Press **Identify** on `ISORA1` | "ISORA1 asked to flash for 2 minutes. It should start flashing within ..." `python -m isora_gateway status --config G\gateway.json` shows it told to flash. |
+| Take the push away (set `"sinks": []` in `G\gateway.json` and restart the gateway), sail `ISORA1` | Its positions still arrive, by the feed. Settings counts *positions received through it*. |
+| With no push, sail `ISORA3` before it is added, then add it | It is offered under *Trackers heard through the gateway* from the gateway's own list. On adding it, "its last few days of positions and claims are being fetched", and within a few passes its earlier voyage and claims are here. |
 | Copy `runtime\gateway_e2e\data\installation_id.txt` aside, delete it, restart Race Officer | *Gateway feed: stopped. This copy of Race Officer is not the one the gateway knows*. Put the file back and restart; or `python -m isora_gateway club-release pwllheli --config G\gateway.json` and restart, and the gateway takes the new one. |
 
 A second voyage by the same unit over the same minutes adds few positions: the
