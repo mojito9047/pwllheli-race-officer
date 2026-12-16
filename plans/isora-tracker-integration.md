@@ -889,3 +889,46 @@ until HH:MM" (from the answer's `holding_until_utc`, which a later race's
 release can move on), then "are back in standby" once that has passed, or when
 the gateway parked them. Contract 1.3 went live on the home gateway at 18:49
 UTC (336e9e6).
+
+### 16 December 2026, night: the second desk run — a finished race holds its trackers (contract 1.3 on real hardware)
+
+ISORA2 on the bench again with the bench build, the hut copy on the home
+gateway at contract 1.3 (336e9e6), Race Officer at 39e672c. Course 15 each time.
+
+| Race | Start claim | Finish claim | Recorded | Release |
+|---|---|---|---|---|
+| A (114, 7 kn) | 19:19:02 | 19:34:33.2 | from the claim; two reasons for doubt at first (the claim arrived before the track around it), cleared by the once-a-minute review once the track was in | `over` 19:34:35, holding ISORA2 until 20:34:36 |
+| B (115, 14 kn) | 19:49:56 | 19:57:43.1 | from the claim, no reasons for doubt | `over` 19:57:45, holding until 20:57:45 |
+
+All marks claimed by radius; every claim reached the copy in 1 to 3 s. After
+A's finish the track stayed at race rates (463 fixes from 19:34 to 19:42).
+
+B's course was taken 5 s after its PUT (19:34:56), but the gateway's log showed
+that was inside the tracker's own 10 minutes at race rates after A's finish, so
+it did not test the hold. **Race C tested it:** created 20:10:02, more than 12
+minutes after B's finish; its course (910) was taken at 20:10:35, 9 s after it
+was in force, where a tracker in standby takes a course only at its 10-minute
+report. Race C was not sailed and was deleted at 20:10:58 (released `over`), so
+the tracker was not left on a 36-hour course.
+
+Confirmed from the gateway's log: after B's finish ISORA2 took the
+between-races course (909) at 19:57:49 and held it in race mode, a fix every
+5 s sent each minute, until it took race C's course at 20:10:32; deleting race
+C gave it a new between-races course (911) at 20:11:02. A tracker is answered
+from fresh data on its own next message, so the take time is simply that
+message: at most about 30 s at race rates. ISORA2 was back on the ordinary 0.10
+build at 20:11:35.
+
+Found on the way: a later race created well ahead takes a shared tracker once
+its own first warning is under 30 minutes away, even while the boat in an
+earlier race is still sailing. For two races 30 minutes apart that is before
+the first has finished. It did not matter here (race B was made after A
+finished), but it is worth looking at before club racing with races close
+together.
+
+**Fixed the same night, at the owner's word:** the later race now takes a
+shared tracker only 5 minutes before its own first warning (was 30), since a
+tracker still in a race is at race rates and takes a new course within about
+30 s; and a tracker that has claimed its finish in the earlier race is free for
+the next race at once, even while its boat still reads RACING because the race
+officer has not confirmed the finish. Three tests in `TestTheLaterRaceDoesNotWaitTooLong`.

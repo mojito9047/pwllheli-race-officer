@@ -839,10 +839,13 @@ anybody pressing anything. Renaming the race sends nothing.
 
 **Two races sharing trackers.** A tracker follows the latest course naming it, so a later
 race is not sent while the boat carrying one of its trackers in an earlier race is still
-racing; the later race's page and the status box in Settings say it is waiting. Half an
-hour before its own first warning, the later race takes its trackers whatever the earlier
-race's state, since a boat that never started is often left racing; the earlier race's
-page then says which trackers were taken and why, and it does not take them back.
+racing and that tracker has not claimed its finish; the later race's page and the status
+box in Settings say it is waiting. A tracker that has claimed its finish is free for the
+next race at once, even before the race officer confirms the finish. Five minutes before
+its own first warning, the later race takes its trackers whatever the earlier race's
+state, since a boat that never started is often left racing; a tracker still in a race is
+at race rates and takes the new course within about 30 seconds. The earlier race's page
+then says which trackers were taken and why, and it does not take them back.
 
 Nothing is sent while the course is not set, for a pursuit race (each boat has a start of
 its own, which a tracker's course cannot carry; the status box in Settings says so), for a

@@ -900,7 +900,24 @@ def publish_step(now: Optional[float] = None) -> bool:
 # race whatever that race's state. Entries are made RACING, and a boat that
 # never started is often left so; waiting for the earlier race to be over could
 # keep the later race's course from its trackers until after it was sailed.
-TAKE_OVER_S = 30 * 60
+# Five minutes, not the thirty it was: a tracker still in a race is at race
+# rates and takes a new course at its next message, within 30 s (the second
+# desk run, 16 December 2026), and thirty minutes took the tracker off a boat
+# still sailing when club races are half an hour apart.
+TAKE_OVER_S = 5 * 60
+
+
+def _claimed_finish(ref: str, units: List[str]) -> set:
+    """The trackers of `units` that have claimed a finish in race `ref`."""
+    if not units:
+        return set()
+    marks = ",".join("?" for _ in units)
+    try:
+        rows = _rows(f"SELECT DISTINCT unit FROM tracker_events WHERE race_ref = ? AND kind = 3"
+                     f" AND unit IN ({marks})", (ref, *units))
+    except sqlite3.Error:
+        return set()
+    return {r["unit"] for r in rows}
 
 
 def _sharing(race: Any, doc: Dict[str, Any], candidates: List[Tuple[Any, Optional[Dict[str, Any]]]],
@@ -913,10 +930,12 @@ def _sharing(race: Any, doc: Dict[str, Any], candidates: List[Tuple[Any, Optiona
     an earlier race not yet finished. So:
 
     * a later race waits while the boat carrying a shared tracker in the earlier
-      race is still RACING (only that boat: another boat left RACING does not
-      need the tracker);
-    * but once the later race's own first warning is under half an hour away it
-      takes them anyway, and the earlier race's page says so;
+      race is still RACING and the tracker has not claimed a finish in it (only
+      that boat: another boat left RACING does not need the tracker; and a
+      tracker that has claimed its finish is done with the race, though the
+      race officer may not yet have confirmed it);
+    * but once the later race's own first warning is under five minutes away
+      it takes them anyway, and the earlier race's page says so;
     * and an earlier race does not take back a tracker a later race now holds
       by that rule.
 
@@ -945,8 +964,9 @@ def _sharing(race: Any, doc: Dict[str, Any], candidates: List[Tuple[Any, Optiona
                     continue
                 carried = (json.loads(row.get("meta_json") or "{}").get("units") or {})
                 status = {int(e["id"]): str(e["status"] or "").upper() for e in get_entries(int(other["id"]))}
-                still = [u for u in shared
-                         if status.get(int((carried.get(u) or {}).get("entry_id") or 0)) == "RACING"]
+                finished = _claimed_finish(row["race_ref"], shared)
+                still = [u for u in shared if u not in finished
+                         and status.get(int((carried.get(u) or {}).get("entry_id") or 0)) == "RACING"]
                 if not still:
                     continue
                 if mine_due:
@@ -1053,7 +1073,7 @@ def _put(cfg: Dict[str, str], race: Any, ref: str, doc: Dict[str, Any], doc_hash
             # reading as if its trackers still held its course.
             _save(taken_row["race_ref"], int(taken_row["race_id"]),
                   taken_note=(f"{', '.join(units)} taken by {race['name']} at {_clock(now * 1000)[:5]}: "
-                              "its first warning was less than 30 minutes away"))
+                              "its first warning was less than 5 minutes away"))
         try:
             log_activity("course sent to the trackers",
                          f"race #{race_id} {doc['reason']}: " + ", ".join(

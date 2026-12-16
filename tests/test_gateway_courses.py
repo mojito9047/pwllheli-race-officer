@@ -1456,18 +1456,41 @@ class TestTheLaterRaceDoesNotWaitTooLong:
         assert courses.publish_step() is True and _puts(gw)[-1]["path"].split("/")[4] == later_ref
         assert _entry_row(left_racing)["status"] == "RACING", "the earlier race is not over"
 
-    def test_half_an_hour_before_its_warning_the_later_race_takes_them(self, gw, logged_in_client):
-        earlier, later, carrying, _left, later_ref = self._two(gw, later_in=20)
+    def test_five_minutes_before_its_warning_the_later_race_takes_them(self, gw, logged_in_client):
+        earlier, later, carrying, _left, later_ref = self._two(gw, later_in=4)
         assert courses.publish_step() is True and _puts(gw)[-1]["path"].split("/")[4] == later_ref
         page = logged_in_client.get(f"/admin/race/{earlier}").get_data(as_text=True)
         assert "Trackers taken by a later race: ISORA1 taken by Afternoon" in page
-        assert "less than 30 minutes away" in page
+        assert "less than 5 minutes away" in page
         # The earlier race does not take them back.
         with feed._feed_db() as db:
             db.execute("UPDATE race_publish SET republish = 1 WHERE race_id = ?", (earlier,))
             db.commit()
         assert courses.publish_step() is False and len(_puts(gw)) == 2
         assert "ISORA1 taken by Afternoon, which starts next" in feed.feed_status_text()
+
+    def test_races_half_an_hour_apart_do_not_take_a_boat_s_tracker_mid_race(self, gw):
+        """Thirty minutes before the next warning was the old rule: with club
+        races half an hour apart, that took the tracker off a boat still
+        sailing the first race."""
+        earlier, later, carrying, _left, later_ref = self._two(gw, later_in=20)
+        assert courses.publish_step() is False
+        assert not any(r["path"].split("/")[4] == later_ref for r in _puts(gw))
+
+    def test_a_tracker_that_has_claimed_its_finish_is_free_for_the_next_race(self, gw):
+        """Its boat may still read RACING until the race officer confirms the
+        finish, but the tracker is done with the race."""
+        earlier, later, carrying, _left, later_ref = self._two(gw, later_in=20)
+        earlier_ref = courses.race_ref(ro.get_race(earlier))
+        with feed._feed_db() as db:
+            db.execute("INSERT INTO tracker_events (unit, kind, kind_name, race_ref, t_ms, claim_id, epoch)"
+                       " VALUES ('ISORA1', 3, 'finish', ?, ?, 99, 'e')", (earlier_ref, int(time.time() * 1000)))
+            db.commit()
+        with ro.get_db() as db:
+            db.execute("UPDATE races SET gps_auto_confirm = 0 WHERE id = ?", (earlier,))
+            db.commit()
+        assert _entry_row(carrying)["status"] == "RACING"
+        assert courses.publish_step() is True and _puts(gw)[-1]["path"].split("/")[4] == later_ref
 
     def test_the_waiting_line_is_on_the_later_race_s_page(self, gw, logged_in_client):
         earlier, later, *_rest = self._two(gw)
