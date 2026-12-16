@@ -533,6 +533,10 @@ from core.track import (
     unregistered_traccar_devices,
     upsert_tracker,
 )
+# What the club's own trackers say about themselves and what they have claimed,
+# asked of their gateway. The worker idles for a club with no gateway set.
+from core import gatewayfeed
+from core.gatewayfeed import start_gateway_feed_worker
 # The SIM behind each tracker. Separate from Traccar on purpose: Traccar can only
 # say a tracker has gone quiet, not whether its SIM is still allowed to speak.
 from core.hologram import (
@@ -1521,6 +1525,9 @@ def restore_backup_archive(fetch: Callable[[Path], Any], selected_sections: Iter
         if restored_counts.get("notifications"):
             notify.PUSH_DB_INITIALIZED = False
             notify.init_push_db()
+        if restored_counts.get("gateway_feed"):
+            gatewayfeed.GATEWAY_FEED_DB_INITIALIZED = False
+            gatewayfeed.init_feed_db()
         if restored_course_files:
             reload_course_mark_data()
         return {
@@ -2365,6 +2372,7 @@ def ensure_background_tasks_running() -> None:
     start_start_sequence_scheduler()
     start_power_monitor_worker()
     start_track_monitor_worker()
+    start_gateway_feed_worker()
     start_offsite_backup_worker()
     start_versions_worker()
     notify.start_notify_worker()
@@ -4009,6 +4017,8 @@ def read_settings_form() -> Tuple[Dict[str, Any], Dict[str, Any]]:
         "track_gate_reach_m": request.form.get("track_gate_reach_m", "750"),
         "track_ingest_secret": request.form.get("track_ingest_secret", ""),
         "track_gateway_ingest_secret": request.form.get("track_gateway_ingest_secret", ""),
+        "gateway_api_url": request.form.get("gateway_api_url", ""),
+        "gateway_api_token": request.form.get("gateway_api_token", ""),
         "hologram_enabled": request.form.get("hologram_enabled") == "1",
         "hologram_api_key": request.form.get("hologram_api_key", ""),
         "hologram_org_id": request.form.get("hologram_org_id", ""),
@@ -4080,6 +4090,7 @@ if __name__ == "__main__":
     start_start_sequence_scheduler()
     start_power_monitor_worker()
     start_track_monitor_worker()
+    start_gateway_feed_worker()
     start_offsite_backup_worker()
     start_versions_worker()
     notify.start_notify_worker()

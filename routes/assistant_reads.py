@@ -21,7 +21,7 @@ import time
 from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from core import appstate, startfinish, track
+from core import appstate, gatewayfeed, startfinish, track
 from core.assistant import parse_mark_sequence
 from core.courses import course_from_sequence, suggest_made_up_courses
 from core.eventlog import get_events
@@ -562,7 +562,8 @@ def tracker_status(resolved: Dict[str, Any]) -> str:
     trackers = track.list_trackers()
     if not trackers:
         return lead + "No trackers are set up."
-    status = track.tracker_report_status()
+    # The same reading as the Trackers page and the dashboard warning.
+    status = gatewayfeed.tracker_report()
     names = {int(b["id"]): str(b["boat_name"]) for b in search_boats("")}
     wanted = str(resolved.get("boat") or "").strip().lower()
     said = []

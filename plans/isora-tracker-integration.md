@@ -602,3 +602,76 @@ in configuration behind one interface; claims as ordinary items.
 the race officer has already pressed or typed a finish time, keep the hand
 time, with the tracker's claim shown beside it. The claim is the finish where
 there is no hand time.
+
+### 16 December 2026: the feed's first slice, both sides, and the first claim to arrive
+
+**Decided by the owner (15 December, late):** where the race officer has
+already pressed or typed a finish time, keep the hand time, with the tracker's
+claim shown beside it.
+
+**Built in the tracker repository** (on disk there, not committed when this was
+written): the club API as its own process (`python -m isora_gateway club-api`),
+clubs and tokens in a `club_api` section of the gateway's file, `GET /`, the
+feed with claim, fix, status and charger items, `GET /fleet`, identify, and the
+binding of a club to one installation. Its contract as built is that
+repository's `docs/CLUB-API.md`, with real example replies in
+`docs/club-api-examples/`. Not yet: history calls, `track_complete`, courses,
+commands, rate limits, pruning.
+
+**Built in Race Officer** (branch `isora-gateway-trackers`):
+- `core/gatewayfeed.py`: the client and its store, `data/gateway_feed.db`
+  (claims in `tracker_events`, latest status, charger changes, the fleet
+  snapshot, the feed's cursor). It has its own backup section.
+- Two settings, *Gateway address* and *Gateway token*. Plain http is allowed
+  only to this PC.
+- An installation id in `data/installation_id.txt`, left out of every backup
+  and never restored, so a hut backup opened on another PC cannot pass as the
+  hut. It was first put in `runtime/`, which is replaced at every upgrade.
+- The Trackers page: mode, link and firmware under a gateway tracker's last
+  report; battery and last heard from whichever of the feed and the newest fix
+  is the fresher; an Identify button; "What the trackers have claimed".
+- The dashboard's low-battery warning and the assistant read the same figures.
+- **Nothing here records a finish or changes an entry.** Claims are stored and
+  shown. Positions are still pushed; fix items on the feed are counted and not
+  kept until slice 2.
+- Tests: `tests/test_gateway_feed.py` against a fake gateway and against the
+  tracker repository's real example replies, copied to
+  `tests/fixtures/club_api/`. Guide: `docs/TRACKING.md`.
+
+**How it was checked.** Built, then reviewed from two sides (19 findings, 17
+confirmed), fixed, and each fix checked (5 further findings, fixed). Among them:
+a batch of claims could be lost if the race database was locked for a moment;
+with a system proxy set, a call to a gateway on this PC could go through the
+proxy with its token; a faulty gateway could hold the client in a tight loop;
+any web page answering 200 was taken for a working gateway.
+
+**Stage B, second run: the feed end to end.** The real gateway, its real club
+API, the tracker simulator and a sandboxed Race Officer
+(`scripts/gateway_e2e/README.md`):
+
+| Tried | Result |
+|---|---|
+| A simulated voyage by a tracker this club holds | Its start, two marks and finish reached Race Officer and are listed on the Trackers page, to the millisecond. **The first claims to arrive** |
+| The same by a tracker of "another club" | Nothing of it reached Race Officer |
+| Health | Mode, link, firmware, battery and last heard shown under the tracker |
+| Identify pressed on the page | "Asked to flash for 2 minutes. It should start flashing within 1 minute"; the gateway shows the tracker marked to identify |
+| The club bound to an installation | The gateway logged the binding on the first call |
+
+**Found by that run and fixed:** a racing tracker read as in standby. A tracker
+just switched on sends a status with no time of its own. Stamped with its
+arrival, it sat later than the real ones that followed, whose own times were a
+little behind. Statuses are now ordered by the tracker's clock where both have
+one and by arrival otherwise.
+
+**Seen and left:** the mode line under a tracker last heard hours ago still
+shows the mode it had then, beside the age.
+
+**Where the gateway as built differs from the proposal**
+(`plans/gateway-club-api-contract.md`), all accepted, the client following the
+gateway: `now_utc` is to the whole second; `/fleet` is `{"units": [...]}` and
+any part of a unit may be null; on satellite `lte_mode` is 14; `GET /` adds the
+gateway's own names for kinds and methods; without a good token every address
+answers 401; the installation id is optional on a read and required on a
+write; no 410 or 429 yet; a claim's `mark_index` is null for a start or finish.
+The tracker repository's `docs/CLUB-API.md` is the contract from here on; the
+proposal stands for the slices not yet built.

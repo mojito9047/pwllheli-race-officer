@@ -2305,14 +2305,22 @@ def adopt_tracker(unique_id: str, name: str = "", boat_id: Optional[int] = None)
 # ---------------------------------------------------------------------------
 # Trackers that report through the gateway rather than through Traccar
 # ---------------------------------------------------------------------------
-def gateway_tracker_ids() -> set:
+def gateway_tracker_ids(strict: bool = False) -> set:
     """The unique ids enrolled as gateway trackers. Empty on any database error:
-    a push that cannot be checked is not stored."""
+    a push that cannot be checked is not stored.
+
+    ``strict`` raises the error instead. The push can afford to treat "could
+    not be checked" as "none", because a refused push is sent again. A reader
+    that moves on past what it drops (core.gatewayfeed) cannot: for it an empty
+    answer must mean there are none.
+    """
     try:
         with get_db() as db:
             rows = db.execute("SELECT unique_id FROM trackers WHERE source = ? AND active = 1",
                               (TRACKER_SOURCE_GATEWAY,)).fetchall()
     except sqlite3.OperationalError:
+        if strict:
+            raise
         return set()
     return {str(r["unique_id"]) for r in rows}
 
@@ -4848,14 +4856,19 @@ def tracker_report_status() -> Dict[str, Dict[str, Any]]:
 
 
 def low_battery_trackers(threshold_pct: Optional[float] = None) -> List[Dict[str, Any]]:
-    """Trackers assigned to a boat whose last fix reported a low battery.
+    """Trackers assigned to a boat whose last report gave a low battery.
 
     Assigned ones only. A spare in the drawer being flat is a job for another day; a
     tracker on a boat that is about to race is the one worth a warning on the
     dashboard. Sorted flattest first, so the worst is the one you read.
     """
     limit = BATTERY_LOW_PCT if threshold_pct is None else float(threshold_pct)
-    status = tracker_report_status()
+    # Read through the same helper as the Trackers page, so that a gateway
+    # tracker's battery is the one it told its gateway and the two screens
+    # cannot disagree. Imported here because core.gatewayfeed is built on this
+    # module.
+    from core import gatewayfeed
+    status = gatewayfeed.tracker_report()
     trackers = [t for t in list_trackers() if t.get("boat_id")]
     # list_trackers is SELECT * FROM trackers, which carries the boat *id* and not its
     # name — a warning that named no boat would be no use on a dashboard.
@@ -5141,6 +5154,14 @@ def track_runtime_status() -> Dict[str, Any]:
     status["gateway_text"] = gateway_status_text(
         bool(cfg.get("gateway_ingest_secret")),
         cfg.get("gateway_ingest_secret") == cfg.get("ingest_secret"), gateway_count, last_gateway_at)
+    # The other direction, this app calling the gateway. Imported here because
+    # core.gatewayfeed is built on this module. A status line must never be the
+    # reason the settings page fails to open.
+    try:
+        from core import gatewayfeed
+        status["gateway_feed_text"] = gatewayfeed.feed_status_text()
+    except Exception:
+        status["gateway_feed_text"] = ""
     return status
 
 

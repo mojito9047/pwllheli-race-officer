@@ -723,6 +723,80 @@ crossed the line. The worker now runs for a club with a token and no Traccar.
 The status box in Settings gains a **Gateway:** line once the token is set, counting what
 has been stored since the app started.
 
+### The gateway's feed: what the trackers say
+
+The push above carries positions and nothing else. A tracker also reports its battery,
+its mode, whether it is on its charger, and its own claims of a start, a mark and a
+finish, and those stop at the gateway unless this app asks for them. The feed is the app
+asking. The app always calls the gateway, never the other way round, so it works from
+behind the hut's outbound-only link.
+
+Two settings switch it on, both under **Settings → GPS tracking**, and both come from the
+gateway's operator:
+
+- **Tracker gateway address**, the gateway's web address.
+- **Tracker gateway feed token**, the token issued to this club. It is not the Tracker
+  gateway token above, which is the one the gateway uses to push positions here.
+
+A club with no gateway leaves both blank; nothing is called and nothing on any page
+changes.
+
+**The address must start with `https://`.** Plain `http://` is accepted only for a gateway
+running on this PC (`127.0.0.1`, `::1` or `localhost`). Any other address is refused and
+never called, because the token would cross the network where it can be read. The status
+box says why.
+
+The status box in Settings gains a **Gateway feed:** line: *working*, with when the gateway
+last answered; *never reached*, with the last error; *address refused*; or *stopped*. It
+also warns when this PC's clock is more than a second from the gateway's. The hut's clock
+times the start and the tracker's own times the finish, so a hut clock that is out shifts
+every elapsed time. Anything else worth knowing about the feed, such as its being read
+again from the start, is added to the line with its time and shown for a day.
+
+**The Trackers page** then shows, for each gateway tracker:
+
+- **Battery** and **Last reported** from what the tracker told the gateway about itself,
+  where that is fresher than its newest position. A tracker ashore on its charger goes on
+  reporting its battery long after it has stopped sending positions. The count at the top
+  of the page then reads *heard from in the last hour* rather than *a fix within the last
+  hour*. The dashboard's low-battery warning uses the same reading. If the feed stops, or
+  has not answered for five minutes, the page goes back to the newest position.
+- Its **mode**, its **link** (phone signal or satellite) and its **firmware**, in small
+  print under *Last reported*.
+- An **Identify** button, which makes that tracker flash its light so it can be picked out
+  of a box of them. The gateway can only tell a tracker when the tracker next sends, so it
+  is not instant: about half a minute for a tracker that is racing, up to five minutes for
+  one in standby and up to ten on satellite. The message says how long to expect. Race
+  officers can use it.
+- **What the trackers have claimed**, a closed section under the table listing the latest
+  claims: the time in UTC to a tenth of a second, the tracker, what it claimed and how, the
+  mark, and the course number and revision. *Crossed early (not a start)* is the start line
+  crossed in the half minute before the start. *Crossed the finish line with marks to go
+  (not a finish)* is what it says. *Inferred* is a mark the tracker did not see rounded but
+  took as rounded because the boat reached the next one; the distance is how near it came.
+
+**Claims are shown and not yet used.** Nothing in the feed records a finish or changes an
+entry. Finishes still come from the app's own working on the positions, or from the race
+officer.
+
+Only trackers added here as gateway trackers are kept, as with the push. Every item is
+stored once however often the gateway delivers it. If the gateway is restored from a
+backup or replaced, the app reads its feed again from the start and says so in the status
+box; nothing is stored twice.
+
+**This PC is known to the gateway by an installation id**, made the first time the feed is
+used and kept in `data/installation_id.txt`. It is in `data/` so that an upgrade, which
+carries the `data` folder to the new version, keeps it. It is left out of every backup made
+on the Backup / restore page and of the off-site backup, and a restore never writes it, so
+a backup opened on another PC cannot pass itself off as the hut. From any other copy the
+gateway refuses every call and the status box reads *stopped: this copy of Race Officer is
+not the one the gateway knows*. Two things follow. A hut PC rebuilt from a backup has a new
+id: ask the gateway's operator to accept it. And a copy of the whole `data` folder does
+carry the id, so delete `installation_id.txt` from a copy that is not replacing the hut PC.
+
+What is stored is in `data/gateway_feed.db`, the **Tracker claims and status** option on
+Backup / restore.
+
 ### Trying a tracker beside another
 
 A new tracker should ride beside a proven one before it is relied on, and a boat carries

@@ -27,6 +27,11 @@ data/video_clips/
 # moves with the data folder at an upgrade; it is the club's record, not source.
 data/logs/
 
+# What a tracker gateway knows this installation by (core/gatewayfeed.py). It is
+# this PC's and nobody else's: committed, every clone would call the gateway as
+# the same installation.
+data/installation_id.txt
+
 # ODM start-line tuning workbench (large test frames; detector lives in core/ and deploy/)
 odm_frames/
 

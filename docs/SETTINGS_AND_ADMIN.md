@@ -144,6 +144,8 @@ The **Push ingest token** is what lets Traccar POST each fix to the app as it ar
 
 The **Tracker gateway token** is a second token for the same endpoint, for a club whose own trackers report through a tracker gateway rather than through Traccar. It must be different from the Push ingest token. Positions sent with it are kept only for trackers added from *Trackers heard through the gateway* on the Trackers page; see [`TRACKING.md`](TRACKING.md).
 
+The **Tracker gateway address** and **Tracker gateway feed token** let the app ask a tracker gateway what the club's trackers report about themselves and what they have claimed; the address must be `https` unless the gateway runs on this PC, and the status box gains a *Gateway feed:* line. Both are blank for a club with no gateway; see [`TRACKING.md`](TRACKING.md).
+
 Managing which tracker is on which boat — and adding or removing trackers — is done on the separate **Trackers** page (in the bottom group of the side menu), which is available to **race officers** as well as admins, since it is a race-day task. The app can create and delete the Traccar devices for you via the API, and a tracker that Traccar has heard from but that is not set up here yet can be picked off a list rather than typed in as a 15-digit IMEI. Full details, including the live map, *Position on the water* and automated finishes, are in [`TRACKING.md`](TRACKING.md). What each model of tracker actually does — battery, accuracy, how quickly its fixes arrive, and the ways each will mislead you — is in [`TRACKERS.md`](TRACKERS.md).
 
 ## Phone notifications

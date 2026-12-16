@@ -1,0 +1,52 @@
+{
+ "units": [
+  {
+   "id": "ISORA17",
+   "name": "Jackknife",
+   "heard": {
+    "age_s": 0,
+    "link": "cell"
+   },
+   "state": {
+    "mode": "standby",
+    "battery_pct": 87,
+    "battery_mv": 4012,
+    "gps_fix": false,
+    "rsrp_dbm": -95,
+    "lte_mode": 7,
+    "plmn": 23415,
+    "age_s": 0
+   },
+   "status": {
+    "firmware": "0.10",
+    "unsent": 0,
+    "next_mark": 0,
+    "course_held": null,
+    "age_s": 0
+   },
+   "course_wanted": {
+    "course_id": 7,
+    "revision": 2,
+    "race_ref": null,
+    "group": null,
+    "since_age_s": null
+   },
+   "charger": {
+    "on": true,
+    "charging": true,
+    "changed_age_s": 0
+   },
+   "last_fix": {
+    "t_utc": "2026-12-15T23:41:29Z",
+    "lat": 53.2,
+    "lon": -5.2,
+    "age_s": 510
+   },
+   "identify": {
+    "on": true,
+    "until_utc": "2026-12-15T23:56:59Z"
+   }
+  }
+ ],
+ "now_utc": "2026-12-15T23:49:59Z"
+}

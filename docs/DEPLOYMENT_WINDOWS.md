@@ -216,10 +216,12 @@ For a large hut-PC monitor, make a desktop shortcut to `http://localhost:5050/sp
 
 The easiest way is the app's own **Backup / restore** page at the bottom of the side menu: tick the sections and download one ZIP. Otherwise stop the app and copy the whole `data` folder. It holds everything worth keeping:
 
-- **four** databases, not one: `race_officer.db` (races, entries, boats, settings, users), `track_positions.db` (recorded GPS tracks), `power_history.db` (hut battery and solar history) and `push.db` (the phones subscribed to notifications, and the club's push key pair);
+- **five** databases, not one: `race_officer.db` (races, entries, boats, settings, users), `track_positions.db` (recorded GPS tracks), `power_history.db` (hut battery and solar history), `push.db` (the phones subscribed to notifications, and the club's push key pair) and `gateway_feed.db` (tracker claims and status, for a club with a tracker gateway);
 - the course and mark files, polars, sail charts and branding;
 - the activity log, in `data\logs` (the Backup / restore page includes it with the database);
 - the saved evidence clips, in `data\video_clips`.
+
+For a club with a tracker gateway the folder also holds `installation_id.txt`, the id the gateway knows this PC by. The Backup / restore page leaves it out of every backup on purpose, so that a backup opened on another PC is not taken for the hut. A copy of the whole folder does include it: delete it from a copy that is going anywhere but a replacement hut PC.
 
 The `runtime` folder holds logs, caches, live preview frames and the rolling video buffer. It is useful for troubleshooting, but it is not race data and does not need backing up.
 
@@ -230,7 +232,7 @@ The dashboard's **Software versions** card says when a newer release is out, wit
 1. Back up (above).
 2. Stop the old version by removing its task: run `uninstall_startup_task.cmd` from the **old** version's `deploy\windows`.
 3. Unzip the new version into `C:\RaceOfficer`, beside the old one.
-4. Copy the old version's `data` folder into the new version's folder, replacing the one that came in the ZIP. It holds the activity log too (`data\logs`), so who did what comes across with everything else. Upgrading from a version before the log moved there, also copy the old `runtime\logs` folder into the new version's `runtime`: the first start moves the activity log from it into `data\logs`.
+4. Copy the old version's `data` folder into the new version's folder, replacing the one that came in the ZIP. It holds the activity log too (`data\logs`), so who did what comes across with everything else. Upgrading from a version before the log moved there, also copy the old `runtime\logs` folder into the new version's `runtime`: the first start moves the activity log from it into `data\logs`. For a club with a tracker gateway the folder also holds `installation_id.txt`, the id the gateway knows this PC by, so it comes across with the rest and the gateway goes on answering.
 5. Run `install_startup_task.cmd` from the **new** version's `deploy\windows`, as in step 3.
 6. Log in again — sessions from the old version are treated as stale — and check Settings, races, boats, horn, weather and video.
 

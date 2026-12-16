@@ -78,6 +78,16 @@ BACKUP_SECTION_DEFINITIONS: List[Dict[str, Any]] = [
         "warning": "Restoring this replaces the list of subscribed phones and the push key pair.",
     },
     {
+        "id": "gateway_feed",
+        "label": "Tracker claims and status",
+        "description": "What the club's own trackers have claimed (starts, marks and finishes) and last said "
+                       "about themselves, as read from their gateway (data/gateway_feed.db). Empty for a club "
+                       "with no tracker gateway.",
+        "default_backup": True,
+        "default_restore": True,
+        "warning": "Restoring this replaces the stored tracker claims and status.",
+    },
+    {
         "id": "marks_courses",
         "label": "Marks, Courses, start/finish line",
         "description": "Fixed course definitions, mark positions and start/finish line files.",
@@ -110,6 +120,23 @@ BACKUP_SECTION_DEFINITIONS: List[Dict[str, Any]] = [
         "warning": "Video backups can be very large and may take a long time to download, upload or restore.",
     },
 ]
+# The one file in data/ that is in no backup and is never restored: the id a
+# tracker gateway knows this installation by (core.gatewayfeed). It lives in
+# data/ so that an upgrade, which carries the data folder across, keeps it. A
+# backup is a different thing: opened on another PC it must not make that PC
+# the hut, or the copy could act on real trackers. No section below lists it;
+# it is named here as well so that a section widened later, or a ZIP somebody
+# has added it to by hand, cannot carry it either way.
+NEVER_IN_A_BACKUP = frozenset({"data/installation_id.txt"})
+
+
+def never_in_a_backup(member_name: str) -> bool:
+    """True for a ZIP member name that no backup may hold and no restore may write."""
+    name = str(member_name or "").replace("\\", "/").lstrip("/")
+    # Windows does not tell INSTALLATION_ID.TXT from installation_id.txt.
+    return "/".join(part for part in name.split("/") if part).lower() in NEVER_IN_A_BACKUP
+
+
 BACKUP_SECTION_BY_ID = {str(section["id"]): section for section in BACKUP_SECTION_DEFINITIONS}
 
 
@@ -134,6 +161,7 @@ def backup_section_prefixes(section_id: str) -> List[str]:
         "tracks": ["data/track_positions.db"],
         "power_history": ["data/power_history.db"],
         "notifications": ["data/push.db"],
+        "gateway_feed": ["data/gateway_feed.db"],
         "marks_courses": ["data/marks.json", "data/courses.json", "data/start_finish.json"],
         "polars_sailcharts": ["data/DefaultSailChart.txt", "data/polars/", "data/sailcharts/"],
         "branding": ["data/branding/"],
@@ -171,6 +199,8 @@ def safe_restore_member_name(raw_name: str) -> Optional[str]:
         return None
     if name == BACKUP_MANIFEST_NAME:
         return None
+    if never_in_a_backup(name):
+        return None
     parts = [part for part in name.split("/") if part]
     if len(parts) < 2 or parts[0] != "data":
         return None
@@ -206,7 +236,7 @@ def safe_backup_archive_name(path: Path) -> str:
 
 def add_file_to_backup(zip_file: zipfile.ZipFile, source: Path, archive_name: str) -> bool:
     """Add one existing file to a backup ZIP and report whether it was included."""
-    if not source.exists() or not source.is_file():
+    if not source.exists() or not source.is_file() or never_in_a_backup(archive_name):
         return False
     zip_file.write(source, archive_name)
     return True
@@ -218,7 +248,7 @@ def add_directory_to_backup(zip_file: zipfile.ZipFile, directory: Path) -> int:
         return 0
     count = 0
     for source in sorted(directory.rglob("*")):
-        if source.is_file():
+        if source.is_file() and not never_in_a_backup(safe_backup_archive_name(source)):
             zip_file.write(source, safe_backup_archive_name(source))
             count += 1
     return count
@@ -250,11 +280,14 @@ def extra_database_files() -> Dict[str, Tuple[Path, str]]:
     core.power that tests redirect to a temp file, and binding them at import
     would make a test write to the developer's real history.
     """
-    from core import notify, power, track  # local: avoids an import cycle
+    from core import gatewayfeed, notify, power, track  # local: avoids an import cycle
     return {
         "tracks": (Path(track.TRACK_DB_PATH), "data/track_positions.db"),
         "power_history": (Path(power.POWER_DB_PATH), "data/power_history.db"),
         "notifications": (Path(notify.PUSH_DB_PATH), "data/push.db"),
+        # The installation id the gateway knows this PC by is deliberately not
+        # here, though it is in data/ too: see NEVER_IN_A_BACKUP.
+        "gateway_feed": (Path(gatewayfeed.GATEWAY_FEED_DB_PATH), "data/gateway_feed.db"),
     }
 
 
@@ -469,6 +502,8 @@ def create_data_backup_zip(selected_sections: Iterable[Any], passphrase: str = "
 
 def restore_member_destination(member_name: str) -> Optional[Path]:
     """Map a safe `data/...` ZIP member to the current app's data path."""
+    if never_in_a_backup(member_name):
+        return None
     if member_name == "data/race_officer.db":
         return appstate.DB_PATH
     for live_path, archive_name in extra_database_files().values():

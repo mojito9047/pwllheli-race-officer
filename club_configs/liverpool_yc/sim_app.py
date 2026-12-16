@@ -81,7 +81,9 @@ if fresh:
         if item.is_dir():
             if item.name in ("polars", "sailcharts"):
                 shutil.copytree(item, data / item.name, dirs_exist_ok=True)
-        elif item.suffix in (".txt", ".json"):
+        elif item.suffix in (".txt", ".json") and item.name != "installation_id.txt":
+            # Not the installation id: that names this checkout to a tracker
+            # gateway, and a sandbox must make one of its own.
             shutil.copy2(item, data / item.name)
     for name in ("marks.json", "courses.json", "start_finish.json"):
         shutil.copy2(LYC / name, data / name)

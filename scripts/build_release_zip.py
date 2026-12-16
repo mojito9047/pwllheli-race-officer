@@ -69,6 +69,10 @@ EXCLUDE_REL_DIRS = {os.path.join("docs", "hardware"),
                     os.path.join("data", "logs")}
 EXCLUDE_FILES = {
     str(Path("data") / "race_officer.db"),
+    # What a tracker gateway knows the building PC by (core/gatewayfeed.py).
+    # Shipped, every hut that installed the release would call its gateway as
+    # the PC the release was built on. Each installation makes its own.
+    str(Path("data") / "installation_id.txt"),
     # The club's papers -- the costs document, its printable copy, and the note
     # for members and the committee -- are for people at the club, not for the
     # hut. Nothing installed reads them, and another club installing the app has

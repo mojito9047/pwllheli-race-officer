@@ -7,6 +7,12 @@ tracker repository, with example payloads that Race Officer copies as test
 fixtures (`plans/isora-tracker-integration.md`, section 3). Until then this
 file is the working copy. Nothing in it is built.
 
+**Since 16 December 2026 slice 1 is built on both sides.** For what is built,
+the tracker repository's `docs/CLUB-API.md` and its example replies are the
+contract, and they differ from this proposal in small ways listed in section 10
+of the integration plan. This file stands for the slices not yet built:
+positions pulled, courses from the race, commands.
+
 It was drafted against the tracker repository as it stood that evening. Where
 it disagrees with that repository's `docs/PROTOCOL.md` on claims, PROTOCOL.md
 is right.

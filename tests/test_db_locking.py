@@ -234,10 +234,11 @@ class TestRestoreClearsStaleJournals:
         anyone remembering to update a hand-written list.
 
         The fourth arrived with phone notifications (data/push.db), and was
-        covered by adding it to the catalogue and nothing else.
+        covered by adding it to the catalogue and nothing else. So was the
+        fifth, the tracker gateway's feed (data/gateway_feed.db).
         """
         assert backup_core.database_backup_section_ids() == {"database", "tracks", "power_history",
-                                                             "notifications"}
+                                                             "notifications", "gateway_feed"}
 
     def test_a_restore_still_replaces_the_database(self, client, tmp_path, monkeypatch):
         """End to end: the rows after a restore are the backup's, not the live ones."""

@@ -14,6 +14,7 @@ data/polars/                  Boat polar files
 data/sailcharts/              Optional per-polar sail charts, named <Polar>-SailChart.txt/csv/tsv
 data/video_clips/             Start/finish/manual horn event clips
 data/branding/                Public club/sponsor branding logos
+data/installation_id.txt      What a tracker gateway knows this PC by; in no backup (see below)
 ```
 
 ### The lines in `start_finish.json`
@@ -81,10 +82,13 @@ From v0.124, the race-office app has a **Backup / restore** page at the bottom o
 - **GPS tracks** — `data/track_positions.db`, every recorded tracker fix: the race map history, replays, and the evidence behind GPS finishes. This is a *separate* database from the one above, and until v0.192 it was not in any backup.
 - **Hut power history** — `data/power_history.db`, battery/solar/load readings from the power monitor. Also its own database, also missing before v0.192.
 - **Phone notifications** — `data/push.db`, the phones that asked for notifications and the club's push key pair. Every subscription is tied to that key pair, so without this file each phone has to turn notifications on again. A fourth database of its own, so that a subscribe request from the public internet can never hold a lock on the one the finishes are written to. An installation that was already making off-site backups keeps its saved list of sections: tick this one under **Settings → Off-site backup**.
+- **Tracker claims and status** — `data/gateway_feed.db`, what the club's own trackers have claimed and last said about themselves, read from their gateway. A database of its own, and empty for a club with no tracker gateway. An installation that was already making off-site backups keeps its saved list of sections: tick this one under **Settings → Off-site backup**.
 - **Marks, Courses, start/finish line** — `data/marks.json`, `data/courses.json`, `data/start_finish.json`.
 - **Polars & Sail charts** — `data/polars/`, `data/sailcharts/`, `data/DefaultSailChart.txt`.
 - **Branding Images** — `data/branding/`, including the branding manifest and uploaded club/sponsor logos.
 - **Videos** — `data/video_clips/`, containing saved start/finish/manual-horn evidence clips. This option can make a very large ZIP and is not selected by default.
+
+One file in `data/` is in no section and is never restored: `data/installation_id.txt`, the id a tracker gateway knows this PC by. It is in `data/` so that an upgrade, which carries the `data` folder to the new version, keeps it. It is left out of every backup, the off-site one included, because a backup opened on another PC must not make that PC the hut: the gateway answers only the installation it knows. A restore neither writes it nor removes it. See [`TRACKING.md`](TRACKING.md).
 
 Backup ZIPs include a small `race_officer_backup_manifest.json` file describing the app version, creation time, selected sections and file counts. The ZIP member names are stable `data/...` paths so a backup can be restored into a new app folder even if Windows short paths or user names are different.
 
@@ -174,6 +178,7 @@ data/race_officer.db
 data/track_positions.db  the recorded GPS tracks
 data/power_history.db    hut battery/solar history
 data/push.db             phones subscribed to notifications, and the push key pair
+data/gateway_feed.db     tracker claims and status, for a club with a tracker gateway
 data/polars/
 data/sailcharts/
 data/DefaultSailChart.txt
@@ -194,7 +199,7 @@ Do not include `runtime/video/buffer/` in normal backups. It is only the tempora
 
 1. Install the same app version on the new PC.
 2. Stop the app on both PCs.
-3. Copy the old PC's `data/` folder into the new app folder.
+3. Copy the old PC's `data/` folder into the new app folder. For a club with a tracker gateway this carries `data/installation_id.txt`, so the gateway takes the new PC for the old one; the old PC must then not be run again with the same folder. A new PC set up from a backup ZIP instead has a new id, and the gateway's operator has to accept it. When the copy is for anything other than replacing the hut PC, delete `installation_id.txt` from it.
 4. Check Settings, especially serial ports, camera names, FFmpeg path and weather station network address. These are often PC-specific.
 
 ## Resetting the app

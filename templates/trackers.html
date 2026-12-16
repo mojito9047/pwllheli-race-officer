@@ -16,7 +16,7 @@
   <div class="status-box {{ 'ok' if reporting_now.n else 'warn' }}" id="trackersStatusBox">
     <strong>GPS tracking:</strong>
     {% if not track_status.enabled %}<span id="trackersSummary">Disabled — enable it in <a href="{{ url_for('settings_page') }}#gps-tracking">Settings</a>.</span>
-    {% else %}<span id="trackersSummary">{{ reporting_now.n }} of {{ trackers|length }} tracker(s) reporting (a fix within the last hour){% if track_status.sim %} — simulated{% endif %}.</span>{% endif %}
+    {% else %}<span id="trackersSummary">{{ reporting_now.n }} of {{ trackers|length }} tracker(s) {% if heard_from_feed %}heard from in the last hour{% else %}reporting (a fix within the last hour){% endif %}{% if track_status.sim %} — simulated{% endif %}.</span>{% endif %}
   </div>
 
   <h3 class="small-top">Assign trackers to boats</h3>
@@ -83,7 +83,11 @@
               {% for b in track_boats %}<option value="{{ b.id }}" {% if tk.boat_id == b.id %}selected{% endif %}>{{ b.boat_name }}{% if b.sail_no %} ({{ b.sail_no }}){% endif %}</option>{% endfor %}
             </select>
           </td>
-          <td class="small tracker-status" data-uid="{{ tk.unique_id }}"><span class="rag-dot rag-{{ r.rag if r else 'none' }}"></span> <span class="rag-text">{{ r.text if r else 'never' }}</span></td>
+          {# A gateway tracker's line comes from what it told its gateway about
+             itself, with its mode, its link and its firmware beneath. Nothing is
+             added for any other tracker, or for a club with no gateway. #}
+          {% set fh = feed_health.get(tk.unique_id) %}
+          <td class="small tracker-status" data-uid="{{ tk.unique_id }}"><span class="rag-dot rag-{{ r.rag if r else 'none' }}"></span> <span class="rag-text">{{ r.text if r else 'never' }}</span>{% if fh and fh.summary %}<br><span class="muted tracker-feed-summary">{{ fh.summary }}</span>{% endif %}</td>
           {# From the last stored fix, like the column beside it. A dash means the
              tracker does not report a battery, which is not the same as a flat one;
              a level marked "last seen" came off a fix too old to still be current. #}
@@ -130,6 +134,9 @@
                     data-protocol="{{ tracker_protocols.get(tk.unique_id, '') }}"
                     data-templates='{{ command_templates.get(tk.unique_id, [])|tojson }}'>Commands</button>
             {% endif %}
+            {% if feed_configured and tk.source == 'gateway' %}
+            <button type="submit" form="identifyTracker{{ loop.index }}" class="small secondary" title="Makes this tracker flash its light, so it can be picked out">Identify</button>
+            {% endif %}
             <button type="submit" form="removeTracker{{ loop.index }}" class="small danger" onclick="return confirm('Remove this tracker? The boat keeps its past track.')">Remove</button>
           </td>
         </tr>
@@ -143,7 +150,36 @@
   <form id="removeTracker{{ loop.index }}" method="post" action="{{ url_for('trackers_remove') }}" class="inline" hidden>
     <input type="hidden" name="unique_id" value="{{ tk.unique_id }}">
   </form>
+  {% if feed_configured and tk.source == 'gateway' %}
+  <form id="identifyTracker{{ loop.index }}" method="post" action="{{ url_for('trackers_identify') }}" class="inline" hidden>
+    <input type="hidden" name="unique_id" value="{{ tk.unique_id }}">
+  </form>
+  {% endif %}
   {% endfor %}
+  {# What the trackers themselves say happened. Shown, and not yet used: nothing
+     here records a finish. Closed until asked for, and absent when there is
+     nothing to list. #}
+  {% if tracker_claims %}
+  <details class="small-top" id="trackerClaims">
+    <summary><strong>What the trackers have claimed</strong> <span class="muted small">— the latest {{ tracker_claims|length }}, newest first</span></summary>
+    <p class="muted small">Each tracker works out its own start, marks and finish. These are shown for checking and do not record a finish.</p>
+    <table class="compact">
+      <thead><tr><th>Time (UTC)</th><th>Tracker</th><th>Claim</th><th>How</th><th>Mark</th><th>Course</th></tr></thead>
+      <tbody>
+        {% for c in tracker_claims %}
+        <tr>
+          <td class="nowrap"><code>{{ c.time }}</code></td>
+          <td>{{ c.tracker }}</td>
+          <td>{{ c.what }}</td>
+          <td class="small">{{ c.how }}</td>
+          <td class="small">{{ c.mark }}</td>
+          <td class="small">{{ c.course }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endif %}
   {% else %}
   <p class="muted">No trackers yet. Switch one on and it appears under <em>Trackers seen on the network</em> below, ready to be added.</p>
   {% endif %}
@@ -474,8 +510,12 @@
         }
       }
       if (summary && data.enabled) {
+        // A tracker ashore tells its gateway it is alive without sending a fix,
+        // so where any age came from the gateway the count is not called fixes.
         summary.textContent = data.reporting + ' of ' + data.total
-          + ' tracker(s) reporting (a fix within the last hour)' + (data.sim ? ' — simulated' : '') + '.';
+          + (data.heard_from_feed ? ' tracker(s) heard from in the last hour'
+                                  : ' tracker(s) reporting (a fix within the last hour)')
+          + (data.sim ? ' — simulated' : '') + '.';
         if (box) box.className = 'status-box ' + (data.reporting ? 'ok' : 'warn');
       }
     } catch (err) { /* keep the last render on a transient error */ }

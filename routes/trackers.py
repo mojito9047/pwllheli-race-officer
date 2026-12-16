@@ -30,6 +30,7 @@ appstate = _app.appstate
 audit = _app.audit
 course_chart_config = _app.course_chart_config
 flash = _app.flash
+gatewayfeed = _app.gatewayfeed
 hologram_account = _app.hologram_account
 hologram_active = _app.hologram_active
 hologram_invalidate = _app.hologram_invalidate
@@ -73,6 +74,15 @@ def trackers_page():
     # and empty rather than an error when Hologram is off or unreachable — this is
     # a page opened on race morning and it must not wait on a third party.
     sims = hologram_sim_status([t["unique_id"] for t in registered])
+    # A gateway tracker's battery and "last heard" come from what it told the
+    # gateway about itself, where the gateway's feed is set up: a position in
+    # the feed carries no battery, and a tracker on its charger ashore reports
+    # its state long after it has stopped sending positions. Empty, and nothing
+    # on the page changes, for a club with no gateway.
+    feed_health = gatewayfeed.page_health()
+    report = gatewayfeed.tracker_report(feed_health)
+    labels = {t["unique_id"]: (t.get("label") or t["unique_id"]) for t in registered}
+    claims = [{**c, "tracker": labels.get(c["unit"], c["unit"])} for c in gatewayfeed.claims_for_page()]
     return render_template(
         "trackers.html",
         sim_status=sims["sims"],
@@ -94,10 +104,31 @@ def trackers_page():
         gateway_devices=gateway_devices,
         track_boats=search_boats(limit=400),
         track_status=track_runtime_status(),
-        report_status=tracker_report_status(),
+        report_status=report,
+        heard_from_feed=any(r.get("heard_from_feed") for r in report.values()),
+        feed_health=feed_health,
+        feed_configured=gatewayfeed.feed_configured(),
+        tracker_claims=claims,
         marks_data=appstate.MARKS,
         course_chart=course_chart_config(),
     )
+
+
+@app.route("/trackers/identify", methods=["POST"])
+@app.route("/admin/trackers/identify", methods=["POST"])
+def trackers_identify():
+    """Ask the gateway to make one tracker flash its light.
+
+    Not admin-gated. It is how the tracker for a boat is picked out of a box of
+    them on race morning, and it changes nothing about the tracker but its light.
+    """
+    unique_id = request.form.get("unique_id", "").strip()
+    stop = request.form.get("on", "1") == "0"
+    ok, message = gatewayfeed.identify(unique_id, on=not stop,
+                                       for_s=request.form.get("for_s", type=int) or gatewayfeed.IDENTIFY_DEFAULT_S)
+    audit("tracker identify asked" if ok else "tracker identify failed", unique_id)
+    flash(message, "success" if ok else "error")
+    return redirect(url_for("trackers_page"))
 
 
 @app.route("/trackers/sim-refresh", methods=["POST"])

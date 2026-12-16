@@ -1,0 +1,46 @@
+{
+ "contract": "1.0",
+ "gateway": "1.0.0+dde53bb",
+ "epoch": "b788f67da043922c",
+ "club": {
+  "id": "pwllheli",
+  "name": "Pwllheli SC"
+ },
+ "units": [
+  {
+   "id": "ISORA17",
+   "name": "Jackknife"
+  }
+ ],
+ "installation_bound": true,
+ "items": [
+  "claim",
+  "fix",
+  "status",
+  "charger"
+ ],
+ "commands": [],
+ "limits": {
+  "feed_wait_max_s": 25.0,
+  "feed_batch_max": 500,
+  "identify_max_s": 600,
+  "marks_max": 32,
+  "code_len_max": 3
+ },
+ "kinds": {
+  "1": "start",
+  "2": "mark",
+  "3": "finish",
+  "4": "line"
+ },
+ "methods": {
+  "0": "line",
+  "1": "radius",
+  "2": "gate",
+  "3": "depart",
+  "4": "via",
+  "5": "inferred",
+  "6": "early"
+ },
+ "now_utc": "2026-12-15T23:49:59Z"
+}

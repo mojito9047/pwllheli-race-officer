@@ -1,0 +1,19 @@
+{
+ "fields": [
+  {
+   "path": "for_s",
+   "problem": "must be a whole number of seconds, 1..600"
+  }
+ ],
+ "error": {
+  "code": "invalid",
+  "message": "the identify request cannot be used",
+  "fields": [
+   {
+    "path": "for_s",
+    "problem": "must be a whole number of seconds, 1..600"
+   }
+  ]
+ },
+ "now_utc": "2026-12-15T23:49:59Z"
+}

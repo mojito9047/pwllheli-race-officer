@@ -239,7 +239,10 @@ def api_track_ingest():
 def api_trackers_status():
     """Per-tracker last-reported RAG + the reporting count, for live-updating the
     Trackers page without a refresh (RO-only)."""
-    report = tracker_report_status()
+    # Through the same helper as the Trackers page when it is first drawn, so
+    # that a repaint does not put a gateway tracker's battery back to the one
+    # off its newest fix.
+    report = _app.gatewayfeed.tracker_report()
     trackers = list_trackers()
     reporting = sum(1 for t in trackers if (report.get(t["unique_id"]) or {}).get("rag") in ("green", "amber"))
     st = track_runtime_status()
@@ -257,6 +260,9 @@ def api_trackers_status():
                          "battery_title": r["battery_title"]}
                    for uid, r in report.items()},
         "reporting": reporting,
+        # True when any tracker's "last reported" came from what it told its
+        # gateway rather than from a position, so the count is not called fixes.
+        "heard_from_feed": any(r.get("heard_from_feed") for r in report.values()),
         "total": len(trackers),
         # How many devices Traccar has seen that are not adopted yet, so the page
         # can say "a new tracker appeared" without a manual refresh.

@@ -20,7 +20,7 @@ os.environ.setdefault("RO_INITIAL_ADMIN_PASSWORD", "testadminpass")
 
 import app as ro  # noqa: E402 — must follow sys.path and env setup
 from core import (  # noqa: E402 — extracted modules to monkeypatch
-    appstate, audio, db, loginguard, notify, offsite, power, settings, startsequence, track, versions,
+    appstate, audio, db, gatewayfeed, loginguard, notify, offsite, power, settings, startsequence, track, versions,
     weather_store,
 )
 
@@ -37,6 +37,8 @@ _REAL_TRACK_DB_PATH = Path(track.TRACK_DB_PATH)
 # And the notifications database, which holds the club's push key pair: a test
 # that made a new one in the real file would cut off every subscribed phone.
 _REAL_PUSH_DB_PATH = Path(notify.PUSH_DB_PATH)
+# And what the club's trackers have claimed, read from their gateway.
+_REAL_GATEWAY_FEED_DB_PATH = Path(gatewayfeed.GATEWAY_FEED_DB_PATH)
 
 
 @pytest.fixture(autouse=True)
@@ -52,7 +54,8 @@ def never_touch_the_real_database(monkeypatch):
     """
     real_connect = db.sqlite3.connect
     protected = {_REAL_DB_PATH.resolve(): "database", _REAL_TRACK_DB_PATH.resolve(): "GPS track database",
-                 _REAL_PUSH_DB_PATH.resolve(): "notifications database"}
+                 _REAL_PUSH_DB_PATH.resolve(): "notifications database",
+                 _REAL_GATEWAY_FEED_DB_PATH.resolve(): "gateway feed database"}
 
     def guarded_connect(database, *args, **kwargs):
         try:
@@ -104,6 +107,13 @@ _SANDBOX_SKIP_DIRS = {"video_clips", "video", "logs"}
 _SANDBOX_DIRS = ("polars", "sailcharts", "branding", "video_clips")
 
 
+# Files left out of the copy. The installation id is what a tracker gateway knows
+# this PC by. A test that read the developer's own would be calling its fake
+# gateway under a real installation's name, and would pass or fail by whether
+# the developer had ever used the feed.
+_SANDBOX_SKIP_FILES = {gatewayfeed.INSTALLATION_ID_FILE}
+
+
 def _is_database_file(name: str) -> bool:
     """race_officer.db and friends, including SQLite's -wal/-shm/-journal sidecars."""
     return ".db" in name.lower()
@@ -130,7 +140,7 @@ def _copy_real_data_into(sandbox: Path) -> None:
                 shutil.copytree(source, sandbox / source.name, dirs_exist_ok=True,
                                 copy_function=shutil.copyfile,
                                 ignore=lambda _dir, names: [n for n in names if _is_database_file(n)])
-            elif source.is_file():
+            elif source.is_file() and source.name not in _SANDBOX_SKIP_FILES:
                 shutil.copy2(source, sandbox / source.name)
     for name in _SANDBOX_DIRS:
         (sandbox / name).mkdir(parents=True, exist_ok=True)
@@ -225,6 +235,9 @@ def no_r2_uploader_thread(monkeypatch):
         # watching the developer's real database after the test had finished.
         (notify, "notify_watch_loop"),
         (notify, "notify_send_loop"),
+        # Calls the club's tracker gateway. The tests that exercise it take the
+        # worker's steps one at a time against a fake on 127.0.0.1.
+        (gatewayfeed, "feed_background_loop"),
     ):
         if hasattr(module, loop_name):
             monkeypatch.setattr(module, loop_name, lambda *a, **k: None)
@@ -256,6 +269,12 @@ def no_r2_uploader_thread(monkeypatch):
     # one test's must not turn up in another test's back-fill.
     with track._CLOSED_GAPS_LOCK:
         track._CLOSED_GAPS.clear()
+    # What the feed remembers of its gateway (a stop, a back-off, the clock) is
+    # kept per process; one test's must not decide whether another's may call.
+    gatewayfeed.reset_feed_state()
+    # And the installation id it holds in memory once read: each test has a
+    # data folder of its own, and so an id of its own.
+    gatewayfeed.forget_installation_id()
     yield
 
 
@@ -293,6 +312,9 @@ def reset_module_state(sandbox_data_dir, tmp_path, monkeypatch):
     # Phone notifications: subscriptions and the push key pair, in their own file.
     monkeypatch.setattr(notify, "PUSH_DB_PATH", tmp_path / "test_push.db")
     monkeypatch.setattr(notify, "PUSH_DB_INITIALIZED", False)
+    # The tracker gateway's feed: claims, status and the cursor, in their own file.
+    monkeypatch.setattr(gatewayfeed, "GATEWAY_FEED_DB_PATH", tmp_path / "test_gateway_feed.db")
+    monkeypatch.setattr(gatewayfeed, "GATEWAY_FEED_DB_INITIALIZED", False)
     # Backups build their temporary ZIP in runtime/. Left pointing at the real
     # folder, a backup test drops archives (video backups are hundreds of MB)
     # into the developer's runtime directory and nothing ever clears them.

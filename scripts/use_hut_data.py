@@ -45,6 +45,8 @@ SECRETS = (
     "assistant_api_key",
     "track_ingest_secret",
     "track_gateway_ingest_secret",
+    # With this present the dev box would call the club's gateway as the hut.
+    "gateway_api_token",
     "traccar_api_token",
 )
 

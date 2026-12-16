@@ -1,0 +1,8 @@
+{
+ "error": {
+  "code": "unauthorized",
+  "message": "give the club's token as \"Authorization: Bearer <token>\"",
+  "fields": []
+ },
+ "now_utc": "2026-12-15T23:49:59Z"
+}

@@ -17,7 +17,10 @@ It needs the tracker repository beside this one, at
 
    It switches GPS tracking on and generates a gateway token and an admin
    password, both for this sandbox only, in `runtime/gateway_e2e/secrets.json`.
-   The user is `admin`.
+   The user is `admin`. It also sets the gateway's club API as this sandbox's
+   tracker gateway (`http://127.0.0.1:8096` and a token of its own, in the same
+   file) and starts the worker that reads its feed. Until step 3 has the club
+   API running, the *Gateway feed:* line in Settings reads *never reached*.
 
 2. Write the gateway's configuration and a ten-minute course:
 
@@ -26,6 +29,10 @@ It needs the tracker repository beside this one, at
    Three simulated trackers, `ISORA1` to `ISORA3`. Units 1 and 3 go to Race
    Officer; unit 2 is left out of the sink, as another club's tracker would be.
    The gateway listens on UDP 5693, not 5683, in case a real one is running.
+   It also writes the `club_api` section: one club, `pwllheli`, holding units 1
+   and 3, on port 8096 (not the default 8095) with the SHA-256 of the token in
+   `secrets.json`. A sandbox made before the feed existed needs this step run
+   again, and then Race Officer restarted.
 
 3. In the tracker repository's `server` folder, with `G` the folder
    `runtime\gateway_e2e\gateway` of this repository:
@@ -33,6 +40,10 @@ It needs the tracker repository beside this one, at
        python -m isora_gateway course build G\course.json -o G\course.bin
        python -m isora_gateway course set G\course.bin --config G\gateway.json
        python -m isora_gateway --config G\gateway.json                          (leave running)
+       python -m isora_gateway club-api --config G\gateway.json                 (another window; leave running)
+
+   The second is the club API, a process of its own that only reads the
+   gateway's database. Race Officer calls it; it never calls Race Officer.
 
 4. Sail a tracker (another window, same folder):
 
@@ -54,6 +65,11 @@ It needs the tracker repository beside this one, at
 | Send a six-hour-old voyage | Stored in posts of up to 500, 20 s apart. No battery or signal on the old positions. |
 | Stop Race Officer, sail, start it again | The gateway shows positions waiting, then none. Nothing lost. |
 | Assign one tracker to a boat, name another as its trial on a race | The Trial trackers page sets the two side by side. |
+| Open Settings with the club API running | *Gateway feed: working, last answered ...* in the GPS tracking status box. Stop the club API and it reads *Since then: could not reach the gateway*; start it and it recovers by itself. |
+| Add `ISORA1`, sail it, open the Trackers page | Under *Last reported*: its mode, its link and its firmware. Its battery is the one it reported to the gateway. `ISORA3`, not added, shows nothing. |
+| Sail `ISORA1` round the course (`--speedup 60`) | *What the trackers have claimed* appears under the table: a start, each mark and a finish, newest first, against course 901. Sailing the same voyage again adds nothing. |
+| Press **Identify** on `ISORA1` | "ISORA1 asked to flash for 2 minutes. It should start flashing within ..." `python -m isora_gateway status --config G\gateway.json` shows it told to flash. |
+| Copy `runtime\gateway_e2e\data\installation_id.txt` aside, delete it, restart Race Officer | *Gateway feed: stopped. This copy of Race Officer is not the one the gateway knows*. Put the file back and restart; or `python -m isora_gateway club-release pwllheli --config G\gateway.json` and restart, and the gateway takes the new one. |
 
 A second voyage by the same unit over the same minutes adds few positions: the
 gateway keeps one fix a unit a second, and the simulator times each voyage to
