@@ -191,15 +191,17 @@ def api_dashboard_trackers():
 
 @app.route("/api/track/ingest", methods=["POST"])
 def api_track_ingest():
-    """Accept positions pushed by Traccar's forwarder (relay -> hut app).
+    """Accept positions pushed by Traccar's forwarder (relay -> hut app), or by
+    the club's own tracker gateway.
 
     Polling costs up to a poll interval before a fix is seen, which delays the
     automatic horn and what competitors are shown. Traccar posts each fix here
     as it decodes it instead, and finish detection runs on receipt.
 
     Authenticated by a shared secret in the X-RO-Track-Token header (set the
-    same value in Settings and in the relay's forward.header). With no secret
-    configured the endpoint stays closed. Kept deliberately terse: it answers a
+    same value in Settings and in the relay's forward.header), or by the
+    gateway's own token. With neither secret configured the endpoint stays
+    closed. Kept deliberately terse: it answers a
     machine, and Traccar retries any non-2xx reply.
     """
     cfg = track_config()
@@ -264,7 +266,7 @@ def api_trackers_status():
         # gateway rather than from a position, so the count is not called fixes.
         "heard_from_feed": any(r.get("heard_from_feed") for r in report.values()),
         "total": len(trackers),
-        # How many devices Traccar has seen that are not adopted yet, so the page
+        # How many devices Traccar or the gateway has seen that are not adopted yet, so the page
         # can say "a new tracker appeared" without a manual refresh.
         "available": len(unregistered_traccar_devices()[0]) + len(unregistered_gateway_trackers()),
         "markers": tracker_markers(),

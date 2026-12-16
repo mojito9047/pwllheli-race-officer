@@ -731,6 +731,10 @@ story.append(Paragraph(
     "rating bands and default start plan — so a series arrives configured rather than blank. It is the "
     "same form as <b>Edit series details</b> on the series itself, which is where it is changed afterwards.",
     styles["Body"]))
+story.append(Paragraph(
+    "The form can also give the series' races a <b>Time limit for its races (hours)</b>, after each race's "
+    "last start; a race's own time limit on its Course &amp; start tab wins. It sets how long the club's own "
+    "trackers stay at race rates (Chapter 24).", styles["Body"]))
 story.append(figure("03_series_list.png", "The Series page. Winter Series 2027 has no races in it yet and can be deleted; every series that has been raced shows In use instead."))
 story.append(Paragraph(
     "A series is <b>deleted</b> from the same list, or from the bottom of <b>Edit series details</b>, and "
@@ -812,6 +816,9 @@ story.append(Paragraph(
     "course by picking a fixed course number, using <b>Recommend course</b> to have the app suggest "
     "a standard course from the live start-hut wind and a chosen boat polar, or <b>Build manual course</b> "
     "to lay out a one-off course from individual marks, and to choose its start and finish lines.", styles["Body"]))
+story.append(Paragraph(
+    "<b>Time limit (hours)</b> is counted from the race's last start; left blank, the series' time limit "
+    "applies. The club's own trackers stay at race rates until an hour after it (Chapter 24).", styles["Body"]))
 story.append(Paragraph(
     "The manual builder has a <b>Laps</b> selector. The hut's course board is small, so build one lap and "
     "set ×2 (up to ×9) rather than writing the sequence out twice: the board then carries the lap with a "
@@ -1739,6 +1746,14 @@ story += (field_table([
      "backup ZIP containing video clips."),
     ("RO_TRACK_ENABLED, RO_TRACCAR_BASE_URL, RO_TRACCAR_TOKEN", "First-run defaults for the GPS-tracking "
      "connection normally set from Settings → GPS tracking."),
+    ("RO_GATEWAY_API_URL, RO_GATEWAY_API_TOKEN, RO_TRACK_GATEWAY_INGEST_SECRET", "First-run defaults for the "
+     "club's own trackers: the tracker gateway's address and feed token, and the optional gateway push token "
+     "(which must differ from RO_TRACK_INGEST_SECRET). Blank for a club with no gateway."),
+    ("RO_HOLOGRAM_ENABLED, RO_HOLOGRAM_API_KEY, RO_HOLOGRAM_ORG_ID", "First-run defaults for the Hologram SIM "
+     "lookup on the Trackers page (off by default)."),
+    ("RO_MONOGOTO_ENABLED, RO_MONOGOTO_USERNAME, RO_MONOGOTO_PASSWORD", "First-run defaults for the Monogoto SIM "
+     "lookup (off by default). Monogoto has no API keys, so the app signs in as a user: use a separate one with "
+     "the Monitor user profile."),
     ("RO_TRACK_INGEST_SECRET", "Shared secret letting Traccar's forwarder POST fixes to /api/track/ingest. Must "
      "match forward.header on the relay; without it the endpoint stays closed and positions arrive only on the poll."),
     ("RO_TRACK_SIM, RO_TRACK_POLL_SECONDS, RO_TRACK_RETENTION_DAYS, RO_TRACK_ROUNDING_RADIUS_M, "
@@ -1892,6 +1907,12 @@ story.append(Paragraph(
     "<b>public competitor race page</b> (course chart plus tracking columns in the entries list). The trackers report to a "
     "<b>Traccar</b> server on the live-stream relay, and no port is opened on the hut PC. Relay/Traccar setup is in "
     "<b>deploy/live_stream/README.md</b> §7.", styles["Body"]))
+story.append(Paragraph(
+    "<b>There are two kinds of tracker.</b> <b>Bought trackers</b> (Queclink, Teltonika and the like) report "
+    "to Traccar, as described through most of this chapter. <b>The club's own trackers</b> (the ISORA "
+    "tracker) report to the club's <b>tracker gateway</b> instead, and the app calls the gateway for their "
+    "positions, battery and claims, and sends it each race's course. A club can use either, both or neither; "
+    "see <i>The club's own trackers</i> at the end of this chapter.", styles["Body"]))
 story += note_box(
     "GPS tracking is cellular, so coverage thins offshore, and the GL521MG is a battery asset tracker built for "
     "very long standby — its default reporting is far too coarse for finish order. Set a <b>frequent reporting "
@@ -1916,6 +1937,13 @@ story += note_box(
 story.append(Paragraph("Connection (Settings → GPS tracking)", styles["H2"]))
 story.append(figure("s_gps_tracking.png", "Settings → GPS tracking: the Traccar connection, poll interval, "
                                           "retention, the mark-rounding radius, the rounding gate reach and the simulator toggle.", max_h=8 * cm))
+story.append(Paragraph(
+    "The section is in three parts, with the SIM lookup below them. <b>Tracking and finishes</b> applies to "
+    "every tracker: <b>Enable GPS tracking</b>, <b>Simulate boats</b>, <b>Sound horn on auto-confirmed GPS "
+    "finish</b>, retention, the rounding radius and the gate reach. <b>Bought trackers (Traccar)</b> holds the "
+    "Traccar connection, the poll interval, the push ingest token and <b>Ask racing boats where they are</b>. "
+    "<b>The club's own trackers (tracker gateway)</b> holds the gateway settings. A club leaves blank any part "
+    "it has no trackers for.", styles["Body"]))
 story += (field_table([
     ("Enable GPS tracking", "Master on/off for the position poller."),
     ("Traccar base URL / API token", "The Traccar server and an API token. The token needs device-management "
@@ -1936,13 +1964,23 @@ story += (field_table([
      "app that knows a mark has a required side."),
     ("Simulate boats", "Runs a built-in simulator so the map, positions list and finishes can be previewed without "
      "any hardware."),
-    ("Show SIM status on the Trackers page", "Off by default. Turns on the SIM column and the top-up warnings "
-     "described under <i>What the SIM is doing</i> below. Needs a Hologram API key."),
-    ("Hologram API key", "From a Hologram user&#8217;s Settings &#8594; My account &#8594; API card. Hologram keys "
-     "cannot be scoped, so limit the key by limiting its owner: make a separate user with the <b>Editor</b> role "
-     "rather than using an owner or admin login. Editor reads SIM state, usage, plan pricing and the balance, and "
-     "cannot activate SIMs or change billing."),
-    ("Organisation ID", "Only needed when the key&#8217;s owner belongs to more than one Hologram organisation."),
+    ("Gateway address", "The club's own trackers: the tracker gateway's web address, from its operator. It "
+     "must start with https://, unless the gateway runs on this PC."),
+    ("Gateway feed token", "The token the gateway's operator issued to this club. With the address, it lets the "
+     "app read the trackers' positions, health and claims and send each race's course."),
+    ("Tracking cut-off for races with no time limit (hours)", "Default 36. How long after a race's last start "
+     "the club's own trackers stay at race rates when neither the race nor its series has a time limit. With "
+     "one, they stop an hour after it."),
+    ("Gateway push token", "Optional, and not needed with the feed. Only if the gateway also pushes positions "
+     "here; it must differ from the Traccar push ingest token."),
+    ("Look up Hologram SIMs / Look up Monogoto SIMs", "SIM connectivity (Hologram and Monogoto). Off by default. "
+     "Turns on the SIM column and the warnings described under <i>What the SIM is doing</i> below."),
+    ("Hologram API key / Organisation ID", "From a Hologram user&#8217;s Settings &#8594; My account &#8594; API "
+     "card. Keys cannot be made read-only, so use a separate user with the <b>Editor Limited</b> or <b>Editor</b> "
+     "role, not an owner or admin login. The organisation ID is only needed when the account belongs to more "
+     "than one."),
+    ("Monogoto username / password", "Monogoto has no API keys, so the app signs in as a user. Use a separate "
+     "user with the <b>Monitor user</b> profile, which can look but not change."),
 ]))
 story += note_box(
     "The status box below the fields reports whether push is actually arriving, because a token that does not "
@@ -2136,9 +2174,22 @@ story.append(Paragraph("What the SIM is doing", styles["H2"]))
 story.append(Paragraph(
     "A tracker that goes quiet tells you nothing about why. A flat battery, a boat behind a headland and a SIM "
     "the network has stopped all look identical from the app &mdash; but only the last will still be silent "
-    "tomorrow, and it is the only one no other part of the app can see. With a Hologram key configured, the "
-    "Trackers page carries a <b>SIM</b> column: a dot and one word, <b>OK</b>, <b>Check</b> or <b>Error</b>, and "
-    "a link to the detail.", styles["Body"]))
+    "tomorrow, and it is the only one no other part of the app can see. With a Hologram key or a Monogoto "
+    "login configured, the Trackers page carries a <b>SIM</b> column: a dot and one word, <b>OK</b>, "
+    "<b>Check</b> or <b>Error</b>, and a link to the detail.", styles["Body"]))
+story.append(Paragraph(
+    "<b>Two SIM providers.</b> The club's own trackers carry <b>Monogoto</b> SIMs, which can use satellite. A "
+    "Hologram SIM can be in one too, for inshore racing, but it cannot. Either provider's SIM may be in either "
+    "kind of tracker, so both are asked, and each tracker is matched to its SIM by its modem's <b>IMEI</b>; a "
+    "SIM moved to another tracker is followed by itself. A bought tracker's IMEI is its id. The club's own "
+    "tracker is known by a serial such as ISORA1, so type its IMEI (from its label, or the Monogoto console) "
+    "in the <b>modem IMEI</b> box under its label on the Trackers page; until then its SIM column says <i>no "
+    "IMEI</i>. For Monogoto the column shows the state (<b>Active</b>, <b>Suspended</b>, <b>Retired</b>), the "
+    "network, the radio, whether a data session is open and this month's data, and a suspended SIM is warned "
+    "about like a paused Hologram one. A club tracker on a Hologram SIM is marked <b>inshore only, no "
+    "satellite</b>: do not send it on a coastal or offshore race. Monogoto gives no balance or costs, so "
+    "<i>costs and balance</i> below is Hologram's alone. The rest of this section describes Hologram's "
+    "states.", styles["Body"]))
 story.append(bullets([
     "Read a healthy answer carefully. It says the <b>SIM</b> is fine &mdash; that nothing at the network end is "
     "stopping the tracker &mdash; and <b>not</b> that the tracker is alive. Only the bad answers mean anything.",
@@ -2232,6 +2283,65 @@ story.append(Paragraph(
     "all. It is corrected, with the old position kept in the mark’s history so races already scored still "
     "replay against the line they were sailed to. <b>A drifting line mark is worth re-measuring, not just "
     "tolerating</b>: the extension is for the drift between measurements, not a substitute for making one.",
+    styles["Body"]))
+
+story.append(Paragraph("The club's own trackers (tracker gateway)", styles["H2"]))
+story.append(Paragraph(
+    "The club's own trackers do not go through Traccar. With the <b>Gateway address</b> and <b>Gateway feed "
+    "token</b> set, the app calls the gateway for their positions, battery, mode and claims; the gateway never "
+    "calls the hut. A <i>Gateway feed:</i> line in Settings says whether it is working, and warns when this "
+    "PC's clock is more than a second from the gateway's: the hut's clock times the start and the tracker's "
+    "own times the finish. <b>To add one</b>, switch it on; once the gateway has heard from it, it appears on "
+    "the Trackers page under <b>Trackers heard through the gateway</b>. Pick the boat and choose <b>Add</b>. "
+    "A tracker already set up through Traccar is offered as <b>Move to gateway</b>, keeping its boat and "
+    "track. A tracker added late has its last seven days fetched from the gateway.", styles["Body"]))
+story.append(Paragraph(
+    "<b>The course is sent for you.</b> Nobody sets a course on a tracker by hand. From a day before the "
+    "first warning signal until the race is over, the app sends each start that has a gateway tracker in it: "
+    "the start time, the trackers, the start and finish lines, the marks in order with their rounding radius "
+    "and gate, and when to stop. It is worked out again every few seconds and sent when anything the "
+    "trackers act on changes, so a postponement, a new start time, a shortened course, a moved mark or a boat "
+    "entered all reach the trackers without anybody pressing anything. While AP is up with no time to come "
+    "down, or after a general recall, the start is sent as <i>not known</i> and the trackers wait at race "
+    "rates. Nothing is sent for a pursuit race or while the course is not set. Under <i>Position on the "
+    "water</i> the race sheet shows when the course was last sent and whether each boat's tracker holds it.",
+    styles["Body"]))
+story.append(Paragraph(
+    "<b>Changing the course after the start.</b> Moving a mark or shortening goes as above. Adding, removing "
+    "or reordering marks once boats have started is refused by the gateway, because each tracker's next mark "
+    "might then point at a different mark; the race page shows the refusal and a <b>Send the changed course "
+    "anyway</b> button, which asks first. <b>Changing the start after the start</b>: once boats have started, "
+    "the Course &amp; start tab warns that a new first warning time or start plan gives the trackers a new "
+    "course, so each starts again from the start line and forgets the marks it has rounded, and saving such a "
+    "change asks first.", styles["Body"]))
+story.append(Paragraph(
+    "<b>A finish claim becomes the finish</b>, in a race whose course was sent from here, with <b>GPS finish "
+    "detection</b> armed. <b>Auto-confirm</b> works as for the app's own GPS finishes: on, it is recorded at "
+    "once (source <i>tracker</i>); off, it waits for <b>Confirm</b> or <b>Dismiss</b>. The claim belongs to the "
+    "boat the tracker was aboard at the time of the claim. <b>A time the race officer pressed or typed is "
+    "kept</b>, with the claim shown beside it and the difference; a finish the app worked out from the track "
+    "is replaced. A boat already RET, DNF and the like keeps its status. Every finish is provisional until the "
+    "race officer confirms the results, and a reason for doubt does not hold a finish back: the finish is "
+    "marked <b>check</b> with the reasons listed for review, such as a mark the tracker took as passed without "
+    "seeing it rounded, the app's own working disagreeing by more than 3 s, or a hand time more than 3 s away. "
+    "The tracker is not the judge of whether the course was sailed; the race officer is.", styles["Body"]))
+story.append(Paragraph(
+    "<b>Released, and how long the trackers stay at race rates.</b> When the race is over (it has entries and "
+    "none is racing), abandoned, or past its cut-off, the app tells the gateway. Its trackers stay at race "
+    "rates for the gateway's between-races time (an hour unless its operator sets otherwise), so the next "
+    "race's course reaches them within seconds, then go back to standby by themselves; the race page says "
+    "until when. Each race's cut-off is an hour after its <b>time limit</b>, counted from its last start: set "
+    "on the Course &amp; start tab, or for a whole series on the series page (a race's own wins). With neither, "
+    "<b>Tracking cut-off for races with no time limit (hours)</b> applies, default 36. A tracker stops ten "
+    "minutes after its own finish anyway, so this matters only for a boat that never finishes. Set a time "
+    "limit for an offshore race, so its trackers are not dropped to standby at sea.", styles["Body"]))
+story.append(Paragraph(
+    "<b>Two races sharing trackers.</b> A tracker follows the latest course naming it, so a later race is not "
+    "sent while a boat carrying one of its trackers is still racing in an earlier race and that tracker has "
+    "not claimed its finish; the later race's page and Settings say it is waiting. A tracker that has claimed "
+    "its finish is free for the next race at once, before the finish is confirmed. Five minutes before its own "
+    "first warning, the later race takes its trackers whatever the earlier race's state, since a boat that "
+    "never started is often left racing. The earlier race's page then says which trackers were taken.",
     styles["Body"]))
 
 # ================================================================================================

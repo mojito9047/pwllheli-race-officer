@@ -416,6 +416,10 @@ story.append(Paragraph(
 story.append(figure("crop_startplan.png", "The default start plan: offsets are minutes after the first start, "
                                            "which is five minutes after the first warning signal."))
 story.append(Paragraph(
+    "<b>Time limit for its races (hours)</b>, under <b>Time limit</b>, is optional: hours after each race's "
+    "last start. A race's own time limit wins. It decides how long the club's own GPS trackers stay at race "
+    "rates, until an hour after it.", styles["Body"]))
+story.append(Paragraph(
     "Select <b>Create series</b> if you are adding one, or <b>Save series</b> if you came back to it through "
     "<b>Edit series details</b>. Either way the whole form is saved together.", styles["Body"]))
 
@@ -457,6 +461,10 @@ story.append(Paragraph(
     "from the live start-hut wind and a chosen boat polar, or use <b>Build manual course</b> to lay out a "
     "one-off course from individual marks. Once a manual course is active it replaces the course-number field "
     "until you clear it.", styles["Body"]))
+story.append(Paragraph(
+    "<b>Time limit (hours)</b> is counted from the last start. Leave it blank to use the series' time limit. "
+    "The club's own trackers stay at race rates until an hour after it, so set it for an offshore race.",
+    styles["Body"]))
 story.append(Paragraph(
     "<b>The start and finish lines come with the course.</b> A fixed course brings its own — the club line "
     "for every Pwllheli course — and the tab shows them. A made-up course chooses its lines in <b>Build manual "

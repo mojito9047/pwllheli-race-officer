@@ -83,8 +83,10 @@ DEFAULT_HARDWARE_CONFIG = {
     "gateway_api_url": os.environ.get("RO_GATEWAY_API_URL", "").strip(),
     "gateway_api_token": os.environ.get("RO_GATEWAY_API_TOKEN", "").strip(),
     # How long after a race's last start its trackers are kept at race rates,
-    # in hours: the end of the tracking window sent with the race's course
-    # (core.gatewaycourses). Long enough for a slow boat on a long course.
+    # in hours, for a race with no time limit of its own or of its series (one
+    # with a limit uses that and an hour more): the end of the tracking window
+    # sent with the race's course (core.gatewaycourses.tracking_hours). Long
+    # enough for a slow boat on a long course.
     "gateway_tracking_window_h": 36,
     # The optional model behind the on-the-water command page. With no key the
     # app falls back to its own grammar, which is a working state rather than a

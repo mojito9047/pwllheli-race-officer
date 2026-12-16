@@ -142,10 +142,11 @@ def trackers_identify():
 @app.route("/trackers/sim-refresh", methods=["POST"])
 @app.route("/admin/trackers/sim-refresh", methods=["POST"])
 def trackers_sim_refresh():
-    """Ask Hologram again now, rather than waiting for the cache to age out.
+    """Ask Hologram and Monogoto again now, rather than waiting for the cache
+    to age out.
 
     Wanted at one specific moment: somebody has just changed a SIM in the
-    Hologram dashboard and come here to see it. Blocking is right here — the
+    provider's dashboard and come here to see it. Blocking is right here — the
     person pressed a button and is waiting for the answer, which is the opposite
     of the page render this normally has to stay out of the way of.
     """

@@ -60,7 +60,7 @@ RACE_REF_SHAPE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 
 # When a race's course is with the gateway.
 PUBLISH_AHEAD_S = 24 * 3600          # from a day before its first warning
-TRACKING_WINDOW_DEFAULT_H = 36       # to this long after its last start, unless Settings says otherwise
+TRACKING_WINDOW_DEFAULT_H = 36       # to this long after its last start with no time limit, unless Settings says otherwise
 TIME_LIMIT_MARGIN_H = 1.0            # after a race's own time limit, before its trackers stop
 TIME_LIMIT_MAX_H = 168.0             # a week: more than any race this is for
 # A held course runs out 90 minutes after the last document that held it

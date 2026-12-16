@@ -94,7 +94,7 @@ def _serve(gw, race_id, numbering):
 
 @pytest.fixture()
 def gw(client):
-    """A gateway that takes courses (contract 1.2), set in Settings, with
+    """A gateway that takes courses (contract 1.3), set in Settings, with
     ISORA1 and ISORA2 gateway trackers here and the gateway already greeted."""
     fake = FakeGateway()
     fake.script("GET", "/club/v1/", (200, _real("root")))

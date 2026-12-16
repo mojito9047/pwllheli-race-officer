@@ -1,5 +1,46 @@
 # Change log
 
+## v1.023
+
+**The club's own trackers.** Besides bought trackers through Traccar, the app now works
+with the club's own trackers (the ISORA tracker) through a tracker gateway that several
+clubs can share. The trackers detect the start, each mark and the finish themselves, and
+**the tracker's finish claim becomes the finish**. Nothing changes for a club with no
+gateway set up.
+
+- **Trackers heard through the gateway** on the Trackers page adds one, as Traccar's
+  list does for bought trackers. Positions, battery, signal and charger state come
+  through the gateway's feed, and a tracker added late gets its last few days of history.
+- **Each race's course goes to its trackers by itself** from a day before the first
+  warning: postponement, a general recall, shortening, a mark moved, entries and tracker
+  moves all reach them without anybody pressing anything. The race page says what was
+  sent and which trackers hold it.
+- **A finish claim is recorded as the finish**, under the race's GPS finish settings,
+  and is provisional like every result. Anything that casts doubt on it (a mark not seen
+  rounded, a claim before the start, the course taken late, the app's own working from
+  the track disagreeing) is shown beside it for the race officer to review. A time the
+  race officer pressed or typed is kept, with the tracker's claim shown beside it.
+- **When a race ends its trackers stay at race rates for an hour**, so each sends the end
+  of its track and the next race's course reaches it within seconds; then they drop to
+  standby by themselves.
+- **Races sharing trackers:** a later race takes a boat's tracker once the tracker has
+  claimed its finish, or five minutes before its own warning signal.
+- **Changing the course after the start:** marks added, removed or reordered once boats
+  have started are sent only when the race officer presses **Send the changed course
+  anyway**. Changing the start time or start plan after the start warns, and asks first.
+- **A race's time limit.** Each race can have a time limit in hours after its last
+  start, on its Course & start tab, and a series can set one for its races. The club's
+  own trackers stay at race rates until an hour after it, so an offshore race keeps its
+  trackers to the end; with none, the club's cut-off in Settings applies (36 hours).
+- **Settings → GPS tracking** is in three parts: settings for every tracker, bought
+  trackers (Traccar), and the club's own trackers (tracker gateway).
+- **Monogoto SIMs** are shown on the Trackers page beside Hologram ones. A SIM from
+  either provider can be in either kind of tracker; each tracker is matched to its SIM by
+  its modem's IMEI, typed in under a club tracker's label. A club tracker on a Hologram
+  SIM is marked **inshore only, no satellite**.
+- A developer's copy of the hut's data now has every secret blanked in both settings
+  tables, and everything that reaches outside switched off.
+
 ## v1.022
 
 **Marks and lines are edited on a map, and each race is sailed on its own lines.** The

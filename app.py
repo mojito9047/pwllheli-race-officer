@@ -904,8 +904,9 @@ def _init_db_uncached() -> None:
         ensure_column(db, "races", "gps_finish_enabled", "INTEGER")
         ensure_column(db, "races", "gps_auto_confirm", "INTEGER")
         # A race's time limit in hours, and a series' default for its races:
-        # how long the club's own trackers stay at race rates after the last
-        # start (core.gatewaycourses.tracking_hours). NULL = none of its own.
+        # with an hour more, how long the club's own trackers stay at race rates
+        # after the last start (core.gatewaycourses.tracking_hours). NULL = none
+        # of its own.
         ensure_column(db, "races", "time_limit_h", "REAL")
         # Trackers: the device catalogue + a permanent tracker->boat assignment.
         db.execute(

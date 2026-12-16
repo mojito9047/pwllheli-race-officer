@@ -1,16 +1,17 @@
 """Run the dev box against a copy of the hut's data, without becoming a second hut.
 
 Copying `race_officer.db` across is the only way to try things on real races
-with real tracks and real video. But the settings table comes with it, and that
-table is how the app knows the club's Cloudflare keys, the camera password and
-the off-site backup passphrase. Started with those in place, a dev box is not a
+with real tracks and real video. But both settings tables (hardware_settings
+and app_settings) come with it, and they are how the app knows the club's
+Cloudflare keys, the camera password, the off-site backup passphrase and the
+tracker gateway's token. Started with those in place, a dev box is not a
 dev box: the backup scheduler writes to the club's real bucket, the publisher
 uploads to it, and the PTZ code can move the camera on the hut roof.
 
-So this swaps the databases in and immediately blanks the credentials and
-switches off everything that reaches out. What is left is a full copy of the
-racing -- boats, tracks, finishes, clips, results -- and an app that cannot
-touch anything belonging to the club.
+So this swaps the databases in and immediately blanks every setting whose name
+marks it as a secret, in both tables, and switches off everything that reaches
+out. What is left is a full copy of the racing -- boats, tracks, finishes,
+clips, results -- and an app that cannot touch anything belonging to the club.
 
     python scripts/use_hut_data.py --from C:\\path\\to\\hut-copy
     python scripts/use_hut_data.py --restore
@@ -157,7 +158,7 @@ def install(source: Path) -> None:
             print(f"copied in {name} ({live.stat().st_size // 1024} KB)")
     sanitise(DATA / "race_officer.db")
     print("\ncredentials blanked; recording, horns, audio, uploads, ingest, Traccar, Hologram,"
-          " the gateway and phone notifications switched off")
+          " Monogoto, the gateway and phone notifications switched off")
     print("run:  python scripts/use_hut_data.py --restore   to put your own data back")
 
 

@@ -21,8 +21,10 @@ It answers two questions and deliberately no more:
   something to read rather than assume — and a carrier that changes mid-race is
   the leading suspect for the degraded reporting spells.
 
-The join needs no new identifier: Hologram indexes devices by IMEI, which is
-exactly what the app already stores as a tracker's ``unique_id``.
+Hologram indexes devices by IMEI. For a bought tracker that is exactly what the
+app already stores as its ``unique_id``; the club's own trackers, known to the
+gateway by a serial, are matched by an IMEI typed in on the Trackers page.
+core.sims does that join, for this module and core.monogoto alike.
 
 Everything here fails soft. This is a second remote dependency on a page a race
 officer opens on race morning, so a slow or broken Hologram must cost the page
@@ -783,7 +785,9 @@ def paused_sims(status: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]
 
 
 def sim_warnings() -> List[Dict[str, Any]]:
-    """Blocked SIMs in trackers that are on a boat, for the dashboard.
+    """Blocked Hologram SIMs in trackers that are on a boat, matched by unique
+    id alone. The dashboard no longer reads this: it reads
+    core.sims.sim_warnings, which keeps the same rule for either provider.
 
     Deliberately the same rule as the low-battery card beside it: **only
     trackers assigned to a boat**. A spare in a drawer with a paused SIM is a

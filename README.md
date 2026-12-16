@@ -1,4 +1,4 @@
-# Pwllheli Race Officer v1.022
+# Pwllheli Race Officer v1.023
 
 A human-supervised race-management app for Pwllheli Sailing Club racing. It helps the race officer prepare races, recommend or build courses, manage entries, run configurable RRS 26-style start sequences, log horn events, record finish times, calculate IRC/YTC race results, score race series, publish competitor information pages and keep video evidence of starts and finishes.
 
@@ -28,8 +28,14 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 
 ## Recent releases
 
-### v1.022 update
+### v1.023 update
+- **The club's own trackers** through a shared tracker gateway: each race's course goes to them by itself,
+  and a tracker's finish claim becomes the finish, provisional, with any reasons for doubt shown for review.
+- **A race's time limit** (or its series') sets how long the trackers stay at race rates; after a race they
+  stay at race rates for an hour, ready for the next.
+- **Monogoto SIMs** beside Hologram ones on the Trackers page, each tracker matched to its SIM by IMEI.
 
+### v1.022 update
 - **Marks & lines**: marks and the start and finish lines edited on a map, and the line each camera and
   weather station is at. Fixed courses come with their lines; a made-up course chooses them in the builder.
 - **Every course runs from the centre of its start line to the centre of its finish line**, so a passage
@@ -38,7 +44,6 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
   reads "—" and nothing is worked out from it.
 
 ### v1.021 update
-
 - **The competitor pages work like an app on a phone**: add them to the home screen, tap a boat for its
   card, star favourite boats, and a layout that gets to the chart and the times sooner. The race page opens
   on the Chart, and Provisional results takes the place of Entries after the finish.
@@ -48,7 +53,6 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
   to 48 hours. The Windows guide covers setting up the hut PC to come back after a power cut. MIT licence.
 
 ### v1.020 update
-
 - **Restore an off-site backup straight from the bucket**, with a progress bar: one restore form, choose an
   off-site backup or a ZIP from this computer.
 - **Software versions on the dashboard**: the app, the relay and the render machine beside the latest
@@ -57,20 +61,11 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
   the old `runtime\logs` across once. One Windows install guide; 3D films without a Mapbox token.
 
 ### v1.019 update
-
 - **The club's name and logos are settings** (Settings → Club name and branding), for running the app at
   another club; Pwllheli's are the defaults. See `docs/CLUB_CUSTOMISATION.md`.
 - **3D films**: the club's name on the cards, IRC and YTC on the closing card whatever the rating rule, and
   land out to the horizon.
 - **Cloud storage (Cloudflare R2)** has its own Settings section; a club with no fixed courses can open a race.
-
-### v1.018 update
-
-- **The start line comes from `start_finish.json`**: its mark and shore point are no longer Pwllheli's in the
-  code, so courses and charts work with another club's files.
-- **3D replay land is built from every elevation tile the race area touches**, and a film never carries another
-  club's logos.
-- **The relay keeps its access log for weeks**: the automatic update checks are no longer logged.
 
 ## Main features
 
@@ -93,7 +88,7 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 
 **On the water**
 
-- **GPS tracking** of the fleet from Teltonika ATC700 and Queclink GL521MG trackers via a Traccar relay — the boats on the course chart, a *Position on the water* list, and finish-line crossings detected to propose or auto-confirm finishes. A phone running Traccar Client works as a tracker too. See [`docs/TRACKING.md`](docs/TRACKING.md).
+- **GPS tracking** of the fleet from Teltonika ATC700 and Queclink GL521MG trackers via a Traccar relay — the boats on the course chart, a *Position on the water* list, and finish-line crossings detected to propose or auto-confirm finishes. A phone running Traccar Client works as a tracker too. The **club's own trackers** (the ISORA tracker) report through a tracker gateway several clubs can share: each race's course goes to them by itself and a tracker's finish claim becomes the finish, with any reasons for doubt shown for review. SIM state from **Hologram** and **Monogoto** is shown beside each tracker. See [`docs/TRACKING.md`](docs/TRACKING.md).
 - Records **start and finish video** from a USB camera or RTSP stream with FFmpeg, publishes branded web copies to Cloudflare R2, and can draw the real start line on them.
 - **Re-measures a mark that has drifted** — marks can be edited, or set from a phone taken out in a RIB. It matters because everything measured from a mark is measured from the position on file: distance to go, the leg bearings, the chart, and in the end whether a boat is seen to round it. Each race keeps the mark positions it was sailed with, so a correction today does not redraw races already run.
 - Reads the start-hut **weather station** for live wind and a wind history plot.

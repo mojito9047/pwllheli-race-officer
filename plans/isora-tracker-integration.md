@@ -976,3 +976,12 @@ Monogoto itself (it needs a user and password the owner has to provide); the
 v1 list's field names are taken from the connector's answers and read
 tolerantly, as Monogoto documents only some of them. Open: whether the club's
 Race Officer may sign in to the CapeNet Monogoto account.
+
+### 16 December 2026, late night: released as v1.023
+
+Everything above, from phase 1 to the Monogoto SIMs, went into release v1.023
+(guides, the four PDFs and the code comments brought up to date; full suite
+4,541 passed, 1 skipped). Nothing changes at the hut until it is upgraded and
+the gateway's address and token are set in its Settings; before the hut reads
+the home gateway, `club-release pwllheli` must be run on the gateway (the hut
+copy on the development PC holds the club now).

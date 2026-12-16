@@ -95,7 +95,9 @@
              added for any other tracker, or for a club with no gateway. #}
           {% set fh = feed_health.get(tk.unique_id) %}
           <td class="small tracker-status" data-uid="{{ tk.unique_id }}"><span class="rag-dot rag-{{ r.rag if r else 'none' }}"></span> <span class="rag-text">{{ r.text if r else 'never' }}</span>{% if fh and fh.summary %}<br><span class="muted tracker-feed-summary">{{ fh.summary }}</span>{% endif %}</td>
-          {# From the last stored fix, like the column beside it. A dash means the
+          {# From the last stored fix, like the column beside it, or for a gateway
+             tracker from what it last told its gateway when that is newer
+             (core.gatewayfeed.tracker_report). A dash means the
              tracker does not report a battery, which is not the same as a flat one;
              a level marked "last seen" came off a fix too old to still be current. #}
           <td class="small tracker-battery" data-uid="{{ tk.unique_id }}" title="{{ r.battery_title if r else 'This tracker has not reported a battery level' }}"><span class="rag-dot rag-{{ r.battery_rag if r else 'none' }}"></span> <span class="battery-text">{{ r.battery_text if r else '—' }}</span><span class="battery-stale muted">{% if r and r.battery_stale %} last seen{% endif %}</span></td>
@@ -515,7 +517,7 @@
       if (window.RaceCourseMap && window.RaceCourseMap.updateBoats) {
         window.RaceCourseMap.updateBoats(document, data.markers || [], {fit: true});
       }
-      // A tracker switched on mid-session shows up in Traccar before this page
+      // A tracker switched on mid-session shows up in Traccar (or is pushed by the gateway) before this page
       // knows about it; say so rather than leaving the list quietly stale.
       const changed = document.getElementById('availableChanged');
       if (changed && typeof data.available === 'number') {
@@ -523,7 +525,7 @@
         if (data.available !== shown) {
           changed.hidden = false;
           changed.textContent = data.available
-            ? data.available + ' device(s) now seen by Traccar — reload the page to add them.'
+            ? data.available + ' new tracker(s) seen — reload the page to add them.'
             : 'The list of unclaimed devices has changed — reload the page.';
         }
       }
@@ -698,7 +700,7 @@
 
 {% if sim_lookup_enabled %}
 // The SIM detail popout. Everything it shows is already on the page as data
-// attributes, so opening it costs no request — and a Hologram that is slow
+// attributes, so opening it costs no request — and a SIM provider that is slow
 // cannot make the button feel broken.
 (function () {
   const open = document.getElementById('simCostsOpen');
@@ -731,7 +733,7 @@
       const d = b.dataset;
       uidEl.textContent = d.uid;
 
-      // Label/value pairs. Anything Hologram did not give us is left out
+      // Label/value pairs. Anything the provider did not give us is left out
       // rather than shown empty.
       rowsEl.innerHTML = '';
       [['Provider', d.provider], ['SIM status', d.state],
@@ -750,7 +752,7 @@
       document.getElementById('simProviderName').textContent = provider;
       if (d.console) { document.getElementById('simConsole').href = d.console; }
 
-      // Data and cost. Bytes come from Hologram; the money is worked out here
+      // Data and cost. Bytes come from the SIM's provider; the money is worked out here
       // from the plan's per-MB rate. A megabyte is a million bytes, which is
       // how Hologram itself counts.
       const bodyEl = document.getElementById('simUsage');

@@ -13,8 +13,8 @@ boats and marks over winter.
   whenever a newer backup appears in HutData/.
 * Cleaned on unpacking: every setting whose name says it is a secret is blanked
   (tokens, keys, passwords), and the horn, the horn input, the camera, video,
-  public uploads, the off-site backup, phone notifications, Traccar, Hologram
-  and the hut-power serial ports are switched off. The phone-notification
+  public uploads, the off-site backup, phone notifications, Traccar, Hologram,
+  Monogoto and the hut-power serial ports are switched off. The phone-notification
   store, which holds real members' phones, is not copied at all.
 * Its login accounts are the hut's own.
 * The gateway it reads is set in runtime/hut_copy/gateway.json, if that file
