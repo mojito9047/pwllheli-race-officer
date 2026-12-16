@@ -8,6 +8,7 @@ Endpoint names + the ``/x`` + ``/admin/x`` decorators follow the package pattern
 import time
 
 from routes import app_module
+from core import sims as simlookup
 
 _app = app_module()
 app = _app.app
@@ -36,6 +37,7 @@ hologram_active = _app.hologram_active
 hologram_invalidate = _app.hologram_invalidate
 hologram_paused_sims = _app.hologram_paused_sims
 hologram_sim_status = _app.hologram_sim_status
+set_tracker_imei = _app.set_tracker_imei
 list_trackers = _app.list_trackers
 redirect = _app.redirect
 remove_tracker = _app.remove_tracker
@@ -70,10 +72,12 @@ def trackers_page():
     # What each device actually speaks, so an unknown type can be catalogued against the
     # protocol it was seen using rather than against every device sharing its type code.
     protocols = tracker_protocols()
-    # What the SIM in each tracker is doing. One call for the whole fleet, cached,
-    # and empty rather than an error when Hologram is off or unreachable — this is
-    # a page opened on race morning and it must not wait on a third party.
-    sims = hologram_sim_status([t["unique_id"] for t in registered])
+    # What the SIM in each tracker is doing, from Hologram or Monogoto, matched
+    # by the tracker's IMEI (core.sims). One call per provider for the whole
+    # fleet, cached, and empty rather than an error when a provider is off or
+    # unreachable — this is a page opened on race morning and it must not wait
+    # on a third party.
+    sims = simlookup.sim_status(registered)
     # A gateway tracker's battery and "last heard" come from what it told the
     # gateway about itself, where the gateway's feed is set up: a position in
     # the feed carries no battery, and a tracker on its charger ashore reports
@@ -87,10 +91,14 @@ def trackers_page():
         "trackers.html",
         sim_status=sims["sims"],
         sim_error=sims["error"],
-        sim_paused=hologram_paused_sims(sims),
+        sim_paused=simlookup.blocked(sims),
         sim_age_s=sims["age_s"],
         sim_account=hologram_account() if hologram_active() else {},
-        sim_lookup_enabled=hologram_active(),
+        sim_lookup_enabled=simlookup.lookup_enabled(),
+        hologram_on=hologram_active(),
+        tracker_imeis={t["unique_id"]: simlookup.tracker_imei(t) for t in registered},
+        inshore_only={t["unique_id"] for t in registered
+                      if simlookup.inshore_only(t, sims["sims"].get(t["unique_id"]))},
         trackers=registered,
         tracker_models=models,
         tracker_protocols=protocols,
@@ -141,8 +149,8 @@ def trackers_sim_refresh():
     person pressed a button and is waiting for the answer, which is the opposite
     of the page render this normally has to stay out of the way of.
     """
-    hologram_invalidate()
-    hologram_sim_status(blocking=True)
+    simlookup.invalidate_cache()
+    simlookup.sim_status(list_trackers(), blocking=True)
     return redirect(url_for("trackers_page"))
 
 
@@ -220,6 +228,13 @@ def trackers_save():
     # something the operator did not do is worse than no message.
     for uid, label, boat_id in [r for r in rows if not r[2]]:
         upsert_tracker(uid, label=label, boat_id=None)
+    # The modem's IMEI, on the club's own trackers' rows only (a bought
+    # tracker's unique id is its IMEI), so their SIMs can be found.
+    for uid, _label, _boat in rows:
+        if f"imei_{uid}" in request.form:
+            ok, why = set_tracker_imei(uid, request.form.get(f"imei_{uid}", ""))
+            if not ok:
+                flash(why, "error")
     # Collected per boat rather than as one flat list. Setting two trackers to
     # the same boat in one save makes the second displace the first, so a flat
     # list would name a tracker that ended up holding the boat after all --

@@ -532,6 +532,7 @@ from core.track import (
     unregistered_gateway_trackers,
     unregistered_traccar_devices,
     upsert_tracker,
+    set_tracker_imei,
 )
 # What the club's own trackers say about themselves and what they have claimed,
 # asked of their gateway. The worker idles for a club with no gateway set.
@@ -948,6 +949,10 @@ def _init_db_uncached() -> None:
         # v1.023, so that is what an existing row gets) or pushed by the club's own
         # tracker gateway. core.track holds the gateway's token to the second kind.
         ensure_column(db, "trackers", "source", "TEXT NOT NULL DEFAULT 'traccar'")
+        # The modem's IMEI, for a tracker whose unique id is not one (the club's
+        # own, known to the gateway as ISORA1 and the like): how its SIM is found
+        # at Hologram or Monogoto (core.sims).
+        ensure_column(db, "trackers", "imei", "TEXT")
         # Trackers the gateway has pushed that are not enrolled. Their fixes are not
         # stored; this is what the Trackers page offers them from.
         db.execute(
@@ -4028,6 +4033,9 @@ def read_settings_form() -> Tuple[Dict[str, Any], Dict[str, Any]]:
         "hologram_enabled": request.form.get("hologram_enabled") == "1",
         "hologram_api_key": request.form.get("hologram_api_key", ""),
         "hologram_org_id": request.form.get("hologram_org_id", ""),
+        "monogoto_enabled": request.form.get("monogoto_enabled") == "1",
+        "monogoto_username": request.form.get("monogoto_username", ""),
+        "monogoto_password": request.form.get("monogoto_password", ""),
         "assistant_api_key": request.form.get("assistant_api_key", ""),
         "assistant_model": request.form.get("assistant_model", ""),
         "assistant_base_url": request.form.get("assistant_base_url", ""),

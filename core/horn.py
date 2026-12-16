@@ -110,6 +110,11 @@ DEFAULT_HARDWARE_CONFIG = {
     "hologram_enabled": os.environ.get("RO_HOLOGRAM_ENABLED", "0").strip().lower() in ("1", "true", "yes", "on"),
     "hologram_api_key": os.environ.get("RO_HOLOGRAM_API_KEY", "").strip(),
     "hologram_org_id": os.environ.get("RO_HOLOGRAM_ORG_ID", "").strip(),
+    # The second SIM provider (read by core.monogoto): the club's own trackers'
+    # satellite-capable SIMs. Monogoto has no API keys, so a user and password.
+    "monogoto_enabled": os.environ.get("RO_MONOGOTO_ENABLED", "0").strip().lower() in ("1", "true", "yes", "on"),
+    "monogoto_username": os.environ.get("RO_MONOGOTO_USERNAME", "").strip(),
+    "monogoto_password": os.environ.get("RO_MONOGOTO_PASSWORD", ""),
 }
 
 # Simple per-process state for detecting rising edges on the external/manual horn input.
@@ -256,6 +261,9 @@ def save_hardware_config(settings: Dict[str, Any]) -> str:
         "hologram_enabled": bool_to_text(text_to_bool(settings.get("hologram_enabled"), False)),
         "hologram_api_key": str(settings.get("hologram_api_key", "") or "").strip(),
         "hologram_org_id": str(settings.get("hologram_org_id", "") or "").strip(),
+        "monogoto_enabled": bool_to_text(text_to_bool(settings.get("monogoto_enabled"), False)),
+        "monogoto_username": str(settings.get("monogoto_username", "") or "").strip(),
+        "monogoto_password": str(settings.get("monogoto_password", "") or ""),
     }
     if values["horn_input_line"] == "CD":
         values["horn_input_line"] = "DCD"
@@ -331,6 +339,9 @@ def hardware_config() -> Dict[str, Any]:
         cfg["hologram_enabled"] = text_to_bool(overrides.get("hologram_enabled"), bool(cfg["hologram_enabled"]))
         cfg["hologram_api_key"] = str(overrides.get("hologram_api_key", cfg["hologram_api_key"]) or "").strip()
         cfg["hologram_org_id"] = str(overrides.get("hologram_org_id", cfg["hologram_org_id"]) or "").strip()
+        cfg["monogoto_enabled"] = text_to_bool(overrides.get("monogoto_enabled"), bool(cfg["monogoto_enabled"]))
+        cfg["monogoto_username"] = str(overrides.get("monogoto_username", cfg["monogoto_username"]) or "").strip()
+        cfg["monogoto_password"] = str(overrides.get("monogoto_password", cfg["monogoto_password"]) or "")
         # Saved values have to be read back here as well as written above, or the
         # setting saves, reports itself as changed, and has no effect -- which is
         # what happened: a key typed into Settings left the page still answering

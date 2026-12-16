@@ -179,11 +179,11 @@
       <li>
         <span class="rag-dot rag-red"></span>
         <strong>{{ s.state_text }}</strong>
-        {{ s.boat_name or s.label }}<span class="muted"> · {{ s.label }}</span>
+        {{ s.boat_name or s.label }}<span class="muted"> · {{ s.label }}{% if s.provider_name %} · {{ s.provider_name }}{% endif %}</span>
       </li>
       {% endfor %}
     </ul>
-    <p class="small muted">These trackers cannot report until the SIM is resumed at Hologram.</p>
+    <p class="small muted">These trackers cannot report until the SIM is resumed at its provider.</p>
     <a class="button small secondary" href="{{ url_for('trackers_page') }}">Trackers</a>
   </article>
   {% endif %}

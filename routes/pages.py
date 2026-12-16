@@ -12,6 +12,7 @@ from core import replay3d
 from core import versions
 from core import track
 from routes import app_module
+from core import sims as simlookup
 
 _app = app_module()
 app = _app.app
@@ -99,7 +100,7 @@ def index():
         # Same rule as the batteries beside it: only trackers on a boat. A SIM
         # the network has stopped is the one cause of a silent tracker that
         # never comes back on its own, so it belongs next to them.
-        sim_warnings=hologram_sim_warnings(),
+        sim_warnings=simlookup.sim_warnings(),          # Hologram or Monogoto
         # Running the account dry stops every tracker at once, and unlike a flat
         # battery there is no sign of it coming.
         balance_warning=hologram_balance_warning(),

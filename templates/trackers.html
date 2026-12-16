@@ -26,10 +26,10 @@
   {% if sim_paused %}
   <div class="status-box warn">
     <strong>{{ sim_paused|length }} SIM{{ 's' if sim_paused|length != 1 else '' }} cannot carry data.</strong>
-    These trackers will stay silent until the SIM is resumed at Hologram — a flat battery looks identical from here.
+    These trackers will stay silent until the SIM is resumed at its provider — a flat battery looks identical from here.
     <ul class="small">
       {% for s in sim_paused %}
-      <li><code>{{ s.imei }}</code> — {{ s.state_text }}</li>
+      <li><code>{{ s.unique_id }}</code> — {{ s.state_text }} at {{ s.provider_name }}</li>
       {% endfor %}
     </ul>
   </div>
@@ -45,7 +45,8 @@
     {%- elif sim_age_s < 120 %} 1 min ago
     {%- else %} {{ (sim_age_s / 60)|int }} min ago{% endif %}
     <button type="submit" form="simRefresh" class="link small">check again</button>
-    · <button type="button" class="link small" id="simCostsOpen">costs and balance</button>.
+    {%- if hologram_on %}
+    · <button type="button" class="link small" id="simCostsOpen">costs and balance</button>{% endif %}.
     {% endif %}</p>
   {% if sim_lookup_enabled %}
   <form method="post" action="{{ url_for('trackers_sim_refresh') }}" id="simRefresh">
@@ -76,7 +77,13 @@
               {% endif %}
             {% endif %}
           </td>
-          <td><input type="text" name="label_{{ tk.unique_id }}" value="{{ tk.label or '' }}" placeholder="e.g. Tracker A"></td>
+          <td><input type="text" name="label_{{ tk.unique_id }}" value="{{ tk.label or '' }}" placeholder="e.g. Tracker A">
+            {# The club's own tracker is known by a serial, not its modem's IMEI,
+               so the IMEI is typed here for its SIM to be found (core.sims). #}
+            {% if tk.source == 'gateway' %}
+            <input type="text" name="imei_{{ tk.unique_id }}" value="{{ tk.imei or '' }}" placeholder="modem IMEI"
+                   inputmode="numeric" maxlength="15" class="small-top" title="The modem's 15-digit IMEI, to find its SIM">
+            {% endif %}</td>
           <td>
             <select name="boat_{{ tk.unique_id }}">
               <option value="">— unassigned —</option>
@@ -100,11 +107,19 @@
           {% set sim = sim_status.get(tk.unique_id) %}
           <td class="small nowrap">
             {% if not sim %}
-              <span class="rag-dot rag-none" title="Hologram does not list a device with this IMEI"></span> <span class="muted">—</span>
+              {% if tracker_imeis.get(tk.unique_id) %}
+              <span class="rag-dot rag-none" title="No SIM provider lists a device with IMEI {{ tracker_imeis.get(tk.unique_id) }}"></span> <span class="muted">—</span>
+              {% else %}
+              <span class="rag-dot rag-none" title="Type the modem's IMEI under the label to find its SIM"></span> <span class="muted">no IMEI</span>
+              {% endif %}
             {% else %}
               <span class="rag-dot rag-{{ sim.rag }}"></span>
               <button type="button" class="link small sim-open"
                       data-uid="{{ tk.unique_id }}"
+                      data-provider="{{ sim.provider_name }}"
+                      data-console="{{ sim.console_url }}"
+                      data-connected="{{ '' if sim.connected is none else ('yes' if sim.connected else 'no') }}"
+                      data-satellite="{{ 'yes' if sim.satellite else 'no' }}"
                       data-state="{{ sim.status_text or sim.state_text }}"
                       data-health="{{ sim.health }}"
                       data-network="{{ sim.network }}"
@@ -122,6 +137,8 @@
                         {'label': w.label, 'bytes': w.bytes, 'cost': w.cost,
                          'range': date_display(w.start) ~ ' to ' ~ date_display(w.end)}) %}{% endfor %}
                       data-weeks='{{ wk|tojson }}'>{{ sim.label }}</button>
+              <span class="muted small">{{ sim.provider_name }}</span>
+              {% if tk.unique_id in inshore_only %}<br><span class="pill warn-pill" title="A {{ sim.provider_name }} SIM cannot use satellite: fine for inshore racing, not out of phone signal">inshore only, no satellite</span>{% endif %}
             {% endif %}
           </td>
           {% endif %}
@@ -366,8 +383,8 @@
       <tfoot id="simTotals"></tfoot>
     </table>
     <p class="muted small" id="simRate"></p>
-    <p class="small"><a href="{{ (sim_account or {}).get('dashboard_url') or 'https://dashboard.hologram.io/' }}"
-      target="_blank" rel="noopener">Open the Hologram dashboard</a> — search it by ICCID.</p>
+    <p class="small"><a id="simConsole" href="{{ (sim_account or {}).get('dashboard_url') or 'https://dashboard.hologram.io/' }}"
+      target="_blank" rel="noopener">Open the <span id="simProviderName">Hologram</span> dashboard</a> — search it by ICCID.</p>
   </dialog>
 
   <dialog id="simCostsDialog">
@@ -702,11 +719,11 @@
   const MEANING = {
     ok: 'The network is not stopping this tracker.',
     paused: 'This SIM cannot carry data, so the tracker will stay silent however '
-          + 'healthy it is. Resume it in the Hologram dashboard. "Paused by system" '
-          + 'means it hit a usage limit or a low balance.',
-    inactive: 'This SIM has not been activated, so the tracker cannot report at all.',
-    unknown: 'Hologram reported a state this app has not been taught. Treat it as '
-           + 'unproven rather than healthy, and check the Hologram dashboard.'
+          + 'healthy it is. Resume it in the PROVIDER dashboard. At Hologram, "Paused by '
+          + 'system" means it hit a usage limit or a low balance.',
+    inactive: 'This SIM has not been activated, or has been retired, so the tracker cannot report at all.',
+    unknown: 'PROVIDER reported a state this app has not been taught. Treat it as '
+           + 'unproven rather than healthy, and check the PROVIDER dashboard.'
   };
 
   document.querySelectorAll('.sim-open').forEach(function (b) {
@@ -717,15 +734,21 @@
       // Label/value pairs. Anything Hologram did not give us is left out
       // rather than shown empty.
       rowsEl.innerHTML = '';
-      [['SIM status', d.state], ['Network', d.network], ['Country', d.country],
-       ['Radio', d.rat], ['ICCID', d.iccid], ['Last session', d.session],
+      [['Provider', d.provider], ['SIM status', d.state],
+       ['Data session', d.connected === 'yes' ? 'open now' : (d.connected === 'no' ? 'none open' : '')],
+       ['Satellite', d.provider ? (d.satellite === 'yes' ? 'can use satellite' : 'phone networks only') : ''],
+       ['Network', d.network], ['Country', d.country],
+       ['Radio', d.rat], ['ICCID', d.iccid], ['Last data', d.session],
        ['Hardware', d.hardware]
       ].filter(function (r) { return r[1]; }).forEach(function (r) {
         const dt = document.createElement('dt'); dt.textContent = r[0];
         const dd = document.createElement('dd'); dd.textContent = r[1];
         rowsEl.appendChild(dt); rowsEl.appendChild(dd);
       });
-      meaningEl.textContent = MEANING[d.health] || MEANING.unknown;
+      const provider = d.provider || 'Hologram';
+      meaningEl.textContent = (MEANING[d.health] || MEANING.unknown).split('PROVIDER').join(provider);
+      document.getElementById('simProviderName').textContent = provider;
+      if (d.console) { document.getElementById('simConsole').href = d.console; }
 
       // Data and cost. Bytes come from Hologram; the money is worked out here
       // from the plan's per-MB rate. A megabyte is a million bytes, which is
@@ -757,7 +780,7 @@
       });
       if (d.period !== '') {
         const bytes = parseInt(d.period, 10);
-        line(footEl, 'This billing period', mb(bytes),
+        line(footEl, provider === 'Hologram' ? 'This billing period' : 'This month', mb(bytes),
              rate === null ? null : money(bytes / 1000000 * rate));
       }
       if (fee !== null) { line(footEl, 'Monthly fee', null, money(fee)); }
@@ -768,7 +791,7 @@
       if (rate !== null) { bits.push(money(rate) + '/MB'); }
       if (fee !== null) { bits.push(money(fee) + '/month'); }
       rateEl.textContent = bits.length
-        ? bits.join(' · ') + '. Costed from the plan rate, not a Hologram invoice.'
+        ? bits.join(' · ') + (rate !== null ? '. Costed from the plan rate, not a Hologram invoice.' : '.')
         : 'No rate returned for this plan, so data only.';
 
       dlg.showModal();

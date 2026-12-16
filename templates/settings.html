@@ -559,13 +559,17 @@
   </section>
 
   <section class="settings-subsection">
-    <h4>SIM connectivity for bought trackers (Hologram)</h4>
+    <h4>SIM connectivity (Hologram and Monogoto)</h4>
+    <p class="muted small">Adds each tracker's SIM state and current network to the Trackers page, and warns
+      when a SIM has been paused or suspended. A SIM from either provider can be in either kind of tracker;
+      each tracker is matched to its SIM by its modem's IMEI (for the club's own trackers, typed in on the
+      Trackers page). A Hologram SIM cannot use satellite, so one in the club's own tracker is for inshore
+      racing. See <a href="{{ url_for('documentation_markdown', slug='tracking') }}">Yacht tracking</a>.</p>
+    <h5>Hologram</h5>
     <label class="checkbox-inline">
       <input form="settingsSaveForm" type="checkbox" name="hologram_enabled" value="1" {% if config.hologram_enabled %}checked{% endif %}>
-      Show SIM status on the Trackers page
+      Look up Hologram SIMs
     </label>
-    <p class="muted small">Adds each tracker's SIM state and current network, and warns when a SIM
-      has been paused. See <a href="{{ url_for('documentation_markdown', slug='tracking') }}">Yacht tracking</a>.</p>
     <div class="two-col">
       <label>Hologram API key
         <input form="settingsSaveForm" type="password" name="hologram_api_key" value="{{ config.hologram_api_key }}" placeholder="API key" autocomplete="off">
@@ -576,6 +580,21 @@
       <label>Organisation ID
         <input form="settingsSaveForm" type="text" name="hologram_org_id" value="{{ config.hologram_org_id }}" placeholder="Optional">
         <span class="small muted">Only needed if the account belongs to more than one organisation.</span>
+      </label>
+    </div>
+    <h5>Monogoto</h5>
+    <label class="checkbox-inline">
+      <input form="settingsSaveForm" type="checkbox" name="monogoto_enabled" value="1" {% if config.monogoto_enabled %}checked{% endif %}>
+      Look up Monogoto SIMs
+    </label>
+    <div class="two-col">
+      <label>Monogoto username
+        <input form="settingsSaveForm" type="text" name="monogoto_username" value="{{ config.monogoto_username }}" placeholder="email" autocomplete="off">
+        <span class="small muted">Monogoto has no API keys, so the app signs in as a user. Use a separate user
+          with the <strong>Monitor user</strong> profile (it can look, not change), not an admin login.</span>
+      </label>
+      <label>Monogoto password
+        <input form="settingsSaveForm" type="password" name="monogoto_password" value="{{ config.monogoto_password }}" placeholder="password" autocomplete="off">
       </label>
     </div>
   </section>

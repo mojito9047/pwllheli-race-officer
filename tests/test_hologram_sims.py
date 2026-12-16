@@ -34,7 +34,7 @@ _orig_weeks = hologram._weeks_back
 # The warning box's own wording. Matched exactly because the popout's help
 # text says something deliberately similar, and a loose match would pass on the
 # static script rather than on a SIM actually being paused.
-WARNING = "stay silent until the SIM is resumed at Hologram"
+WARNING = "stay silent until the SIM is resumed at its provider"
 
 GL = "864864070498856"
 ATC = "862129082306832"

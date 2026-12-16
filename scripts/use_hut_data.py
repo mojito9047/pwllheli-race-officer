@@ -52,6 +52,7 @@ SETTINGS_TABLES = ("hardware_settings", "app_settings")
 SWITCHED_OFF = {
     "hardware_settings": {
         "traccar_base_url": "", "track_race_poll_enabled": "0", "hologram_enabled": "0",
+        "monogoto_enabled": "0",
         "horn_active": "0", "horn_input_enabled": "0", "serial_port": "",
         "vedirect_phoenix_port": "", "vedirect_smartshunt_port": "", "vedirect_smartsolar_port": "",
         "gateway_api_url": "",

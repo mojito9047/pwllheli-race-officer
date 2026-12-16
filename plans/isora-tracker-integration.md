@@ -950,3 +950,29 @@ officer has not confirmed the finish. Three tests in `TestTheLaterRaceDoesNotWai
   the Course & start tab warns that a new start time or plan sends the trackers
   back to the start line, and saving such a change asks first. The confirm is
   page script, tested for its presence, not run in a browser.
+
+**Decided by the owner, 16 December 2026:** slice 4 (commands from Race
+Officer: status, restart, back to automatic) is skipped for now. Commands to a
+tracker stay on the gateway's own web page.
+
+### 16 December 2026, night: Monogoto SIMs on the Trackers page
+
+The owner asked for the club's own trackers' Monogoto SIMs to be shown as the
+Hologram ones are, with either provider's SIM possible in either kind of
+tracker (a Hologram SIM in an ISORA tracker cannot use Skylo but is fine
+inshore). Built (`core/monogoto.py`, `core/sims.py`): both providers asked,
+each tracker matched by its modem IMEI (typed in for gateway trackers, since
+the gateway withholds it; a bought tracker's id is its IMEI); one SIM column
+naming the provider; a suspended SIM warned like a paused one, on the page and
+the dashboard; "inshore only, no satellite" on a gateway tracker with a
+Hologram SIM. Settings has a Monogoto username and password (Monogoto has no
+API keys); a Monitor user is advised. `tests/test_monogoto_sims.py`.
+
+Seen through the Monogoto connector (read-only), the account's five SIMs, two in
+use: ISORA2's SIM ends 1129 with modem IMEI 355025937454229 (it reconnected
+five seconds after the tracker chat's reset at 20:11:35), ISORA1's ends 1131
+with IMEI 355025937423547. **Not proved:** the app has not yet signed in to
+Monogoto itself (it needs a user and password the owner has to provide); the
+v1 list's field names are taken from the connector's answers and read
+tolerantly, as Monogoto documents only some of them. Open: whether the club's
+Race Officer may sign in to the CapeNet Monogoto account.

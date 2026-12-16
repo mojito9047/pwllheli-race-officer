@@ -575,6 +575,23 @@ gains a **SIM** column and, when it matters, a warning above the table naming ev
 SIM cannot carry data. A SIM **paused by system** has hit a usage limit or a low balance; it will
 not come back on its own. Worth knowing before you go looking for the boat.
 
+**Two SIM providers.** The club's own trackers carry **Monogoto** SIMs, which can use
+satellite; a Hologram SIM can be in one too, for inshore racing, but it cannot. Either
+provider's SIM may be in either kind of tracker, so with a Monogoto username and password
+in the same Settings section both are asked, and each tracker is matched to its SIM by its
+modem's **IMEI**: both providers record the IMEI of the device each SIM was last in, so a SIM
+moved to another tracker is followed by itself. A bought tracker's IMEI is its unique id. The
+club's own tracker is known by a serial such as ISORA1, and the gateway does not pass its IMEI
+on, so type it in the **modem IMEI** box under its label on the Trackers page (it is on the
+tracker's label, or in the Monogoto console against its SIM); until then its SIM column says
+*no IMEI*. The column names the provider; for Monogoto it shows the state (**Active**,
+**Suspended**, **Retired**), the network, the radio (LTE-M shows as CAT-M), whether a data
+session is open and this month's data. A suspended SIM gets the same warning as a paused
+Hologram one. The club's own tracker on a Hologram SIM is marked **inshore only, no
+satellite**: do not send it on a coastal or offshore race. Use a Monogoto user with the
+**Monitor user** profile, which can look but not change. Monogoto's API gives no balance and
+no costs, so the costs and balance popout is Hologram's alone.
+
 The popout names the state the way Hologram's own dashboard does — **Connected** when a data
 session is open at that moment, **Ready** when the SIM is live but idle — so the two pages can be
 compared without translating. Both are healthy. The club's Queclinks hold a long-lived connection

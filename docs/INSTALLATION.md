@@ -139,6 +139,8 @@ GPS tracking is normally configured in **Settings → GPS tracking**, but these 
 - `RO_HOLOGRAM_ENABLED` — set to `1` to show each tracker's SIM state and network on the Trackers page (default off).
 - `RO_HOLOGRAM_API_KEY` — Hologram REST API key. Hologram keys cannot be scoped, so limit the key by limiting its owner: make a separate Hologram user with the **Editor** role rather than using an owner or admin login. Editor is confirmed sufficient — it reads SIM state, usage, plan pricing and the account balance.
 - `RO_HOLOGRAM_ORG_ID` — Hologram organisation to query. Only needed when the key's owner belongs to more than one.
+- `RO_MONOGOTO_ENABLED` — `1` to look up the trackers' Monogoto SIMs (the club's own trackers' satellite-capable SIMs) on the Trackers page. Off by default; Settings overrides it.
+- `RO_MONOGOTO_USERNAME`, `RO_MONOGOTO_PASSWORD` — the Monogoto user the app signs in as (Monogoto has no API keys). Use a separate user with the Monitor user profile.
 - `RO_TRACK_GATEWAY_INGEST_SECRET` — a second token for the same endpoint, for a club whose own trackers report through a tracker gateway. It must differ from `RO_TRACK_INGEST_SECRET`; positions sent with it are kept only for trackers added as gateway trackers. See [`TRACKING.md`](TRACKING.md).
 - `RO_GATEWAY_API_URL` — the web address of the club's tracker gateway, for reading what its trackers report (battery, mode, and their own claims of a start, a mark and a finish). It must be `https`, unless the gateway runs on this PC. Blank for a club with no gateway. See [`TRACKING.md`](TRACKING.md).
 - `RO_GATEWAY_API_TOKEN` — the token the gateway's operator issued to this club for that. Nothing is called unless both are set.

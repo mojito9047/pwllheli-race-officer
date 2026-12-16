@@ -1926,6 +1926,21 @@ def list_trackers() -> List[Dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
+def set_tracker_imei(unique_id: str, imei: str) -> Tuple[bool, str]:
+    """Record a tracker's modem IMEI (or clear it with ""). For a tracker whose
+    unique id is not an IMEI, so that its SIM can be found at Hologram or
+    Monogoto (core.sims). Returns (ok, message when not ok)."""
+    text = "".join(str(imei or "").split())
+    if text and not (len(text) == 15 and text.isdigit()):
+        return False, f"{unique_id}: an IMEI is 15 digits."
+    init_db()
+    with get_db() as db:
+        db.execute("UPDATE trackers SET imei = ?, updated_at = ? WHERE unique_id = ?",
+                   (text or None, datetime.now().isoformat(timespec="seconds"), str(unique_id)))
+        db.commit()
+    return True, ""
+
+
 def upsert_tracker(unique_id: str, label: str = "", boat_id: Optional[int] = None,
                    traccar_device_id: str = "", active: bool = True) -> List[str]:
     """Create or update a tracker's label / permanent boat assignment.
