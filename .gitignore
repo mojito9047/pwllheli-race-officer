@@ -69,3 +69,7 @@ HutData/
 
 # The render machine's settings: an R2 secret key and a Mapbox token.
 deploy/render_machine/renderer.env
+
+# Earlier Claude Code session transcripts and memory notes, copied here for reference.
+# Private working history (hut and relay output included), never for the public repository.
+previous notes/
