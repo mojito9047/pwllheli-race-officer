@@ -985,3 +985,27 @@ Everything above, from phase 1 to the Monogoto SIMs, went into release v1.023
 the gateway's address and token are set in its Settings; before the hut reads
 the home gateway, `club-release pwllheli` must be run on the gateway (the hut
 copy on the development PC holds the club now).
+
+### 17 December 2026: the Trackers page — the IMEI from the gateway, SIM costs per provider, released as v1.024
+
+- **The IMEI comes from the gateway** (club API 1.4, tracker repository commit
+  256f84c): each unit in `/club/v1/fleet` carries `imei`. Race Officer keeps it
+  with the tracker (`core.track.adopt_gateway_imeis`, after each fleet fetch,
+  written only when it changes; the gateway's value wins over one typed earlier,
+  a null clears nothing) and shows it read-only; the typed box is gone. Checked
+  live on the hut copy through the tunnel: both bench units' IMEIs arrived, a
+  cleared one was put back within a minute, and both still match their Monogoto
+  SIMs. The example replies in `tests/fixtures/club_api/` were copied again and
+  all 15 match that commit.
+- **SIM costs and balance** has a tab per provider. Monogoto: every SIM on the
+  account with its network now, this month's data and its plan's fee
+  (`GET /v1/rate-plans`: $0.35 a month per active SIM, no price per MB, no
+  balance), and this month's Skylo satellite data for the whole account
+  (`/v1/reports/data-usage` filtered to the Skylo network; the per-SIM report
+  ignores that filter, so there is no per-tracker figure). Hologram: a SIM with
+  no data in its period now takes its renewal date from its link's
+  `whenexpires`; before, seven of eight SIMs had none and the top-up forecast
+  counted one fee in eight.
+- Released as v1.024 (guides and the four PDFs brought up to date, the Trackers
+  page figure re-taken from the gateway sandbox, so no real IMEI is in it).
+  Nothing changes at the hut until it is upgraded.

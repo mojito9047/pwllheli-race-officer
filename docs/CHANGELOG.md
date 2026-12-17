@@ -1,5 +1,24 @@
 # Change log
 
+## v1.024
+
+**The Trackers page, tidied and filled in.**
+
+- **Each club tracker's IMEI comes from its gateway** and is shown read-only under its
+  label; nobody types it. The tracker reports its modem's IMEI to the gateway (club API
+  1.4), the app keeps it with the tracker, and its SIM is found by it. A swapped modem
+  board is followed by itself.
+- **SIM costs and balance has a tab per provider.** Hologram's tab is as before;
+  Monogoto's lists every SIM on the account, spares too, with the network each is on now,
+  this month's data and its plan's monthly fee, and this month's satellite (Skylo) data
+  for all SIMs together. Monogoto gives no price per megabyte and no balance, so there is
+  no data cost or top-up date for it. Straight after the app starts a tab says *Still
+  asking* instead of showing empty figures.
+- **Hologram's top-up date counts every SIM's fee.** A SIM that had used no data in its
+  billing period had no renewal date, so its Days and Renews were blank and its fee was
+  left out of the forecast. Each SIM's renewal date now comes from its own record.
+- **The tracker table's buttons** stack at one width in every row.
+
 ## v1.023
 
 **The club's own trackers.** Besides bought trackers through Traccar, the app now works

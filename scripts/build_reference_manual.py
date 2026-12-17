@@ -2182,14 +2182,14 @@ story.append(Paragraph(
     "Hologram SIM can be in one too, for inshore racing, but it cannot. Either provider's SIM may be in either "
     "kind of tracker, so both are asked, and each tracker is matched to its SIM by its modem's <b>IMEI</b>; a "
     "SIM moved to another tracker is followed by itself. A bought tracker's IMEI is its id. The club's own "
-    "tracker is known by a serial such as ISORA1, so type its IMEI (from its label, or the Monogoto console) "
-    "in the <b>modem IMEI</b> box under its label on the Trackers page; until then its SIM column says <i>no "
-    "IMEI</i>. For Monogoto the column shows the state (<b>Active</b>, <b>Suspended</b>, <b>Retired</b>), the "
+    "tracker is known by a serial such as ISORA1; it reports its modem's IMEI to the gateway, which passes it "
+    "on, and the Trackers page shows it read-only as <b>IMEI</b> under the label. Nobody types it. Until the "
+    "gateway has heard it the line reads <i>IMEI &mdash;</i> and the SIM column says <i>no IMEI</i>. For "
+    "Monogoto the column shows the state (<b>Active</b>, <b>Suspended</b>, <b>Retired</b>), the "
     "network, the radio, whether a data session is open and this month's data, and a suspended SIM is warned "
     "about like a paused Hologram one. A club tracker on a Hologram SIM is marked <b>inshore only, no "
-    "satellite</b>: do not send it on a coastal or offshore race. Monogoto gives no balance or costs, so "
-    "<i>costs and balance</i> below is Hologram's alone. The rest of this section describes Hologram's "
-    "states.", styles["Body"]))
+    "satellite</b>: do not send it on a coastal or offshore race. The rest of this section describes "
+    "Hologram's states.", styles["Body"]))
 story.append(bullets([
     "Read a healthy answer carefully. It says the <b>SIM</b> is fine &mdash; that nothing at the network end is "
     "stopping the tracker &mdash; and <b>not</b> that the tracker is alive. Only the bad answers mean anything.",
@@ -2214,14 +2214,23 @@ story += note_box(
 
 story.append(Paragraph("Data, cost and topping up", styles["H2"]))
 story.append(Paragraph(
-    "<b>costs and balance</b>, beside <i>check again</i>, totals the fleet: each tracker&#8217;s data and cost, "
-    "the account balance, and the date it runs out. The account is prepay, and when it empties <b>every tracker "
+    "<b>costs and balance</b>, beside <i>check again</i>, totals the fleet, with a tab for each SIM provider "
+    "that is switched on. Straight after the app starts a tab may say <i>Still asking</i>: reload the page a "
+    "few seconds later. The <b>Hologram</b> tab has each tracker&#8217;s data and cost, the account balance, "
+    "and the date it runs out. The account is prepay, and when it empties <b>every tracker "
     "stops at once</b>, with nothing on the water to see it coming.", styles["Body"]))
+story.append(Paragraph(
+    "The <b>Monogoto</b> tab lists every SIM on the account, spares too (an active spare pays its fee), with "
+    "the network each is on now, this calendar month's data and its plan's monthly fee. The line <i>of which "
+    "satellite</i> is this month's Skylo satellite data for the whole account: Monogoto gives it only for "
+    "all SIMs together. Monogoto gives no price per megabyte and holds no balance (its SIMs are paid for by "
+    "card), so that tab has no data cost and no top-up date.", styles["Body"]))
 story.append(bullets([
     "The top-up date is not the balance divided by a monthly cost. Hologram bills each SIM on its own 30-day "
     "cycle from the day it was activated, so the fees arrive in <b>clusters</b> that an average would hide. The "
     "app walks forward a day at a time instead, taking the recent daily data spend off each day and each "
-    "SIM&#8217;s fee on its own renewal date.",
+    "SIM&#8217;s fee on its own renewal date. Each SIM&#8217;s renewal date comes from its own record, so a "
+    "SIM that has used no data this period still counts.",
     "The dashboard says so too, once a month or less is left and more loudly inside a fortnight.",
     "Every money figure is worked out here, not read from an invoice: Hologram returns <b>no cost</b> on any "
     "usage endpoint, only a per-MB rate and a recurring fee. Figures are US dollars.",

@@ -1,4 +1,4 @@
-# Pwllheli Race Officer v1.023
+# Pwllheli Race Officer v1.024
 
 A human-supervised race-management app for Pwllheli Sailing Club racing. It helps the race officer prepare races, recommend or build courses, manage entries, run configurable RRS 26-style start sequences, log horn events, record finish times, calculate IRC/YTC race results, score race series, publish competitor information pages and keep video evidence of starts and finishes.
 
@@ -27,6 +27,11 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 
 
 ## Recent releases
+
+### v1.024 update
+- **Each club tracker's IMEI comes from its gateway**, shown read-only; its SIM is found without typing.
+- **SIM costs and balance has a tab per provider**: Monogoto's SIMs, fees, network and satellite data
+  beside Hologram's, and Hologram's top-up date now counts every SIM's fee.
 
 ### v1.023 update
 - **The club's own trackers** through a shared tracker gateway: each race's course goes to them by itself,
@@ -59,13 +64,6 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
   release on GitHub. The relay needs a script and a Caddyfile block added by hand (see the relay guide).
 - **The activity log lives in `data/logs`**, keeps sixty days and is backed up; upgrading from v1.019, copy
   the old `runtime\logs` across once. One Windows install guide; 3D films without a Mapbox token.
-
-### v1.019 update
-- **The club's name and logos are settings** (Settings → Club name and branding), for running the app at
-  another club; Pwllheli's are the defaults. See `docs/CLUB_CUSTOMISATION.md`.
-- **3D films**: the club's name on the cards, IRC and YTC on the closing card whatever the rating rule, and
-  land out to the horizon.
-- **Cloud storage (Cloudflare R2)** has its own Settings section; a club with no fixed courses can open a race.
 
 ## Main features
 
