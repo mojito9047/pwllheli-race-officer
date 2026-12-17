@@ -3816,3 +3816,11 @@ dialog.public-settings { width: min(26rem, calc(100vw - 2rem)); }
   .ml-lines, .ml-ends, .ml-devices, .ml-usual { grid-template-columns: 1fr; }
   .marks-lines .ml-map { height: 20rem; }
 }
+
+/* Trackers page: each row's buttons stacked, one width, in every row. */
+.tracker-actions-cell { vertical-align: middle; width: 1%; }
+.tracker-actions { display: flex; flex-direction: column; gap: 6px; width: 7.5rem; }
+.tracker-actions > button { width: 100%; margin: 0; text-align: center; white-space: nowrap; }
+/* The SIM costs popout's provider tabs: the page's tab style, without the
+   card padding a pane has on a full page. */
+#simCostsDialog .tab-pane { padding: 14px 0 0; }

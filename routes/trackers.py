@@ -8,6 +8,7 @@ Endpoint names + the ``/x`` + ``/admin/x`` decorators follow the package pattern
 import time
 
 from routes import app_module
+from core import monogoto
 from core import sims as simlookup
 
 _app = app_module()
@@ -37,7 +38,6 @@ hologram_active = _app.hologram_active
 hologram_invalidate = _app.hologram_invalidate
 hologram_paused_sims = _app.hologram_paused_sims
 hologram_sim_status = _app.hologram_sim_status
-set_tracker_imei = _app.set_tracker_imei
 list_trackers = _app.list_trackers
 redirect = _app.redirect
 remove_tracker = _app.remove_tracker
@@ -94,8 +94,10 @@ def trackers_page():
         sim_paused=simlookup.blocked(sims),
         sim_age_s=sims["age_s"],
         sim_account=hologram_account() if hologram_active() else {},
+        mono_account=monogoto.account(registered) if monogoto.monogoto_active() else {},
         sim_lookup_enabled=simlookup.lookup_enabled(),
         hologram_on=hologram_active(),
+        monogoto_on=monogoto.monogoto_active(),
         tracker_imeis={t["unique_id"]: simlookup.tracker_imei(t) for t in registered},
         inshore_only={t["unique_id"] for t in registered
                       if simlookup.inshore_only(t, sims["sims"].get(t["unique_id"]))},
@@ -229,13 +231,8 @@ def trackers_save():
     # something the operator did not do is worse than no message.
     for uid, label, boat_id in [r for r in rows if not r[2]]:
         upsert_tracker(uid, label=label, boat_id=None)
-    # The modem's IMEI, on the club's own trackers' rows only (a bought
-    # tracker's unique id is its IMEI), so their SIMs can be found.
-    for uid, _label, _boat in rows:
-        if f"imei_{uid}" in request.form:
-            ok, why = set_tracker_imei(uid, request.form.get(f"imei_{uid}", ""))
-            if not ok:
-                flash(why, "error")
+    # No IMEI here: a club tracker's comes from its gateway (core.track.
+    # adopt_gateway_imeis) and a bought tracker's unique id is its IMEI.
     # Collected per boat rather than as one flat list. Setting two trackers to
     # the same boat in one save makes the second displace the first, so a flat
     # list would name a tracker that ended up holding the boat after all --

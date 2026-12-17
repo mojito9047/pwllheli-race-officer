@@ -382,9 +382,13 @@ def _parse_devices(payload: Any) -> Dict[str, Dict[str, Any]]:
             # Hologram keeps the running totals itself, so the current and
             # previous billing periods cost no extra call.
             "period_bytes": _int_or_none(link.get("cur_billing_data_used")),
-            # When the next monthly fee lands, and when the current one began;
-            # filled in from the billing call.
-            "period_end": "",
+            # When the next monthly fee lands, and when the current one began.
+            # The link's own ``whenexpires`` is that date for every SIM; the
+            # billing call, which lists only SIMs that used data this period,
+            # overrides it where it has one. Without this fallback a SIM with
+            # no data this period had no renewal date, so its fee never
+            # reached the top-up forecast.
+            "period_end": str(link.get("whenexpires") or "").strip(),
             "period_start": "",
             "days_in_period": None,
             "last_period_bytes": _int_or_none(link.get("last_billing_data_used")),
@@ -461,6 +465,7 @@ def _fetch(cfg: Dict[str, Any], key: str) -> None:
         _apply_last_session(cfg, sims)
         _apply_weekly_usage(cfg, sims)
         _apply_period_end(cfg, sims)
+        _apply_period_days(sims)
         _apply_open_sessions(cfg, sims)
         _apply_pricing(cfg, sims)
         balance = _fetch_balance(cfg)
@@ -502,18 +507,26 @@ def _apply_period_end(cfg: Dict[str, Any], sims: Dict[str, Dict[str, Any]]) -> N
         sim = by_link.get(str(record.get("linkid") or ""))
         if sim is None:
             continue
-        sim["period_end"] = str(record.get("cur_period_end") or "").strip()
-        # How far into its own period this SIM is. Without it the usage figures
-        # are not comparable with each other at all: a SIM one day into its
-        # cycle and one sixteen days in are both labelled "this period".
+        sim["period_end"] = str(record.get("cur_period_end") or "").strip() or sim.get("period_end", "")
+
+
+def _apply_period_days(sims: Dict[str, Dict[str, Any]]) -> None:
+    """How far into its own period each SIM is, from its period end, in place.
+
+    Without it the usage figures are not comparable with each other at all: a
+    SIM one day into its cycle and one sixteen days in are both labelled "this
+    period". Separate from the billing call so a SIM that call does not list
+    still gets it from its link's renewal date.
+    """
+    today = datetime.datetime.now(datetime.timezone.utc).date()
+    for sim in sims.values():
         try:
-            end = datetime.date.fromisoformat(sim["period_end"][:10])
+            end = datetime.date.fromisoformat(str(sim.get("period_end") or "")[:10])
         except ValueError:
             continue
         start = end - datetime.timedelta(days=BILLING_PERIOD_DAYS)
         sim["period_start"] = start.isoformat()
-        sim["days_in_period"] = max(
-            0, (datetime.datetime.now(datetime.timezone.utc).date() - start).days)
+        sim["days_in_period"] = max(0, (today - start).days)
 
 
 def _fetch_balance(cfg: Dict[str, Any]) -> Dict[str, Any]:
@@ -661,6 +674,10 @@ def account() -> Dict[str, Any]:
         status = sim_status()
         with _cache_lock:
             balance = dict(_cache.get("balance") or {})
+            # False until the first answer is in: the page draws without
+            # waiting, so straight after start-up there is nothing yet, which
+            # is not the same as an account with nothing on it.
+            asked = _cache["at"] > 0
         sims = status["sims"]
         priced = [s for s in sims.values() if s.get("month_cost") is not None]
         totals = {
@@ -686,11 +703,11 @@ def account() -> Dict[str, Any]:
         totals["month_cost"] = totals["fees"] + totals["data_cost"]
         return {"sims": sims, "totals": totals, "balance": balance,
                 "forecast": forecast_balance(sims, balance),
-                "error": status["error"], "age_s": status["age_s"],
+                "error": status["error"], "age_s": status["age_s"], "asked": asked,
                 "dashboard_url": DASHBOARD_URL}
     except Exception:
         return {"sims": {}, "totals": {}, "balance": {}, "forecast": {},
-                "error": "", "age_s": 0.0, "dashboard_url": DASHBOARD_URL}
+                "error": "", "age_s": 0.0, "asked": False, "dashboard_url": DASHBOARD_URL}
 
 
 def balance_warning() -> Optional[Dict[str, Any]]:

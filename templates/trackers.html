@@ -45,7 +45,7 @@
     {%- elif sim_age_s < 120 %} 1 min ago
     {%- else %} {{ (sim_age_s / 60)|int }} min ago{% endif %}
     <button type="submit" form="simRefresh" class="link small">check again</button>
-    {%- if hologram_on %}
+    {%- if hologram_on or monogoto_on %}
     · <button type="button" class="link small" id="simCostsOpen">costs and balance</button>{% endif %}.
     {% endif %}</p>
   {% if sim_lookup_enabled %}
@@ -78,11 +78,12 @@
             {% endif %}
           </td>
           <td><input type="text" name="label_{{ tk.unique_id }}" value="{{ tk.label or '' }}" placeholder="e.g. Tracker A">
-            {# The club's own tracker is known by a serial, not its modem's IMEI,
-               so the IMEI is typed here for its SIM to be found (core.sims). #}
+            {# The club's own tracker is known by a serial, not its modem's IMEI.
+               The gateway reports the IMEI (club API 1.4) and it is stored with
+               the tracker for its SIM to be found (core.sims), so it is shown,
+               not typed. #}
             {% if tk.source == 'gateway' %}
-            <input type="text" name="imei_{{ tk.unique_id }}" value="{{ tk.imei or '' }}" placeholder="modem IMEI"
-                   inputmode="numeric" maxlength="15" class="small-top" title="The modem's 15-digit IMEI, to find its SIM">
+            <div class="small muted tracker-imei" title="The modem's IMEI, as the tracker reports it to the gateway">IMEI {{ tk.imei or '—' }}</div>
             {% endif %}</td>
           <td>
             <select name="boat_{{ tk.unique_id }}">
@@ -112,7 +113,7 @@
               {% if tracker_imeis.get(tk.unique_id) %}
               <span class="rag-dot rag-none" title="No SIM provider lists a device with IMEI {{ tracker_imeis.get(tk.unique_id) }}"></span> <span class="muted">—</span>
               {% else %}
-              <span class="rag-dot rag-none" title="Type the modem's IMEI under the label to find its SIM"></span> <span class="muted">no IMEI</span>
+              <span class="rag-dot rag-none" title="Its gateway has not reported the modem's IMEI yet, so its SIM cannot be found"></span> <span class="muted">no IMEI</span>
               {% endif %}
             {% else %}
               <span class="rag-dot rag-{{ sim.rag }}"></span>
@@ -144,7 +145,8 @@
             {% endif %}
           </td>
           {% endif %}
-          <td class="nowrap">
+          <td class="tracker-actions-cell">
+            <div class="tracker-actions">
             {# Commands go through Traccar, which has never heard of a gateway tracker. #}
             {% if can_send_commands and tk.source != 'gateway' %}
             <button type="button" class="small secondary tracker-command-open"
@@ -157,6 +159,7 @@
             <button type="submit" form="identifyTracker{{ loop.index }}" class="small secondary" title="Makes this tracker flash its light, so it can be picked out">Identify</button>
             {% endif %}
             <button type="submit" form="removeTracker{{ loop.index }}" class="small danger" onclick="return confirm('Remove this tracker? The boat keeps its past track.')">Remove</button>
+            </div>
           </td>
         </tr>
         {% endfor %}
@@ -392,9 +395,27 @@
   <dialog id="simCostsDialog">
     <form method="dialog" class="dialog-close-row"><button class="small secondary">Close</button></form>
     <h3 style="margin-top:0">SIM costs and balance</h3>
+    {# One tab per provider that is on, in the app's own tab style; with only
+       one there is nothing to choose between, so no tab bar, just its name. #}
+    {% set both = hologram_on and monogoto_on %}
+    {% if both %}
+    <nav class="tab-nav sim-cost-tabs" aria-label="SIM providers">
+      <button type="button" class="tab-button active" data-tab="simCostsHologram">Hologram</button>
+      <button type="button" class="tab-button" data-tab="simCostsMonogoto">Monogoto</button>
+    </nav>
+    {% endif %}
+    {% if hologram_on %}
     {% set acct = sim_account or {} %}
     {% set bal = acct.balance or {} %}
     {% set fc = acct.forecast or {} %}
+    <div id="simCostsHologram" class="{{ 'tab-pane active' if both else '' }}">
+    {% if not both %}<h4>Hologram</h4>{% endif %}
+    {# The page draws without waiting for the provider, so straight after the
+       app starts there is no answer yet: say so rather than show an empty table. #}
+    {% if not acct.get('asked') %}
+    <p class="small muted">Still asking Hologram. Reload the page in a few seconds.</p>
+    {% else %}
+    {% if acct.get('error') %}<p class="small">{{ acct.get('error') }}</p>{% endif %}
     <table class="sim-usage">
       {# The per-tracker column is the *data* cost, not that tracker's month
          total. Showing the month total counted the fee once in every row and
@@ -402,7 +423,7 @@
          whole $7. #}
       <thead><tr><th>Tracker</th><th>Days</th><th>MB</th><th>Data</th><th>Renews</th></tr></thead>
       <tbody>
-        {% for tk in trackers %}{% set s = sim_status.get(tk.unique_id) %}{% if s %}
+        {% for tk in trackers %}{% set s = sim_status.get(tk.unique_id) %}{% if s and s.provider == 'hologram' %}
         <tr>
           <td>{{ tk.label or tk.unique_id }}</td>
           <td{% if s.period_start %} title="period began {{ date_display(s.period_start) }}"{% endif %}>{{ s.days_in_period if s.days_in_period is not none else '' }}</td>
@@ -460,8 +481,57 @@
     <p class="small muted">Hologram did not return an account balance. Reading it needs the
       billing permission, which a view-only role may not have.</p>
     {% endif %}
+    {% endif %}
     <p class="small"><a href="{{ acct.get('dashboard_url') or 'https://dashboard.hologram.io/' }}"
       target="_blank" rel="noopener">Open the Hologram dashboard</a> to top up.</p>
+    </div>
+    {% endif %}
+
+    {% if monogoto_on %}
+    {% set mono = mono_account or {} %}
+    {% set mt = mono.get('totals') or {} %}
+    {% set sym = mt.get('symbol') or '' %}
+    <div id="simCostsMonogoto" class="{{ 'tab-pane' if both else '' }}">
+    {% if not both %}<h4>Monogoto</h4>{% endif %}
+    {% if not mono.get('asked') %}
+    <p class="small muted">Still asking Monogoto. Reload the page in a few seconds.</p>
+    {% else %}
+    {% if mono.get('error') %}<p class="small">{{ mono.get('error') }}</p>{% endif %}
+    {# Every SIM on the account, spares too: an active spare pays its fee.
+       MB as Monogoto counts it (2^20 bytes), so the figures match its console. #}
+    <table class="sim-usage" id="monoCosts">
+      <thead><tr><th>Tracker</th><th>State</th><th>Network</th><th title="this calendar month">MB</th><th>Fee</th></tr></thead>
+      <tbody>
+        {% for s in mono.get('sims') or [] %}
+        <tr>
+          <td title="ICCID {{ s.iccid }}">{{ s.tracker or ('spare …' ~ s.iccid[-4:]) }}</td>
+          <td>{{ s.state_text }}</td>
+          <td{% if s.network %} title="{{ s.network }}"{% endif %}>{{ s.network_short }}</td>
+          <td>{{ '%.2f'|format((s.month_bytes or 0) / 1048576) }}</td>
+          <td>{% if s.monthly_fee is not none %}{{ sym }}{{ '%.2f'|format(s.monthly_fee) }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr><td>Data this month</td><td></td><td></td><td>{{ '%.2f'|format((mt.get('month_bytes') or 0) / 1048576) }}</td><td></td></tr>
+        {# All SIMs together: Monogoto's usage report filters by network but not
+           per SIM, so there is no satellite figure for one tracker. #}
+        {% if mt.get('satellite_bytes') is not none %}
+        <tr id="monoSatellite"><td title="Skylo, all SIMs together">of which satellite ({{ '%.0f'|format(mt.get('satellite_bytes') / 1024) }} KB)</td><td></td><td></td>
+            <td>{{ '%.2f'|format(mt.get('satellite_bytes') / 1048576) }}</td><td></td></tr>
+        {% endif %}
+        {% if mt.get('priced') %}
+        <tr><td>Fees a month ({{ mt.get('charged') or 0 }} active SIM{{ 's' if mt.get('charged') != 1 else '' }})</td><td></td><td></td><td></td>
+            <td>{{ sym }}{{ '%.2f'|format(mt.get('fees') or 0) }}</td></tr>
+        {% endif %}
+      </tfoot>
+    </table>
+    <p class="small muted">Monogoto gives no price per MB and holds no balance, so data cost and top-up are not shown here.</p>
+    {% endif %}
+    <p class="small"><a href="{{ mono.get('console_url') or 'https://console.monogoto.io/' }}"
+      target="_blank" rel="noopener">Open the Monogoto console</a>.</p>
+    </div>
+    {% endif %}
   </dialog>
   {% endif %}
   <p class="muted small" id="availableChanged" hidden></p>
@@ -706,6 +776,15 @@
   const open = document.getElementById('simCostsOpen');
   const costs = document.getElementById('simCostsDialog');
   if (open && costs) { open.addEventListener('click', function () { costs.showModal(); }); }
+  // Its provider tabs, when both providers are on.
+  if (costs) {
+    costs.querySelectorAll('.tab-button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        costs.querySelectorAll('.tab-button').forEach(function (x) { x.classList.toggle('active', x === b); });
+        costs.querySelectorAll('.tab-pane').forEach(function (p) { p.classList.toggle('active', p.id === b.dataset.tab); });
+      });
+    });
+  }
 })();
 
 (function () {

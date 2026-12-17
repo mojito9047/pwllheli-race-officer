@@ -85,6 +85,8 @@ One object per unit held now. Each group has its own age, because a tracker on s
 
 IMEI and ICCID are left out of version 1: they identify the SIM account, which is the operator's.
 
+**Contract 1.4 (17 December 2026, tracker repository commit 256f84c) reverses this for the IMEI only.** Each unit now carries a top-level `"imei"` between `name` and `heard`: the 15 decimal digits the tracker last reported, or null. A club's own trackers carry the club's own SIMs, and Race Officer matches each tracker to its SIM at Hologram or Monogoto by the modem's IMEI, which until now was typed in by hand. ICCID stays out of the API.
+
 ## 4. GET /club/v1/feed?after=&wait=&limit=
 
     {"epoch":"9f2c41d07a6e","now_utc":"...","items":[...],"next":"9f2c41d07a6e.5160.c41a","more":false}

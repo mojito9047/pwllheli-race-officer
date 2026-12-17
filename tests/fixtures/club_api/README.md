@@ -1,10 +1,10 @@
 # The club API's example replies
 
 These are the tracker gateway's own replies, not ones written here. They were
-copied on 16 December 2026 (the fourth time, for contract 1.3: a finished race holds its trackers) from the tracker repository,
+copied on 17 December 2026 (the fifth time, for contract 1.4: each tracker's IMEI in the fleet, at tracker repository commit 256f84c) from the tracker repository,
 `docs/club-api-examples/`, where a test keeps them equal in shape to what the
 gateway answers. The contract they illustrate is that repository's
-`docs/CLUB-API.md`, version 1.3.
+`docs/CLUB-API.md`, version 1.4.
 
 `tests/test_gateway_feed.py` and `tests/test_gateway_courses.py` serve them from a
 fake gateway on 127.0.0.1 and drive `core/gatewayfeed.py` and

@@ -899,6 +899,39 @@ class TestWhatPeriodTheFiguresCover:
         assert days == [1, 15]
         assert all(s["period_start"] for s in acct["sims"].values())
 
+    def test_a_sim_the_billing_call_leaves_out_renews_on_its_link_s_date(self, client, monkeypatch):
+        """Hologram's billing call lists only SIMs that used data this period.
+        Seen on the club's account on 17 December 2026: seven of eight SIMs
+        had no renewal date, so Days and Renews were blank and the top-up
+        forecast counted one fee in eight. The link's own ``whenexpires`` is
+        the same date for every SIM."""
+        import datetime
+        from core import horn
+        horn.save_hardware_config({"hologram_enabled": "1", "hologram_api_key": "abc"})
+        hologram.invalidate_cache()
+        today = datetime.datetime.now(datetime.timezone.utc).date()
+        used = (today + datetime.timedelta(days=20)).isoformat() + " 10:00:00"
+        idle = (today + datetime.timedelta(days=10)).isoformat() + " 10:00:00"
+        devices = []
+        for i, expires in enumerate((used, idle)):
+            d = _device("86212908000000%d" % i, link_id=100 + i)
+            d["links"]["cellular"][0]["whenexpires"] = expires
+            devices.append(d)
+
+        def fake(cfg, path, params=None, timeout=None):
+            if path == "/devices":
+                return {"data": devices}
+            if path == "/usage/data/billing":       # the idle SIM is not listed
+                return {"data": [{"linkid": 100, "cur_period_end": used, "periods_back": "0"}]}
+            return {"data": []}
+
+        monkeypatch.setattr(hologram, "_get", fake)
+        sims = hologram.sim_status(blocking=True)["sims"]
+        idle_sim = sims["862129080000001"]
+        assert idle_sim["period_end"] == idle
+        assert idle_sim["days_in_period"] == 20
+        assert sims["862129080000000"]["days_in_period"] == 10
+
     def test_there_is_a_figure_on_a_window_they_share(self, client, monkeypatch):
         """The point of the addition: something comparable over time, rather
         than a total of seven different-length windows."""

@@ -581,16 +581,19 @@ provider's SIM may be in either kind of tracker, so with a Monogoto username and
 in the same Settings section both are asked, and each tracker is matched to its SIM by its
 modem's **IMEI**: both providers record the IMEI of the device each SIM was last in, so a SIM
 moved to another tracker is followed by itself. A bought tracker's IMEI is its unique id. The
-club's own tracker is known by a serial such as ISORA1, and the gateway does not pass its IMEI
-on, so type it in the **modem IMEI** box under its label on the Trackers page (it is on the
-tracker's label, or in the Monogoto console against its SIM); until then its SIM column says
-*no IMEI*. The column names the provider; for Monogoto it shows the state (**Active**,
+club's own tracker is known by a serial such as ISORA1; the tracker reports its modem's IMEI to
+its gateway, which passes it on with the fleet once a minute (club API 1.4, from 17 December
+2026). The app stores it with the tracker and shows it, read-only, as **IMEI** under the label
+on the Trackers page. Nobody types it: the gateway's value replaces any typed before 1.4, so a
+swapped modem board is followed by itself, and a gateway that has not heard the modem yet clears
+nothing. Until one arrives the line reads *IMEI —* and the SIM column says *no IMEI*. The column names the provider; for Monogoto it shows the state (**Active**,
 **Suspended**, **Retired**), the network, the radio (LTE-M shows as CAT-M), whether a data
 session is open and this month's data. A suspended SIM gets the same warning as a paused
 Hologram one. The club's own tracker on a Hologram SIM is marked **inshore only, no
 satellite**: do not send it on a coastal or offshore race. Use a Monogoto user with the
-**Monitor user** profile, which can look but not change. Monogoto's API gives no balance and
-no costs, so the costs and balance popout is Hologram's alone.
+**Monitor user** profile, which can look but not change. Monogoto's API gives each plan's
+monthly fee but no price per megabyte and no balance (its SIMs are paid for by card), so its
+part of the costs and balance popout shows fees and data but no data cost and no top-up date.
 
 The popout names the state the way Hologram's own dashboard does — **Connected** when a data
 session is open at that moment, **Ready** when the SIM is live but idle — so the two pages can be
@@ -630,8 +633,29 @@ club's own dashboard, not assumed).
 Currency is US dollars. The API returns rates as bare numbers with no currency field, so that is
 the one part of the sum the app is told rather than shown.
 
-**costs and balance**, beside *check again*, opens the same thing for the whole fleet: every
-tracker's data and cost, the account balance, and when it will need topping up.
+**costs and balance**, beside *check again*, opens the same thing for the whole fleet, one
+tab per provider that is switched on in Settings (Hologram first; with only one provider there
+are no tabs, just its section). Straight after the app starts the page has no answer yet, and a
+tab says *Still asking*: reload the page a few seconds later.
+
+- **Hologram**: every tracker on a Hologram SIM with its data and cost, the account balance, and
+  when it will need topping up. Each SIM's renewal date comes from its own record, so a SIM that
+  has used no data this period still shows its **Days** and **Renews** and its fee still counts
+  towards the top-up date. (Hologram's billing call lists only SIMs that used data, so before
+  17 December 2026 seven of the club's eight SIMs had no renewal date and the top-up forecast
+  counted one fee in eight.)
+- **Monogoto**: every SIM on the account, by tracker where one is matched by IMEI and as
+  *spare* (with the end of its ICCID) where none is. An active spare pays its monthly fee like
+  any other. It shows this calendar month's data, counted as Monogoto counts it (1 MB =
+  1,048,576 bytes, so the figures match its console), each SIM's fee and the month's total
+  fees, all read from the plan (`GET /v1/rate-plans`). There is no data cost because Monogoto
+  publishes no price per megabyte through its API, and no balance because there is none to read.
+  **Network** is the network each SIM is on at this moment (*Skylo satellite*, or the phone
+  operator such as *Vodafone*). The line **of which satellite** is this month's
+  satellite data, from Monogoto's usage report filtered to the Skylo network. It is exact but
+  for the whole account only: that report's per-SIM form ignores the network filter, so there is
+  no satellite figure for one tracker. Satellite data is not priced separately here, because
+  Monogoto's API gives no price per network.
 
 **Read the periods carefully — there is no single one.** Hologram bills each SIM on its own
 30-day cycle counted from the day it was activated, so every "this period" figure covers a

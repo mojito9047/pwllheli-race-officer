@@ -1554,6 +1554,13 @@ def fleet_step(now: Optional[float] = None) -> bool:
     except sqlite3.Error as exc:
         _failed(f"the trackers' summary could not be stored yet ({exc})", channel=CHANNEL_FLEET)
         return False
+    # Each tracker's modem IMEI (contract 1.4), so its SIM is matched without
+    # anybody typing it. Its own failure: the summary above is already stored.
+    try:
+        track.adopt_gateway_imeis({str(u.get("id")): u.get("imei") for u in units
+                                   if isinstance(u, dict) and str(u.get("id") or "") in enrolled})
+    except sqlite3.Error:
+        pass
     _succeeded(reply, channel=CHANNEL_FLEET)
     return True
 

@@ -1006,6 +1006,16 @@ def real_gateway(client):
 class TestAgainstTheGatewaysOwnReplies:
     """The files in tests/fixtures/club_api/ are what the other side sends."""
 
+    def test_the_fleet_gives_each_tracker_its_modem_imei(self, real_gateway):
+        """Contract 1.4: the tracker's IMEI comes with the fleet and is stored
+        with the tracker, where its SIM is found by it (core.sims)."""
+        from core import sims
+        assert _real("root")["contract"] == "1.4"
+        assert feed.fleet_step() is True
+        tracker = {t["unique_id"]: t for t in track.list_trackers()}[REAL_UNIT]
+        assert tracker["imei"] == "490154203237518"
+        assert sims.tracker_imei(tracker) == "490154203237518"
+
     def test_the_examples_are_the_ones_the_readme_lists(self):
         listed = set(re.findall(r"`([a-z-]+\.json)`", (FIXTURES / "README.md").read_text(encoding="utf-8")))
         assert listed == {p.name for p in FIXTURES.glob("*.json")} and len(listed) == 15
@@ -1033,7 +1043,7 @@ class TestAgainstTheGatewaysOwnReplies:
     def test_what_the_gateway_says_about_itself_is_kept(self, real_gateway):
         feed.hello_step()
         hello = feed.FEED_STATE["hello"]
-        assert (hello["contract"], hello["club_name"], hello["installation_bound"]) == ("1.3", "Pwllheli SC", True)
+        assert (hello["contract"], hello["club_name"], hello["installation_bound"]) == ("1.4", "Pwllheli SC", True)
         assert hello["units"] == [REAL_UNIT] and hello["identify_max_s"] == 600
         assert hello["kinds"][4] == "line" and hello["methods"][6] == "early"
 

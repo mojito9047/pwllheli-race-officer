@@ -1941,6 +1941,35 @@ def set_tracker_imei(unique_id: str, imei: str) -> Tuple[bool, str]:
     return True, ""
 
 
+def adopt_gateway_imeis(imeis: Dict[str, Any]) -> int:
+    """Take each club tracker's modem IMEI as its gateway reports it (club API
+    1.4, the fleet's ``imei``), so its SIM is found without anybody typing it.
+
+    The gateway's word wins over one typed earlier: the tracker reports its own
+    modem, so a swapped modem board is followed by itself. Only the club's own
+    trackers (source ``gateway``), only a value that is 15 digits, and a null
+    from the gateway clears nothing: it means the gateway has not heard it yet.
+    Written only when it differs, since the fleet arrives every minute.
+    Returns how many changed.
+    """
+    wanted = {str(uid): str(imei).strip() for uid, imei in (imeis or {}).items()
+              if len(str(imei or "").strip()) == 15 and str(imei).strip().isdigit()}
+    if not wanted:
+        return 0
+    init_db()
+    changed = 0
+    with get_db() as db:
+        now = datetime.now().isoformat(timespec="seconds")
+        for uid, imei in wanted.items():
+            cur = db.execute("UPDATE trackers SET imei = ?, updated_at = ? WHERE unique_id = ?"
+                             " AND source = ? AND COALESCE(imei, '') <> ?",
+                             (imei, now, uid, TRACKER_SOURCE_GATEWAY, imei))
+            changed += cur.rowcount or 0
+        if changed:
+            db.commit()
+    return changed
+
+
 def upsert_tracker(unique_id: str, label: str = "", boat_id: Optional[int] = None,
                    traccar_device_id: str = "", active: bool = True) -> List[str]:
     """Create or update a tracker's label / permanent boat assignment.
