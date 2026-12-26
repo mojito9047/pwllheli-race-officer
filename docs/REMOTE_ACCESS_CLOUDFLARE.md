@@ -93,7 +93,7 @@ Leave the optional path blank.
 
 ## What is safe to expose
 
-The public pages show the Pwllheli Sailing Club banner, current series race list, links to public race pages, hut wind, wind history, optional live camera preview, race status, flags, course information, course analysis, entries and provisional results. They do not provide buttons for horn control, finish-time entry, settings, boat management, rating import, user administration or database management.
+The public pages show the club's burgee and name, current series race list, links to public race pages, hut wind, wind history, optional live camera preview, race status, flags, course information, course analysis, entries and provisional results. They do not provide buttons for horn control, finish-time entry, settings, boat management, rating import, user administration or database management.
 
 The public live camera loads when the viewer opens the **Live camera** tab and stops when they leave it or background the page, so an idle viewer costs the hut nothing (the *Show live camera* checkbox was removed in v0.180). Public race video-clip links only work after a race has finished. If **Public live image → Upload latest JPEG to Cloudflare R2** is enabled, competitor browsers refresh the R2/custom-domain JPEG instead of repeatedly requesting `/public/video/live_frame.jpg` through the hut tunnel.
 

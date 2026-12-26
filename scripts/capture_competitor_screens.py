@@ -238,6 +238,7 @@ with sync_playwright() as p:
     open_tab(pub, "ptab-results")
     shot(pub, "05_race_results_desktop.png")
     split_tall_shot("05_race_results_desktop.png", "crop_results_top.png", "crop_results_bottom.png")
+    os.remove(os.path.join(OUT_DIR, "05_race_results_desktop.png"))      # only the two halves are used
 
     # same, on a phone
     pub_m.goto(f"{BASE}/public/race/{RESULTS_RACE}", wait_until="load")

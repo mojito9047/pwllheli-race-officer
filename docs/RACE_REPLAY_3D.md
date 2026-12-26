@@ -86,7 +86,7 @@ nothing.
 Once a film exists, a link to it appears by itself in three places:
 
 - the **public races list**, as a *3D replay* button beside *Open*;
-- the **public race page**, in the header under the entry counts;
+- the **public race page**, on its Provisional results tab beside the start video;
 - the **published results document**, in each race's section above the start video.
 
 Nothing appears until the film is actually in the bucket, so a race that has not been

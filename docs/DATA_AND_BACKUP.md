@@ -6,6 +6,11 @@ From v0.68, the files that should be backed up are kept under the single `data/`
 
 ```text
 data/race_officer.db          Main SQLite database
+data/track_positions.db       Every recorded tracker position
+data/power_history.db         Hut power readings
+data/push.db                  Phones that asked for notifications, and the club's push keys
+data/gateway_feed.db          Finish claims and status from the club's own trackers
+data/logs/                    The activity log, one file a day
 data/courses.json             Fixed CHPSC course definitions
 data/marks.json               Racing mark positions
 data/start_finish.json        Start/finish definitions
@@ -63,7 +68,7 @@ The current default file includes `Y` with component corners `Ya`/`Yb` and `A` w
 
 ## Database contents
 
-The SQLite database stores operational data such as:
+The main SQLite database stores operational data such as:
 
 - Users.
 - Settings.
@@ -102,7 +107,7 @@ Restoring one of these puts it back where its module looks for it and reopens it
 
 Backups are built as a temporary ZIP in `runtime/` and streamed to the browser, then deleted. Anything left behind by an interrupted download is swept by the next backup once it is more than six hours old.
 
-Automated tests cover the close behaviour, the presence of all three databases in a backup, a full round trip for each, and the default rule that saved videos stay opt-in because they can make very large ZIP files.
+Automated tests cover the close behaviour, the presence of every database in a backup, a full round trip for each, and the default rule that saved videos stay opt-in because they can make very large ZIP files.
 
 ## Off-site backup (from v0.238)
 
@@ -151,7 +156,7 @@ A backup missed because the PC was switched off at 03:15 (the normal state of a 
 
 ### What is included
 
-Everything except the saved videos: the race database, GPS tracks, hut power history, marks/courses/start-finish, polars and sail charts, and branding. Roughly a few tens of megabytes.
+Everything except the saved videos: the race database and activity log, GPS tracks, hut power history, phone notifications, tracker claims and status, marks/courses/start-finish, polars and sail charts, and branding. Roughly a few tens of megabytes.
 
 **Videos are left out on purpose.** The public web copies are already on R2, so backing them up would pay twice for the same bytes. The consequence is worth stating plainly: those R2 copies are *branded, re-encoded web versions*, so **the unbranded evidence clips on the hut PC are not off-site**. If a particular clip matters as evidence, copy it off by hand.
 

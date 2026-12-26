@@ -124,7 +124,7 @@ Configure:
 - **Draw the start line on public start/finish videos** (experimental, off by default): overlays the detected start line (pole base → ODM buoy) on the public copy only — red before the start and green after on start videos, green on finish videos. The start photo follows it too. See VIDEO_RECORDING.md.
 - **Take a start photo at each start signal** (on by default): the camera's own still at every start, with the start line and club logo, on the public race page's **Start photo** tab a few seconds after the gun. It uses the camera address and login under **Camera zoom / PTZ presets**, even with preset switching off; **Save and take a test start photo** there tries it now without publishing anything. See VIDEO_RECORDING.md, *Start photo*.
 - Public live image source: served by the hut app or uploaded to R2 as one refreshed JPEG.
-- The bucket itself, and its keys, are in their own section: **Cloud storage (Cloudflare R2)**, below.
+- The bucket itself, and its keys, are in their own section: **Cloud storage (Cloudflare R2)**, above.
 
 When Cloudflare R2 public-video publishing is enabled, the app keeps the full-quality evidence clip in `data/video_clips/`, creates a smaller H.264 web copy in `data/video_clips/public/`, and uploads that copy to R2. Use **Save and retry failed public video uploads** if a clip shows **Public video error** but the local public copy or evidence clip exists. The same button rebuilds, from the evidence clip, any published copy that is shorter than it — under a new address, because the bucket serves race videos as cached for a year. A public copy is also checked for length before it is published, and one that comes out short is never published (see TROUBLESHOOTING.md, *Public video is a few seconds long*).
 
@@ -138,11 +138,11 @@ The section shows recorder health, latest buffer segment, live-preview age and F
 
 ## GPS tracking
 
-The **GPS tracking** section is in three parts, because positions can come from two kinds of tracker: bought trackers through a Traccar server, and the club's own trackers through their tracker gateway. A club can use either, both or neither.
+The **GPS tracking** section is in four parts: **Tracking and finishes**, **Bought trackers (Traccar)**, **The club's own trackers (tracker gateway)** and **SIM connectivity**. Positions can come from two kinds of tracker: bought trackers through a Traccar server, and the club's own trackers through their tracker gateway. A club can use either, both or neither.
 
 **Tracking and finishes** applies to every tracker: enable tracking, a "simulate boats" option for previewing without hardware, a "sound the horn on an auto-confirmed GPS finish" toggle, position-history retention, the default mark-rounding radius (any mark can override it in Marks & lines → Edit), and the **rounding gate reach** — how far past a mark, on the hand a boat is supposed to pass it, still counts as rounding it (750 m; the only setting in the app that knows a mark has a required side, and what catches a boat that gives a mark a wide berth). Its status box says how many trackers are reporting.
 
-**Bought trackers (Traccar)** holds the connection to the Traccar server on the relay: the Traccar base URL and API token, the poll interval, the **Push ingest token**, and "Ask racing boats where they are". **SIM connectivity (Hologram and Monogoto)** holds an optional Hologram API key and an optional Monogoto username and password that add each tracker's SIM state and current network to the Trackers page, and warn when a SIM has been paused or suspended — the one reason for a silent tracker that never fixes itself. Either provider's SIM may be in either kind of tracker; each tracker is matched by its modem's IMEI (typed in on the Trackers page for the club's own trackers). Off by default; see [`TRACKING.md`](TRACKING.md) for what to read into it and which role each login should have. This section is admin-only like the rest of Settings.
+**Bought trackers (Traccar)** holds the connection to the Traccar server on the relay: the Traccar base URL and API token, the poll interval, the **Push ingest token**, and "Ask racing boats where they are". **SIM connectivity (Hologram and Monogoto)** holds an optional Hologram API key and an optional Monogoto username and password that add each tracker's SIM state and current network to the Trackers page, and warn when a SIM has been paused or suspended — the one reason for a silent tracker that never fixes itself. Either provider's SIM may be in either kind of tracker; each tracker is matched by its modem's IMEI (which the club's own trackers report themselves, through the gateway). Off by default; see [`TRACKING.md`](TRACKING.md) for what to read into it and which role each login should have. This section is admin-only like the rest of Settings.
 
 The **Push ingest token** is what lets Traccar POST each fix to the app as it arrives instead of the app waiting for the next poll — set the same value here and in the relay's `forward.header`. The status box below reports which state you are in, because a mismatch is otherwise invisible: *Push: working — N fixes received, last just now*, *configured, but no fix has arrived this way yet*, or *not configured*.
 
@@ -179,7 +179,7 @@ Also here:
 
 - **Sample interval (seconds)** — how often a combined reading is recorded.
 - **History retention (days)** — how long samples are kept. Power history is not race-tied, so this is a simple flat age cut.
-- **Simulate power** — preview the dashboard card and history graph without any hardware attached.
+- **Simulate readings (demo without hardware)** — preview the dashboard card and history graph without any hardware attached.
 
 **The dashboard warns when the battery stops getting back to full.** That, rather than a low battery, is how a solar hut fails: nothing looks wrong on any one day, the bank simply reaches a little less each afternoon, and by the time the voltage is visibly low there are days left rather than weeks. The card appears after **three days** without a full charge and hardens after seven, or immediately below 60%. A single dull day is ignored, because one happens all summer and a card that cries wolf in July is one nobody reads in November.
 
@@ -297,7 +297,7 @@ Leave it empty on the club LAN, where the address a request arrives on is alread
 
 ## Slow-request log (v0.256)
 
-Any request taking longer than `RO_SLOW_REQUEST_MS` (default 250 ms) is written to `runtime/logs/slow.log` with its method, path, status and duration:
+Any request taking longer than `RO_SLOW_REQUEST_MS` (default 250 ms) is written to `runtime/logs/slow-YYYY-MM-DD.log` with its method, path, status and duration:
 
 ```
 2026-08-09 21:14:07 |     812 ms | GET    /api/race/146/track | 200
@@ -347,7 +347,7 @@ Race-console horn presses and race log events are deliberately absent: those alr
 
 A **Off-site backup** section (v0.238) pushes an AES-256 encrypted copy of the usual backup ZIP to Cloudflare R2 each night, so the club's records survive the hut rather than only the hard disk. Full setup and restore instructions are in [`DATA_AND_BACKUP.md`](DATA_AND_BACKUP.md); the parts that belong here:
 
-- The **bucket must be a separate private one**, not the bucket that serves public race videos. The app refuses to run otherwise — that bucket is publicly served, and a backup holds every user account and password hash in the club. The account ID and keys are shared with the video settings above.
+- The **bucket must be a separate private one**, not the bucket that serves public race videos. The app refuses to run otherwise — that bucket is publicly served, and a backup holds every user account and password hash in the club. The account ID and keys are the ones in **Cloud storage (Cloudflare R2)**.
 - The **passphrase** field behaves like the camera and R2 secrets: leaving it blank keeps the saved value. Record it in the club password manager — nothing can open an off-site archive without it. There is a separate tickbox to clear it deliberately, which stops off-site backups.
 - **Save and back up off-site now** runs one backup immediately and reports the real outcome, including a wrong bucket name or a refused key. Use it once after any change: an unattended 3 am job that has never succeeded is not a backup.
 - The section lists **what is actually in the bucket**. The dashboard carries the age of the last success and flags it when there has not been one.
@@ -357,7 +357,7 @@ A **Off-site backup** section (v0.238) pushes an AES-256 encrypted copy of the u
 
 The **Backup / restore** page sits at the bottom of the side menu, just above the human-supervised prototype warning. It is separate from Settings because it can download or replace large parts of the `data/` folder.
 
-Backup and restore are selectable by section: database, GPS tracks, hut power history, marks/courses/start-finish files, polars and sail charts, branding images and videos. A restore comes from one of two places, chosen under **Restore from**: **an off-site backup in Cloudflare R2**, which the hut downloads from the backup bucket itself and checks before restoring, with a progress bar on the page (see [`DATA_AND_BACKUP.md`](DATA_AND_BACKUP.md#restoring-one)); or **a backup ZIP from this computer**. The **Backup passphrase** field is for an encrypted off-site archive, and for one from the bucket it can be left blank to use the passphrase saved in Settings; leave it blank for a ZIP downloaded from this page. The app keeps race data in three separate SQLite files and all three are backed up — the GPS track history and the power history were added to the page in v0.192. Videos are not selected by default and show a warning because saved start/finish clips can make a large ZIP. Restore only replaces the sections ticked on the form and present in the uploaded Race Officer backup ZIP.
+Backup and restore are selectable by section: database and activity log, GPS tracks, hut power history, phone notifications, tracker claims and status, marks/courses/start-finish files, polars and sail charts, branding images and videos. A restore comes from one of two places, chosen under **Restore from**: **an off-site backup in Cloudflare R2**, which the hut downloads from the backup bucket itself and checks before restoring, with a progress bar on the page (see [`DATA_AND_BACKUP.md`](DATA_AND_BACKUP.md#restoring-one)); or **a backup ZIP from this computer**. The **Backup passphrase** field is for an encrypted off-site archive, and for one from the bucket it can be left blank to use the passphrase saved in Settings; leave it blank for a ZIP downloaded from this page. The app keeps its data in five separate SQLite files (the race database, GPS tracks, power history, phone notifications, and tracker claims and status), and all five are backed up. Videos are not selected by default and show a warning because saved start/finish clips can make a large ZIP. Restore only replaces the sections ticked on the form and present in the uploaded Race Officer backup ZIP.
 
 **Restoring a backup is admin only**, because it overwrites the current data. Downloading a backup is available to race officers too; for them the Restore panel is replaced by an "administrator access required" note.
 

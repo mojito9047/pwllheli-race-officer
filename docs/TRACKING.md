@@ -195,10 +195,10 @@ So there are two bounds, doing different jobs:
   race builds a 1.9 MB reply in 0.33 s against 1.8 MB in 0.32 s for an 11.9-hour one. That
   matters beyond one reply: a race still going rebuilds the whole series on every viewer's poll.
 - **`REPLAY_MAX_FIXES` — 60,000 across the fleet, floor 1,000 a boat** (applied in
-  `race_track_history`). The window bounds time; it cannot see **rate**. Every club tracker
-  reports every five seconds today — the busiest real unit managed 1,768 fixes in its busiest
-  hour — but that is a device setting, not a law, and one reconfigured to 1 Hz would put five
-  times as much through the same bounded window. Fixes over budget are thinned **evenly**, each
+  `race_track_history`). The window bounds time; it cannot see **rate**. No club
+  tracker reports more often than every few seconds — the busiest real unit managed 1,768 fixes in
+  its busiest hour — but that is a device setting, not a law, and one reconfigured to 1 Hz would put
+  many times as much through the same bounded window. Fixes over budget are thinned **evenly**, each
   boat always keeping its first and last, so a track still starts and ends where the boat did.
   Evenly rather than truncated: a track that stops in the middle of the bay reads as a boat that
   retired.
@@ -737,9 +737,9 @@ phone in a pocket is a working tracker:
 
 1. In the app, set **Server URL** to `http://track.pwllhelisailingclub.org:5055` and pick a
    **device identifier** — anything memorable, e.g. `PHONE-RIB`.
-2. Add that identifier on the **Trackers** page here and assign it to a boat, exactly as for a
-   real tracker. Traccar ignores an identifier it has never been told about.
-3. Set the app's reporting interval to a few seconds for a race, and start the service.
+2. Set the app's reporting interval to a few seconds for a race, and start the service.
+3. The phone appears on the **Trackers** page here under **Trackers seen on the network**. Pick its
+   boat and press **Add**, exactly as for a real tracker.
 
 Useful for the rescue RIB or committee boat, for a volunteer's phone when there are more boats
 than trackers, and for trying the whole chain out before the hardware arrives. Two caveats: it
@@ -1130,7 +1130,7 @@ correct it in place — see [On a race](#on-a-race).
 
 The radius in **Settings → GPS tracking** (50 m by default) applies to every mark
 unless a mark overrides it. A mark can carry **its own** radius, set in
-**Marks → Edit**: a buoy on a long scope swings a wide circle, and one boats are
+**Marks & lines → Edit**: a buoy on a long scope swings a wide circle, and one boats are
 told to give a berth needs more room still — while a radius large enough for
 those, at a mark rounded twice in the same course, would start swallowing
 roundings that never happened.
@@ -1140,8 +1140,8 @@ that value changes later. Only set it for a mark that genuinely needs its own.
 
 Marks also need re-measuring after heavy weather, and there are two ways:
 
-- **From a phone on the water** — **Marks → Set a position from the water**. Take
-  the boat to the mark, wait for the fix to settle, pick the mark from the list
+- **From a phone on the water** — **Marks & lines → Set a position from the water**.
+  Take the boat to the mark, wait for the fix to settle, pick the mark from the list
   and set it. The page shows the fix and the accuracy the phone claims, how far
   the mark is about to move, and refuses a fix worse than 25 m: with a 50 m
   rounding radius, a vague fix could move a mark most of the way to the edge of
@@ -1160,7 +1160,7 @@ Marks also need re-measuring after heavy weather, and there are two ways:
   for Safari does nothing for Chrome. The page says which browser it is in and
   what to check.
 
-- **By typing it in** — **Marks → Edit** on the marks page, for a position taken
+- **By typing it in** — **Marks & lines → Edit**, for a position taken
   from a chart plotter or a survey. Needs the same **Set marks** permission as the
   phone page (v0.246; it was administrators only). Whoever has just re-laid a mark
   is the one who knows what changed, and the permission already lets them move it

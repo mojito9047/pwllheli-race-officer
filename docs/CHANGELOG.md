@@ -1,5 +1,24 @@
 # Change log
 
+## v1.026
+
+**The guides and their pictures, checked against the app.** Nothing in how the app runs races has changed.
+
+- **Every race-office picture in the four PDF guides is new**, taken from one demonstration
+  copy with example settings, so they match the app as it is and each other. Cloud
+  storage has a picture of its own.
+- **About sixty corrections to the written and PDF guides.** The ones that matter on the day:
+  *Arm GPS auto-finish* is ticked on a new race and *Auto-confirm* is not; the finish line
+  of a made-up course is chosen in *Build manual course*; the leaderboard opens on IRC
+  corrected; trackers, and phones used as trackers, are added from the list on the
+  Trackers page, never typed in; the *Finish* button is green.
+- **The Bar replay section of the Race Officer's Guide** was under the wrong heading.
+- **Small wording fixes on three pages**: the activity log says where its files are and how
+  long they are kept, *Set a position from the water* says sailed races keep the old
+  position, and GPS tracking says a tracker's IMEI comes from its gateway.
+- For developers: `scripts/guide_demo.py` and `scripts/capture_admin_screens.py` replace eleven
+  screenshot scripts.
+
 ## v1.025
 
 **The public pages have a bolder look, and the race chart has a 3D view and the weather.**

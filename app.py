@@ -716,7 +716,7 @@ class PublicBaseUrlMiddleware:
 app.wsgi_app = PublicBaseUrlMiddleware(app.wsgi_app)
 
 
-# Times every request and logs the slow ones to runtime/logs/slow.log. Installed
+# Times every request and logs the slow ones to runtime/logs/slow-<date>.log. Installed
 # here so it wraps everything; a no-op unless RO_SLOW_REQUEST_MS is above zero.
 from core import slowlog          # noqa: E402
 slowlog.install(app)

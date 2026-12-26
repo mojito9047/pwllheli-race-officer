@@ -1,4 +1,4 @@
-# Pwllheli Race Officer v1.025
+# Pwllheli Race Officer v1.026
 
 A human-supervised race-management app for Pwllheli Sailing Club racing. It helps the race officer prepare races, recommend or build courses, manage entries, run configurable RRS 26-style start sequences, log horn events, record finish times, calculate IRC/YTC race results, score race series, publish competitor information pages and keep video evidence of starts and finishes.
 
@@ -28,6 +28,10 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 
 ## Recent releases
 
+### v1.026 update
+- **The guides checked against the app**: about sixty corrections, and every race-office picture in the PDF
+  guides retaken from a demonstration copy with example settings.
+
 ### v1.025 update
 - **The public pages have a bolder look**, on phones, computers and the clubhouse screen, under one dark
   header with the burgee and the club's name. The home page opens with every series rolled up.
@@ -54,15 +58,6 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
   race to a finish with no buoy is measured in full. The leg tables measure on the race's own lines.
 - **Old wind is no longer shown as the wind now**: five minutes after the station stops answering, the wind
   reads "—" and nothing is worked out from it.
-
-### v1.021 update
-- **The competitor pages work like an app on a phone**: add them to the home screen, tap a boat for its
-  card, star favourite boats, and a layout that gets to the chart and the times sooner. The race page opens
-  on the Chart, and Provisional results takes the place of Entries after the finish.
-- **Phone notifications**, switched on in Settings: race started, postponed, shortened, results up, and a
-  starred boat finishing. A new `data/push.db`; tick it under Off-site backup if you make those.
-- **A passage race across the Irish Sea can be followed end to end**: saved fixes are kept, the chart runs
-  to 48 hours. The Windows guide covers setting up the hut PC to come back after a power cut. MIT licence.
 
 ## Main features
 
@@ -97,7 +92,7 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 **What everyone else sees**
 
 - Public **competitor pages** — one responsive page for phones, tablets and PCs. Its **Chart** tab shows the fleet live, winds back through the race so far and plays it at up to 60x, with a translucent leaderboard rolling up over it.
-- That leaderboard offers the order on the water or an **estimated IRC/YTC corrected order**, projected from its average pace since the start (the default), its pace over the last twenty minutes, or its pace against its polar. Whichever is chosen drives the order *and* the times beside it. It is labelled an estimate, not a result.
+- That leaderboard opens on an **estimated IRC corrected order**, with YTC and the order on the water beside it. The estimate is projected from its average pace since the start (the default), its pace over the last twenty minutes, or its pace against its polar. Whichever is chosen drives the order *and* the times beside it. It is labelled an estimate, not a result.
 - A **Start photo** tab on the public race page: the hut camera's own photograph at each start signal, a few seconds after the gun, with the start line drawn on it when the buoy can be found.
 - A **clubhouse display** at `/bar` for a television in the club bar: the chart zoomed to the boats still racing, the leaderboards cycling beside it, and the start-hut camera at the start, at each rounding of the ODM and at each finish. No controls — open it once and leave it. See [`docs/BAR_DISPLAY.md`](docs/BAR_DISPLAY.md).
 - A **3D replay film** of a sailed race: the fleet in three dimensions over the real coastline, sailing the course they actually sailed, trimmed to the wind of the moment, with the hut camera cut in at the start and the finishes and the club's own branding on it. The hut PC cannot render a film and does not try — it queues the job in the club's R2 bucket and a render machine elsewhere makes it. Competitors get a link on the public pages and in the published results. See [`docs/RACE_REPLAY_3D.md`](docs/RACE_REPLAY_3D.md).

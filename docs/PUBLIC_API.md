@@ -69,7 +69,7 @@ When there is no race at all it answers `404`:
 | `status` | One of the values below. |
 | `entry_count`, `racing_count`, `finished_count` | Boats entered, still racing, and finished. A boat counts as racing from the moment it is entered, before any gun. |
 | `race_finished` | `true` once there are entries and none is still racing. |
-| `public_urls` | Links to the race's public pages and feeds, relative to the host: `current`, `desktop`, `mobile`, `state`, `positions`, `track`. `state` is the one pinned to this race. |
+| `public_urls` | Links to the race's public pages and feeds, relative to the host: `current`, `desktop`, `mobile`, `state`, `positions`, `track`, `weather`. `state` is the one pinned to this race. |
 
 `status` is worked out when asked, in this order:
 
@@ -273,7 +273,7 @@ Race 619, a fixed course shortened at mark 4 after the second rounding. Arrays a
     "shortened_at": {"index": 1, "mark": "4", "display": "4", "label": "4 (rounding 1)", "time": "2026-08-13T12:10:51"},
     "sailed": {
       "sequence_text": "1p 4p",
-      "length_nm": 2.76,
+      "length_nm": 2.77,
       "marks": [],
       "expanded_marks": [],
       "legs": [
@@ -297,7 +297,7 @@ Race 619, a fixed course shortened at mark 4 after the second rounding. Arrays a
 }
 ```
 
-In full, `sailed.legs` is `O→1`, `1→4`, then `4→Finish`: 0.211 + 1.201 + 1.344 = 2.76 nm.
+In full, `sailed.legs` is `O→1`, `1→4`, then `4→Finish`: 0.221 + 1.201 + 1.344 = 2.77 nm.
 
 ### Using it from a display
 

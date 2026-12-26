@@ -115,8 +115,9 @@ period was done; it was just not recorded.
 
 Each day now goes to its own file named for the day —
 `activity-2026-08-17.log` — which is never renamed, so nothing can block it.
-Both namings are listed in **Settings → Activity log**, so older files stay
-readable. `slow.log` was the same and got the same fix.
+Both namings are listed on the activity log page (linked from **Settings → Recent
+hardware events**), so older files stay
+readable. The slow-request log was the same and got the same fix.
 
 ## A race recorded no video, and the buffer folder has one old file
 
@@ -277,9 +278,9 @@ right shape and still starts and ends where the boat did; there are simply
 fewer points between. Since the replay runs at six times life, the difference
 is not visible.
 
-It is worth a look all the same, because at the club's five-second reporting
-interval this should not happen: a 2h40 race is about 1,900 fixes a boat
-against a share of 6,600. If a boat is being thinned, check its reporting
+It is worth a look all the same, because at the rates the club's trackers
+report this should not happen: even at a fix every five seconds a 2h40 race is
+about 1,900 fixes a boat against a share of 6,600. If a boat is being thinned, check its reporting
 interval on the **Trackers** page &mdash; something is reporting far faster than
 it was set to.
 
@@ -311,20 +312,21 @@ Two causes worth separating.
 - **The mark has dragged, a long way.** Three tests decide a rounding now (the
   radius, the 750 m gate, and closest-approach-and-departure), so a drag has to be
   large to defeat all three &mdash; but the walk is sequential, so when one does,
-  every mark behind it stalls. Re-measure it &mdash; *Marks &rarr; Set a position
-  from the water*. A correction made **during** the race counts for that race,
+  every mark behind it stalls. Re-measure it &mdash; *Marks & lines &rarr; Set a
+  position from the water*. A correction made **during** the race counts for that race,
   including the boats that had already rounded.
 - **The race is set to the wrong finish line.** A race sailed to the ISORA line
   but left on the club line (or the other way round) is being tested against a
-  line the boats never cross, so no finish ever fires. Check **Finish line** on
-  the Course & start tab.
+  line the boats never cross, so no finish ever fires. The lines come with the
+  course: a fixed course has its own, and a made-up one chooses them in **Build
+  manual course** on the Course & start tab.
 
 ## GPS tracking: no trackers reporting
 
 Open the **Trackers** page and **Settings → GPS tracking**. Check:
 
 - GPS tracking is **enabled** and the Traccar base URL + API token are set (Settings). The token must have device-management rights for the app to add/remove devices.
-- The status says a number are *reporting (a fix within the last hour)* — a red or "never" dot means that tracker has not sent a recent fix. Confirm the tracker is powered, has cellular coverage, and is provisioned to report to the relay's Queclink port.
+- The status says a number are *reporting (a fix within the last hour)* — a red or "never" dot means that tracker has not sent a recent fix. Confirm the tracker is powered, has cellular coverage, and is provisioned to report to the relay's port for its make.
 - **"Could not read Traccar: HTTP Error 403"** — the Traccar base URL is behind Cloudflare and the request is being bot-blocked. The app sends a normal User-Agent to avoid this (v0.167+); make sure the hut app is up to date.
 - **"Traccar base URL/API token contains a non-ASCII character"** — a "smart" dash or quote was pasted into the field; re-type it as plain text.
 - No boats on the race map: the boat must have a tracker assigned (Trackers page) **and** be entered in the race.
@@ -556,7 +558,7 @@ If it still fails after upgrading:
 - **A genuinely dead link now fails quickly.** If the message comes back within a
   minute or two rather than after twenty, the problem is the connection or the
   credentials, not the timeout: check the account id, bucket and keys in
-  **Settings → Video recording**.
+  **Settings → Cloud storage (Cloudflare R2)**.
 - Evidence video is never affected. The full-quality clip stays on the hut PC
   whatever happens to the public copy; only the public web copy goes to R2.
 
@@ -598,7 +600,7 @@ Two places to look, in this order:
    involved:
 
    ```bash
-   findstr assistant runtime\logs\slow.log
+   findstr assistant runtime\logs\slow-*.log
    ```
 
    Lines with a **200** at 3–8 seconds mean the hut answered fine and something
@@ -622,7 +624,7 @@ answer is the same whether it is reached by tapping or by posting.
 ## The Virtual Race Officer only understands short commands
 
 Look at the grey line under the heading on `/vro`, and at the **Interpreter**
-line in *Settings → Virtual Race Officer*. It says which of the two is answering:
+line in *Settings → Virtual Race Officer*. It says whether the interpreter is answering:
 
 - *"not available — no interpreter is configured"*. Nothing typed can be read;
   the page says so and offers no box. An administrator adds a model in
@@ -739,8 +741,7 @@ To clear a backlog already created: Settings &rarr; Video Recording &rarr; **Giv
 
 ## The startup log is half unreadable
 
-`runtime\logs
-ace_officer.log` reads fine for the timestamped lines and comes out as `R e q u i r e m e n t   a l r e a d y   s a t i s f i e d` for everything pip and the app printed.
+`runtime\logs\race_officer.log` reads fine for the timestamped lines and comes out as `R e q u i r e m e n t   a l r e a d y   s a t i s f i e d` for everything pip and the app printed.
 
 Two cmdlets were writing the one file and they do not agree on a default encoding: `Add-Content` for the timestamped lines, `Tee-Object` for the piped output. On some builds of Windows PowerShell 5.1 `Tee-Object` writes UTF-16LE, so half the file was two-byte characters read as one. Windows 11's newer 5.1 build writes UTF-8 from `Tee-Object`, which is why it only showed on the hut.
 

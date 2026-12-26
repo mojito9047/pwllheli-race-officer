@@ -28,20 +28,11 @@ fresh clone. Run them from the repo root, e.g. `python scripts/build_release_zip
 
 | Script | Purpose |
 |--------|---------|
-| `capture_screens.py` | Dashboard, series, race-sheet tabs (incl. Shorten course), boats, publish → `screenshots/`. |
-| `capture_reference_screens.py` | Settings sections, boats, marks, backup → `ref_screens/`. |
-| `capture_track_screens.py` | GPS-tracking figures, incl. the Course & start tab → `screenshots/`. Also needs `RO_CAP_RACE_ID`. |
-| `capture_v253_screens.py` | Dashboard, tracker-battery warning and activity log → `screenshots/`. Two sources: `RO_CAP_BASE` for the dashboard, `RO_CAP_DEMO_BASE` for the two that must not show real data. |
-| `capture_video_splits.py` | The `s_video_1/2/3` crops of the video settings section → `ref_screens/`. |
-| `capture_crops.py` | The `crop_classes`, `crop_classes2`, `crop_startplan` and `crop_course_*` figures and `marks_top.png`, cut from the element each one is a picture of. These used to be cropped by hand in Pillow, so re-cutting them meant pixel offsets nobody had written down — and once a page grew, the old offsets framed the wrong thing. Note `crop_classes` is the **discards** section and `crop_classes2` the rating bands, which is the other way round from how they read. |
+| `guide_demo.py` | **Development only.** The app to photograph, on http://127.0.0.1:5075: a copy of the hut sandbox's data in `runtime/guide_demo` with every login, key, address, account and tracker number replaced by an example. It refuses to start if a real one is left. |
+| `capture_admin_screens.py` | Every race-office picture in the guides, and the README's race sheet, from `guide_demo.py` → `screenshots/`, `ref_screens/`, `docs/images/`. Name pictures to take only those. |
 | `capture_competitor_screens.py` | Public competitor pages → `competitor_screens/`. |
-| `capture_pursuit_screens.py` | Pursuit race/console/public screenshots. |
-| `capture_power_screens.py` | Hut-power dashboard card / history / settings. |
-| `capture_entries_tab.py` | The entries tab screenshot. |
 | `capture_onwater_screens.py` | The Virtual Race Officer page → `ref_screens/`, as two phone screens of one conversation: three courses offered as numbered cards, then the second chosen and read back, waiting for Yes. Needs **no running app** and writes to no database of yours: it runs the app in-process against a sanitised copy of the newest backup in `HutData/` (the same copy `eval_vro.py` uses) and answers the browser's every request from it. The interpreter is a script returning what a model would for those sentences, so the figure costs nothing and comes out the same every time; the look-up, the cards, the checks and the read-back are the app's own. |
-| `capture_postpone_screens.py` | The Start console & log tab (`10_race_tab3_start.png`) and AP flying (`race_tab_start_postponed.png`) → `screenshots/`. It postpones race `RO_CAP_RACE_ID` (default 1) by writing straight into `RO_CAP_DB` (default `data/race_officer.db`), so that must be the database the app at `RO_CAP_BASE` is running on. The race and its first entry are put back as it found them. |
 | `capture_start_photo_screen.py` | The public Start photo tab at phone size → `competitor_screens/07_race_start_photo_mobile.png`. Needs **no running app**: it runs the app in-process from a throwaway copy of `data/` with one finished race seeded into it, serves it on 127.0.0.1:5059, and downloads race 90's published start photo from `assets.pwllhelisailingclub.org`, so it needs the internet. |
-| `capture_theme_refresh.py` | The figures no other capture script owns: `crop_login` and the `crop_results_*` pair → `screenshots/`, and `marks_compound`, `marks_edit`, `marks_top_check`, `marks_ping` and `s_polars_top` → `ref_screens/`. It also re-takes `dash_battery_warning.png` and `activity_log.png`, staging the flat battery by writing two low-battery fixes into the `track_positions.db` beside `RO_CAP_DB`. **Run it against a sandbox only, never the race-office PC**: there those fixes would land on a real boat's track and raise a real battery warning, and the activity-log figure would show the club's trackers by IMEI in a published PDF. |
 
 ### Simulate & verify
 
@@ -58,7 +49,7 @@ fresh clone. Run them from the repo root, e.g. `python scripts/build_release_zip
 | `fix_track_misattribution.py` | Detach one tracker's fixes from a boat they were never that boat's fixes &mdash; a device paired to one boat while physically aboard another. Dry run by default; it reports day by day which boat the device was really sitting on, measured against that boat's own tracker. Symptom and worked example: [`docs/TROUBLESHOOTING.md`](../docs/TROUBLESHOOTING.md). |
 | `refile_race_finishes.py` | Move a day's finishes, horn events and video clips off the race they were recorded against by mistake (`--from ID`) onto the race actually sailed (`--to ID`), renaming each clip's files and bucket key to what the app would have called them. `--restore-from <backup ZIP or .db>` also puts the wrong race back as a pre-incident backup has it. Dry run without `--apply`. Run it on the hut, after a backup; the bucket objects themselves are copied and the old ones deleted separately. Written for 19 September 2026, when race 87 was scored against race 1. |
 | `make_start_photos.py` | One-off: start photos for races sailed before the app took them (v1.014), cut from each start's evidence clip with the line and club logo drawn on, then uploaded and recorded against the start clip. Run **on the hut** with the installed app's own Python: `make_start_photos.py <app folder> --series N`, with `--race ID` to limit it, `--redo` to replace a photo, and `--preview <folder>` to write them out and upload and record nothing. Needs the app at v1.016 or later. |
-| `use_hut_data.py` | Run the dev box against a copy of the hut's databases (`--from <folder>`), with the credentials blanked and recording, horns, audio, uploads and ingest switched off the moment they are copied in, so it cannot act on the club's services. Your own databases are kept beside them as `*.devcopy`; `--restore` puts them back. Do that before taking screenshots: the guides are photographed from your own database. Stop the app first: it refuses while anything holds a database open. |
+| `use_hut_data.py` | Run the dev box against a copy of the hut's databases (`--from <folder>`), with the credentials blanked and recording, horns, audio, uploads and ingest switched off the moment they are copied in, so it cannot act on the club's services. Your own databases are kept beside them as `*.devcopy`; `--restore` puts them back. The guides are not photographed from it: use `guide_demo.py`. Stop the app first: it refuses while anything holds a database open. |
 
 ### 3D replay
 
@@ -93,8 +84,7 @@ fresh clone. Run them from the repo root, e.g. `python scripts/build_release_zip
    before you rebuild** or the cover asserts coverage the content hasn't got. The
    embedded screenshots are checked-in PNGs under `scripts/screenshots/`,
    `scripts/ref_screens/` and `scripts/competitor_screens/`, and are just
-   as stale-able — re-capture the pages a release changed (see the capture script's
-   `RO_CAP_BASE`, which needs the app running).
+   as stale-able — re-capture the pages a release changed, and read the captions against them.
 4. Build the release ZIP:
    ```
    python scripts/build_release_zip.py
@@ -148,96 +138,33 @@ fresh clone. Run them from the repo root, e.g. `python scripts/build_release_zip
 
 ## Capturing screenshots
 
-The `screenshots/`, `ref_screens/`, and `competitor_screens/` folders hold the
-committed PNGs the PDF builders embed. The `crop_*` figures and `marks_top.png`
-were once cut by hand. `capture_crops.py` now takes `crop_classes`, `crop_classes2`,
-`crop_startplan`, `crop_course_*` and `marks_top.png` from the element each is a
-picture of, and `capture_theme_refresh.py` does the same for `crop_login` and the
-`crop_results_*` pair in `screenshots/` (the Competitor's Guide's own pair comes from
-`capture_competitor_screens.py`), so run both alongside the others.
+The `screenshots/`, `ref_screens/` and `competitor_screens/` folders hold the
+committed PNGs the PDF builders embed.
 
-**Take the club's real trackers out first.** The dev database holds eight real
-15-digit IMEIs, and these PDFs are published. Deleting the tracker rows app-side
-is *not* enough on its own — it moves the same devices into *Trackers seen on the
-network*, which is read live from Traccar, so the page ends up listing more IMEIs
-than before. Clear `traccar_base_url` and `traccar_token` for the capture as well,
-and put both back afterwards. Before `capture_track_screens.py` saves
-`trackers_page.png` it reads the page's visible text and visible form fields, and if
-any 15-digit number is in them, it raises an error and saves nothing. That is the
-check that should have existed all along: the version committed before v0.263 mapped
-six real IMEIs to named club boats. It catches an IMEI shown as text, not one baked into an image, so the picture
-still wants a look before it is committed.
-
-The capture scripts drive Playwright against a running app. Start a **temporary
-instance** (do not disturb a live one) with security cookies relaxed so the
-headless browser can sign in over http:
+**The race-office pages** all come from one place:
 
 ```
-RO_PORT=5058 RO_HOST=127.0.0.1 RO_COOKIE_SECURE=0 RO_POWER_SIM=1 python app.py
+python scripts/guide_demo.py --live 98 --minutes-in 60       (leave it running)
+.venv/Scripts/python scripts/capture_admin_screens.py        every picture
+.venv/Scripts/python scripts/capture_admin_screens.py s_video_1 02_dashboard
 ```
 
-Then point the capture scripts at it. Credentials come from the environment (never
-hard-code them):
+The demo copies the hut sandbox's data (`runtime/hut_sim/data`, or `--from`), so the
+racing is real, and replaces everything that must not be published: passwords, keys,
+addresses, accounts, owners' names, notes and tracker numbers. Its last step searches
+the copy for each real value it took out, and it will not start if one is left. The
+capture script refuses to save a page showing a real 15-digit tracker number. Restart
+the demo if its race has finished. **Look at every picture before committing it.**
 
-```
-RO_CAP_BASE=http://127.0.0.1:5058 RO_CAP_PASSWORD=<admin password> \
-  .venv/Scripts/python.exe scripts/capture_screens.py
-```
+**Never photograph a working installation, the hut's or your own.** Its settings are
+real ones, and these pictures are published.
 
-`RO_CAP_BASE` defaults to `http://localhost:5050`, except in `capture_v253_screens.py`,
-which has no default and skips the shots it is given no base for. `RO_CAP_PASSWORD`
-falls back to `runtime/initial_admin_password.txt` if unset. The scripts capture from
-series 1 / race 1 in the current database.
+**The public pages** come from `capture_competitor_screens.py`, against a running copy
+with example settings (the demo above will do). Its docstring lists what to set:
+`RO_CAP_BASE`, `RO_CAP_PASSWORD` and the races to show.
 
-Run **every** capture script that drives an app with `RO_CAP_BASE` set. Three of them
-(`capture_power_screens`, `capture_entries_tab`, `capture_pursuit_screens`) used to
-hard-code a port and silently ignored it — two therefore drove the *live* app on
-5050, creating and deleting a race in the real database. Fixed in v0.194; they
-honour `RO_CAP_BASE` now. Two drive no app of yours and ignore it:
-`capture_onwater_screens.py` and `capture_start_photo_screen.py` run the app in their
-own process, and the second serves it on **127.0.0.1:5059**, so stop any temporary
-instance on 5059 before running it.
-
-`capture_track_screens.py` also needs **`RO_CAP_RACE_ID`** — the race whose Course &
-start tab is captured — or it skips `race_track_map.png` and
-`race_track_leaderboard.png` with a message. Pick a race whose entries include tracked
-boats that are actually moving, otherwise the figures show an empty course; those two
-images illustrate the feature best when captured during a race (or from a database
-being fed by `simulate_trackers.py`).
-
-### Figures that must not come from the race-office PC
-
-`capture_v253_screens.py` reads **two** bases, and the split is deliberate. The
-dashboard is taken from `RO_CAP_BASE` — the real machine, because the hardware
-cards are only worth photographing with real hardware behind them. The
-tracker-battery warning and the activity log come from `RO_CAP_DEMO_BASE`, a
-throwaway instance, for two different reasons:
-
-* The real activity log names the club's trackers by their **IMEI**, and these
-  PDFs are published. The demo log names `SIM-1`.
-* The battery warning only renders when a tracker assigned to a boat is flat.
-  Waiting for that is not a plan.
-
-A demo instance is a `git worktree` of the current commit (so it has its own
-`data/` and `runtime/` — `DATA_DIR` is fixed relative to the repo root and cannot
-be pointed elsewhere) with a handful of boats, five trackers and one race seeded
-into it, `track_ingest_secret` set in `hardware_settings`, and a track written
-straight in by `insert_backfilled_positions` so the fleet is mid-race the moment
-the browser opens. Beware two traps that cost time the first time round:
-
-* `search_boats` filters on `status = 'ACTIVE'`, **upper case**. Seed lower-case
-  and every Boat dropdown silently reads "unassigned" while the map still labels
-  the boats correctly.
-* Back-fill from `race_first_start_dt`, not from `races.start_time`. The class
-  offset means the gun can be minutes later, and fixes before it are ignored —
-  which reads as a boat that has rounded nothing, only for the *fastest* boat,
-  which looks exactly like a bug in the rounding rule.
-
-Log lines for the activity-log figure are made by performing the actions, not by
-writing them into the file. Delete the day's `data/logs/activity-YYYY-MM-DD.log`
-first (one file per day, named for it; stop the app — Windows holds it open) or the
-fresh instance's first settings save, which diffs every key from blank, fills the
-figure.
+`capture_onwater_screens.py` and `capture_start_photo_screen.py` run the app in their own
+process and need nothing running; the second serves it on **127.0.0.1:5059**.
 
 ## Simulating a fleet
 

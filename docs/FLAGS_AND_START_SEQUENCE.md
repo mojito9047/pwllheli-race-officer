@@ -106,7 +106,7 @@ The app has manual controls for:
 - Postpone.
 - Abandon.
 
-These are logged as race events. The current visual flag panel models the normal start-sequence class/P flags plus Code flag S for a shortened course (below), but does not yet model every recall/postponement/abandonment flag combination. The race officer remains responsible for hoisting and lowering those flags correctly.
+These are logged as race events. The flag panel shows the normal start-sequence class/P flags, AP while a race is postponed, and Code flag S for a shortened course (below). It does not show the flags for a recall or an abandonment. The race officer remains responsible for hoisting and lowering those flags correctly.
 
 ## Shortened course (Code flag S)
 
@@ -117,7 +117,7 @@ When the race officer shortens the course from the **Shorten course** tab, the a
 Potential next additions:
 
 - Configurable preparatory flags other than P.
-- Full displayed-state model for AP, X, First Substitute, N and other race-management flags.
+- Displaying X, First Substitute, N and other race-management flags.
 - Audio prompts for physical flag handling as well as horn/audio signals.
 
 ---

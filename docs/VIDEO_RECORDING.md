@@ -7,7 +7,7 @@ The app uses FFmpeg to keep a rolling video buffer. Event clips are then cut fro
 When video recording is enabled and the recorder is healthy:
 
 - Start clip: around the actual start signal for each configured start.
-- Finish clip: when the blue **Finish** button is used.
+- Finish clip: when the green **Finish** button is used.
 - Manual horn clip: when the app manual horn button or physical manual horn input is used.
 
 The exact pre/post duration can be configured in **Settings → Video Recording**.
@@ -284,3 +284,4 @@ The Video Recording settings are grouped into six subsections:
 3. **Public video and live image publishing** — public clip quality and live-image upload mode. The bucket and its keys are in their own section, **Cloud storage (Cloudflare R2)**.
 4. **Camera zoom / PTZ presets** — Hikvision-style preset switching and diagnostics.
 5. **Recorder status** — current recorder health, latest segment, live-frame age and log tail.
+6. **Public live stream** — the address of the relay's live stream page, for the public Live camera tab.

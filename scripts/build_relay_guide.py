@@ -60,9 +60,9 @@ styles.add(ParagraphStyle(name="H1", fontName="Helvetica-Bold", fontSize=19,
                           leading=23, textColor=NAVY_DARK, spaceBefore=0, spaceAfter=4))
 styles.add(ParagraphStyle(name="H1Kicker", fontName="Helvetica-Bold", fontSize=10.5,
                           leading=13, textColor=GOLD, spaceBefore=0, spaceAfter=2))
-styles.add(ParagraphStyle(name="H2", fontName="Helvetica-Bold", fontSize=13.5,
+styles.add(ParagraphStyle(name="H2", keepWithNext=1, fontName="Helvetica-Bold", fontSize=13.5,
                           leading=17, textColor=NAVY, spaceBefore=16, spaceAfter=6))
-styles.add(ParagraphStyle(name="H3", fontName="Helvetica-Bold", fontSize=11,
+styles.add(ParagraphStyle(name="H3", keepWithNext=1, fontName="Helvetica-Bold", fontSize=11,
                           leading=14, textColor=NAVY_DARK, spaceBefore=11, spaceAfter=4))
 styles.add(ParagraphStyle(name="Body", fontName="Helvetica", fontSize=10, leading=14.5,
                           textColor=colors.HexColor("#1f2937"), spaceAfter=7, alignment=TA_LEFT))
@@ -446,7 +446,7 @@ story.append(bullets([
     "A <b>Cloudflare account</b> managing <b>pwllhelisailingclub.org</b>, with the hut already "
     "reachable through a Cloudflare Tunnel.",
     "A <b>Debian 12</b> machine for the relay itself — a VPS, or a container on a home server (Chapter 3 covers both).",
-    "Router access, if you want GPS tracking — it needs one forwarded port (Chapter 6).",
+    "Access to the router's or the VPS's firewall, if you want GPS tracking — it needs one forwarded port (Chapter 6).",
 ]))
 
 story.append(Paragraph("Hostnames", styles["H2"]))
@@ -672,8 +672,8 @@ story += note_box(
 story.append(Paragraph(
     "<b>5055 is worth keeping open.</b> It carries the OsmAnd protocol, and two useful things speak "
     "it. The free <b>Traccar Client</b> phone app is the first: set its server to "
-    "<b>track.pwllhelisailingclub.org:5055</b>, give it a device identifier, add that identifier on "
-    "the app's Trackers page, and a phone in a pocket becomes a tracker — the cheapest way to put a "
+    "<b>track.pwllhelisailingclub.org:5055</b>, give it a device identifier, add it from "
+    "<b>Trackers seen on the network</b> on the app's Trackers page, and a phone in a pocket becomes a tracker — the cheapest way to put a "
     "rescue RIB, the committee boat or a volunteer's boat on the chart without a spare tracker or "
     "burning its battery. The second is <b>simulate_trackers.py</b>, which reports over "
     "the same protocol, so a whole simulated fleet can be sailed round the course through the real "

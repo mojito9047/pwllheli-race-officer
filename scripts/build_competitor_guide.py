@@ -50,7 +50,7 @@ styles.add(ParagraphStyle(name="H1", fontName="Helvetica-Bold", fontSize=19,
                            leading=23, textColor=NAVY_DARK, spaceBefore=0, spaceAfter=4))
 styles.add(ParagraphStyle(name="H1Kicker", fontName="Helvetica-Bold", fontSize=10.5,
                            leading=13, textColor=GOLD, spaceBefore=0, spaceAfter=2))
-styles.add(ParagraphStyle(name="H2", fontName="Helvetica-Bold", fontSize=13.5,
+styles.add(ParagraphStyle(name="H2", keepWithNext=1, fontName="Helvetica-Bold", fontSize=13.5,
                            leading=17, textColor=NAVY, spaceBefore=16, spaceAfter=6))
 styles.add(ParagraphStyle(name="Body", fontName="Helvetica", fontSize=10, leading=14.5,
                            textColor=colors.HexColor("#1f2937"), spaceAfter=7, alignment=TA_LEFT))
@@ -236,8 +236,7 @@ story.append(Paragraph(
     "Turn the phone sideways and it is wide enough for the ordinary tables, the same as a tablet. Where a table "
     "is still too wide for the screen - the results are nine columns - <b>the table scrolls sideways inside its "
     "own panel</b> and the rest of the page stays where it is, so you can drag the columns across without losing "
-    "your place. Before v0.257 the right-hand end was simply cut off, taking the <b>Finish video</b> link with "
-    "it.", styles["Body"]))
+    "your place.", styles["Body"]))
 
 story.append(PageBreak())
 
@@ -422,8 +421,8 @@ story.append(bullets([
     "<b>Finish video</b> - a link to a video clip of the finish, where the club records and publishes one.",
 ]))
 story.append(Paragraph(
-    "The <b>Entries</b>, <b>Chart</b> and <b>Course analysis</b> tabs stay where they are after the race, and "
-    "the last two become a <b>record of the conditions</b>: instead of the wind right now, they show the "
+    "<b>Provisional results</b> takes the place of <b>Entries</b> after the race. The <b>Chart</b> and "
+    "<b>Course analysis</b> tabs stay where they are and become a <b>record of the conditions</b>: instead of the wind right now, they show the "
     "<b>average wind over the race</b>, measured at the start hut between the warning signal and the last boat "
     "finishing. The wind chips change to <b>Average TWD</b>, <b>Average TWS</b> (with the range it varied over) "
     "and <b>Peak gust</b>, and the chart's wind arrow points the average way. It is a useful thing to look back "
@@ -483,7 +482,7 @@ story.append(Paragraph(
     "everyone sails to their handicap they would all finish at about the same time. The first boat across the "
     "line at the end wins.", styles["Body"]))
 story.append(Paragraph(
-    "On the race page you'll see a <b>Start times</b> list instead of the usual course analysis:", styles["Body"]))
+    "On the race page you'll see a <b>Start times</b> list in place of the usual entries:", styles["Body"]))
 story.append(bullets([
     "Every boat is listed with its own <b>start time</b>, earliest first.",
     "The <b>next boat due to start is highlighted</b>, and each row counts down to its start — so you can see "
@@ -577,11 +576,11 @@ story.append(Paragraph(
     "Whichever you pick drives the <b>order and the times printed beside it</b>, so the board cannot contradict "
     "itself as you read down it.", styles["Body"]))
 story += note_box(
-    "The simplest method is the default, and not because it is the most accurate - it is not. Its error is "
-    "much the same for every boat at any moment, because the whole fleet has just sailed the same slow beat or "
-    "the same fast reach. A leaderboard ranks boats against each other, so an error they all share cancels out, "
-    "while a per-boat one shuffles the order. Over the night race of 8 August it had the finishing order right "
-    "for 99% of the race against 63-83% for the others, despite being further out on each individual boat.")
+    "The simplest method is the default because it is best at the order. Played back over 23 club races, it had "
+    "the IRC winner right in 16 of 21 a third of the way round, 20 of 22 at halfway and 21 of 22 near the end. "
+    "The polar pace factor had 19 of 22 at halfway, though its finish times were closer: about 7% out against "
+    "10%. Average pace is wrong by much the same for every boat, because the whole fleet has just sailed the "
+    "same slow beat or the same fast reach, and an error they all share does not change the order.")
 story += note_box(
     "Nothing is estimated for the first ten minutes of racing — before the first mark a boat's pace is mostly "
     "which end of the line it started. After that the estimate settles quickly, but it remains an estimate and "

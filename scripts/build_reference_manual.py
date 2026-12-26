@@ -59,9 +59,9 @@ styles.add(ParagraphStyle(name="PartLabel", fontName="Helvetica-Bold", fontSize=
                            leading=13, textColor=GOLD, spaceBefore=0, spaceAfter=2))
 styles.add(ParagraphStyle(name="H1", fontName="Helvetica-Bold", fontSize=18,
                            leading=22, textColor=NAVY_DARK, spaceBefore=0, spaceAfter=4))
-styles.add(ParagraphStyle(name="H2", fontName="Helvetica-Bold", fontSize=13, leading=16.5,
+styles.add(ParagraphStyle(name="H2", keepWithNext=1, fontName="Helvetica-Bold", fontSize=13, leading=16.5,
                            textColor=NAVY, spaceBefore=15, spaceAfter=6))
-styles.add(ParagraphStyle(name="H3", fontName="Helvetica-Bold", fontSize=11, leading=14.5,
+styles.add(ParagraphStyle(name="H3", keepWithNext=1, fontName="Helvetica-Bold", fontSize=11, leading=14.5,
                            textColor=NAVY_DARK, spaceBefore=10, spaceAfter=4))
 styles.add(ParagraphStyle(name="Body", fontName="Helvetica", fontSize=9.6, leading=13.8,
                            textColor=colors.HexColor("#1f2937"), spaceAfter=7, alignment=TA_LEFT))
@@ -81,7 +81,7 @@ styles.add(ParagraphStyle(name="WarnLabel", fontName="Helvetica-Bold", fontSize=
                            textColor=colors.HexColor("#842029"), spaceAfter=2))
 styles.add(ParagraphStyle(name="CodeBlock", fontName="Courier", fontSize=8.4, leading=12,
                            textColor=CODE_FG))
-styles.add(ParagraphStyle(name="TOCHeading", fontName="Helvetica-Bold", fontSize=10.3, leading=20,
+styles.add(ParagraphStyle(name="TOCHeading", fontName="Helvetica-Bold", fontSize=10.3, leading=18.5,
                            textColor=colors.HexColor("#1f2937")))
 styles.add(ParagraphStyle(name="TOCPart", fontName="Helvetica-Bold", fontSize=11.5, leading=26,
                            textColor=GOLD, spaceBefore=8))
@@ -321,6 +321,10 @@ story.append(bullets([
     "public live camera stream.",
     "<b>Part VI — Administration and reference:</b> rating sources, polars, branding, backup/restore, "
     "environment variables, status codes and a good-practice checklist.",
+    "<b>Part VII — Pursuit races.</b>",
+    "<b>Part VIII — GPS tracking:</b> trackers, the live fleet and automated finishes.",
+    "<b>Part IX — The Virtual Race Officer:</b> running racing from a phone.",
+    "<b>Part X — 3D race replay films.</b>",
 ]))
 
 story.append(PageBreak())
@@ -477,18 +481,19 @@ story.append(figure("crop_login.png", "The sign-in page.", max_h=7.5 * cm))
 
 story.append(Paragraph("User roles", styles["H2"]))
 story.append(Paragraph(
-    "Every login account has one of two roles:", styles["Body"]))
+    "Every login account has one of three roles:", styles["Body"]))
 story.append(bullets([
     "<b>Admin</b> — full access to everything, including Settings and restoring a backup.",
     "<b>Race officer</b> — can run races and use everything needed on race day, but <b>Settings is "
     "read-only</b> and <b>restoring a backup is not allowed</b> (downloading one is fine). Opening Settings as "
     "a race officer shows every value greyed out, with a “Read-only · administrator access required” note in "
     "place of the Save button. The limit is enforced on the server too, not just hidden in the page.",
+    "<b>Mark layer</b> — can only set mark positions from the phone page. See below.",
 ]))
 story.append(Paragraph("Managing users (Settings → Users)", styles["H2"]))
 story.append(Paragraph(
     "Users management is admin only. Every race-office login is a row here: username, display name, role "
-    "(an <b>Admin</b>/<b>Race officer</b>/<b>Mark layer</b> dropdown), whether it may set mark positions, "
+    "(an <b>Admin</b>/<b>Race officer</b>/<b>Mark layer</b> dropdown), whether it may use the Virtual Race Officer (<b>VRO</b>) and set mark positions, "
     "status (Active/Inactive), and last login. Each row has "
     "its own inline Save (edit display name, role, status, or set a new password) and a Delete button — except "
     "for the account you're currently signed in as. Add a user with the form at the bottom: Username, Display "
@@ -649,7 +654,7 @@ story.append(Paragraph(
     "is a measurement that needs retaking after heavy weather. There are two ways.", styles["Body"]))
 story.append(Paragraph(
     "<b>By dragging it or typing it in.</b> Drag the mark on the Marks tab's map, or use <b>Edit</b> on any simple mark, for a position from a chart "
-    "plotter or a survey. Administrators only. The same panel carries the mark's own <b>rounding radius</b>: "
+    "plotter or a survey. It needs the <b>Set marks</b> permission. The same panel carries the mark's own <b>rounding radius</b>: "
     "leave it blank and the mark follows the figure in Settings (50&#160;m by default), including when that "
     "figure changes later. Set it only for a mark that needs its own — a buoy on a long scope swings a wide "
     "circle, while the same generous figure at a mark rounded twice in one course would start counting "
@@ -751,8 +756,8 @@ story.append(Paragraph(
     "of a competitor's worst scores dropped once 1, 2, 3… races are completed; the last value is reused if "
     "more races are sailed than the list has entries. <b>Minimum races to constitute series</b> sets when a "
     "class's results stop being labelled provisional.", styles["Body"]))
-story.append(figure("crop_classes.png", "Discard profile, constitution threshold, and the series-level "
-                                         "publish/export buttons (Chapter 12).", max_h=9 * cm))
+story.append(figure("crop_classes.png", "The discard profile, and the number of races that "
+                                         "constitutes a series.", max_h=9 * cm))
 
 story.append(Paragraph("Rating-band classes", styles["H2"]))
 story.append(Paragraph(
@@ -872,8 +877,8 @@ story.append(bullets([
     "<b>Abandon</b> — log an abandoned race.",
 ]))
 story += note_box(
-    "The visual flag panel models the normal warning/preparatory/start class-flag sequence, but does not "
-    "model every recall, postponement or abandonment flag combination — the race officer remains responsible "
+    "The visual flag panel shows the normal warning/preparatory/start class-flag sequence, AP while "
+    "postponed and S for a shortened course, but not the flags for a recall or an abandonment — the race officer remains responsible "
     "for the actual flags flown and the on-the-water decision.", kind="warn")
 
 story.append(Paragraph("Postponing a start", styles["H2"]))
@@ -921,7 +926,7 @@ story.append(PageBreak())
 # ------------------------------------------------------------ Chapter 10
 story += part_heading("Part III — Running a series of races", "Chapter 10", "Recording finishes")
 story.append(Paragraph(
-    "As boats cross the line, use the Entries & finish times tab. The blue <b>Finish</b> button records the "
+    "As boats cross the line, use the Entries & finish times tab. The green <b>Finish</b> button records the "
     "finish time, sounds the horn and adds a log entry in one action. For anything other than a normal "
     "finish, set a status instead (see the status-code table in Chapter 21).", styles["Body"]))
 story.append(figure("11_race_tab4_finish.png", "Entries & finish times: one row per boat with its ratings, "
@@ -956,13 +961,13 @@ story.append(Paragraph(
     "no separate “compute” step. IRC corrected time = elapsed × IRC TCC; YTC corrected time = elapsed × 1000 "
     "÷ YTC number. Separate tables are produced per rating-band class, with an overall table where classes "
     "share a start.", styles["Body"]))
-story.append(figure("crop_results_top.png", "Race results (1 of 2): status and the first results table.",
+story.append(figure("crop_results_top.png", "Race results (1 of 2): IRC overall, then each IRC class.",
                      max_h=15.5 * cm))
 story.append(PageBreak())
-story.append(figure("crop_results_bottom.png", "Race results (2 of 2): remaining classes and any boats "
-                                                "excluded from a table for missing a rating.", max_h=15.5 * cm))
+story.append(figure("crop_results_bottom.png", "Race results (2 of 2): YTC, and the boats left out of it "
+                                                "for want of a YTC number.", max_h=15.5 * cm))
 story.append(Paragraph(
-    "<b>Download IRC/YTC CSV</b> exports this race's results. On the series page, <b>Series results</b> "
+    "<b>Sailwave CSV (IRC)</b> and <b>(YTC)</b> export this race for Sailwave. On the series page, <b>Series results</b> "
     "rolls every scored race into running totals automatically — discarded scores appear struck through, "
     "ties are broken per RRS Appendix A8 (race ties use A7 equal-points scoring), and each table shows "
     "whether it is yet constituted.", styles["Body"]))
@@ -974,12 +979,12 @@ story.append(PageBreak())
 story += part_heading("Part III — Running a series of races", "Chapter 12", "Publishing results")
 story.append(Paragraph(
     "Publishing is done from the <b>Series</b> page and always produces a document covering every race in "
-    "the series: <b>Download CSV</b> (spreadsheet), <b>Preview HTML</b> (opens it in a tab to look at), "
+    "the series: <b>Sailwave CSV (IRC)</b> and <b>(YTC)</b> (import files for Sailwave), <b>Preview HTML</b> (opens it in a tab to look at), "
     "<b>Download HTML</b> (a single self-contained file to upload by hand) and, from v0.281, "
     "<b>Publish to website</b>.", styles["Body"]))
 story.append(Paragraph(
     "<b>Publish to website</b> uploads the document to the club's public Cloudflare R2 bucket — the "
-    "same bucket the public race videos use, configured under Settings \u2192 Video recording, so there "
+    "same bucket the public race videos use, configured under Settings \u2192 Cloud storage (Cloudflare R2), so there "
     "is one set of credentials and one public base URL rather than two. The button is hidden until that "
     "bucket is configured, and each series publishes into <b>results/series-&lt;id&gt;/</b>.",
     styles["Body"]))
@@ -996,8 +1001,8 @@ story.append(Paragraph(
     "so the competitor page can show the latest link without a signed request to Cloudflare on a public "
     "page. Nothing is recorded unless the upload succeeded, and a failure reports what went wrong rather "
     "than asking you to try again.", styles["Body"]))
-story.append(figure("04_series_detail_top.png", "The series toolbar: Add race to series, Download CSV, "
-                                                 "Preview HTML and Download HTML."))
+story.append(figure("04_series_detail_top.png", "The series toolbar: Add race to series, the Sailwave CSV files, "
+                                                 "Preview HTML, Download HTML, Publish to website and Published."))
 story.append(figure("13_publish_html.png", "The published results document: branding banner, jump-to-race "
                                             "toolbar, and colour-coded top-three places."))
 story += note_box(
@@ -1120,8 +1125,8 @@ story.append(Paragraph(
     "coalesces them into a single horn sound rather than sounding twice, and the shared countdown is "
     "spoken once.", styles["Body"]))
 story += note_box(
-    "There is no built-in protest or redress workflow, and the current flag panel does not yet model every "
-    "AP/X/First Substitute/N/S combination. The horn remains the authoritative signal — browser pages only "
+    "There is no built-in protest or redress workflow, and the flag panel does not show X, First "
+    "Substitute or N. The horn remains the authoritative signal — browser pages only "
     "display the countdown and flags.")
 
 story.append(PageBreak())
@@ -1198,14 +1203,14 @@ story += (field_table([
      "be demoed before the cables are wired. Any real configured port overrides the simulator for that device."),
 ]))
 story += note_box(
-    "History is stored in <b>data/power_history.db</b>, separate from the race database. It is <b>not</b> "
-    "included in the Backup / restore sections and is excluded from release ZIPs, so continuous telemetry "
-    "never bloats the race data.")
+    "History is stored in <b>data/power_history.db</b>, separate from the race database. It has its own "
+    "section on the Backup / restore page and is never in a release ZIP, so continuous telemetry does not "
+    "bloat the race data.")
 story.append(Paragraph("Dashboard card", styles["H2"]))
 story.append(Paragraph(
     "The <b>Hut power</b> card on the Dashboard shows the battery state of charge, voltage and current, solar "
     "input, charger state, and the estimated hut consumption. It refreshes every few seconds.", styles["Body"]))
-story.append(figure("s_power_card.png", "The Dashboard Hut power card (shown here with the simulator on).",
+story.append(figure("s_power_card.png", "The Dashboard Hut power card.",
                     max_h=7 * cm))
 story.append(Paragraph("Hut consumption (derived load)", styles["H2"]))
 story.append(Paragraph(
@@ -1234,7 +1239,7 @@ story.append(figure(os.path.join(REF_DIR, "s_video_1.png"), "Camera input and re
                                                              "rolling live-preview buffer.", max_h=10.5 * cm))
 story.append(Paragraph("RTSP setup", styles["H2"]))
 story += (field_table([
-    ("RTSP recording/main stream URL", "e.g. rtsp://user:pass@192.168.1.157:554/Streaming/Channels/101 "
+    ("RTSP recording/main stream URL", "e.g. rtsp://user:pass@192.0.2.10:554/Streaming/Channels/101 "
      "(channel 101 = main stream on a Hikvision-style camera). Credentials are embedded directly in the URL."),
     ("Recording mode", "Camera stream copy (recommended) copies the camera's existing H.264/H.265 stream "
      "without re-encoding — much smaller CPU load and file overhead; the alternative re-encodes with an "
@@ -1257,7 +1262,7 @@ story += note_box(
     "periodic freezes, since the app faithfully copies whatever sparse frames the camera actually sends.")
 
 story.append(figure(os.path.join(REF_DIR, "s_video_2.png"), "Public video and live-image publishing "
-                                                             "(Cloudflare R2) — see Chapter 17.", max_h=10.5 * cm))
+                                                             "— see Chapter 17.", max_h=10.5 * cm))
 
 story.append(Paragraph("Camera PTZ presets", styles["H2"]))
 story.append(Paragraph(
@@ -1363,6 +1368,8 @@ story += (field_table([
     ("Public base URL", "In Cloud storage. The public/custom domain competitor browsers actually load from."),
     ("Object prefix", "In Cloud storage. Folder-style prefix inside the bucket, e.g. race-videos."),
 ]))
+story.append(figure(os.path.join(REF_DIR, "s_r2.png"), "Settings → Cloud storage (Cloudflare R2): the public bucket and its keys.",
+                    max_h=7 * cm))
 story.append(Paragraph(
     "<b>Save and test R2 upload</b> (in Cloud storage, and no longer waiting for video publishing to be "
     "switched on) writes a small test file and checks it's publicly reachable; if the "
@@ -1521,13 +1528,13 @@ story.append(Paragraph(
 story.append(figure("backup_restore.png", "Backup / restore: one restore form, from an off-site backup or a "
                                           "ZIP, the selectable sections, and what each contains."))
 story.append(Paragraph(
-    "The app keeps race data in <b>three</b> SQLite databases, and all three have their own section, as does "
-    "a fourth, <b>Phone notifications</b> (<b>data/push.db</b>: the phones that asked for notifications and the "
-    "club's push key pair, which every one of those subscriptions is tied to). The three are: "
+    "The app keeps race data in <b>five</b> SQLite databases, and each has its own section: "
     "<b>Database</b> (races, entries, boats, settings, users, and the activity log in <b>data/logs/</b>, of "
     "which a restore adds only the missing days), <b>GPS tracks</b> "
-    "(<b>data/track_positions.db</b> — every recorded tracker fix, and so the evidence behind GPS finishes) "
-    "and <b>Hut power history</b>. Those, plus <b>Marks/Courses/start-finish</b>, "
+    "(<b>data/track_positions.db</b> — every recorded tracker fix, and so the evidence behind GPS finishes), "
+    "<b>Hut power history</b>, <b>Phone notifications</b> (<b>data/push.db</b>: the phones that asked for "
+    "notifications and the club's push key pair, which every one of those subscriptions is tied to) and "
+    "<b>Tracker claims and status</b> (<b>data/gateway_feed.db</b>, from the club's own trackers). Those, plus <b>Marks/Courses/start-finish</b>, "
     "<b>Polars &amp; Sail charts</b> and <b>Branding Images</b>, are selected by default; <b>Videos</b> is not, "
     "because clips can make backups very large.", styles["Body"]))
 story += note_box(
@@ -1687,7 +1694,7 @@ story.append(Paragraph(
 story.append(Paragraph("Slow-request log", styles["H2"]))
 story.append(Paragraph(
     "Any request over <b>RO_SLOW_REQUEST_MS</b> (default 250 ms) is written to "
-    "<b>runtime/logs/slow.log</b> with its method, path, status and duration — one file per day, kept a "
+    "<b>runtime/logs/slow-&lt;date&gt;.log</b> with its method, path, status and duration — one file per day, kept a "
     "fortnight, and set the threshold to 0 to switch it off. It exists because when the server started refusing "
     "connections there were four plausible causes in the code and nothing recorded how long a request took. "
     "Guessing there means fixing three things that were fine and leaving the one that was not; if it happens "
@@ -1795,7 +1802,8 @@ status_rows = [
     ["DGM", "Discretionary penalty for gross misconduct"],
 ]
 status_intro = [Paragraph("Entry status codes", styles["H2"])]
-status_table = Table([["CODE", "MEANING"]] + status_rows, colWidths=[3.2 * cm, CONTENT_W - 3.2 * cm], repeatRows=1)
+status_table = Table([["CODE", "MEANING"]] + [[code, Paragraph(text, ParagraphStyle(
+    "StatusText", parent=styles["Body"], fontSize=9, leading=12, spaceAfter=0))] for code, text in status_rows], colWidths=[3.2 * cm, CONTENT_W - 3.2 * cm], repeatRows=1)
 status_table.setStyle(TableStyle([
     ("BACKGROUND", (0, 0), (-1, 0), NAVY), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
     ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"), ("FONTSIZE", (0, 0), (-1, -1), 9),
@@ -1837,12 +1845,12 @@ story.append(bullets([
     "central audio to the VHF/audio path, and confirm horn/audio/weather/video status in Settings.",
     "During the start sequence: supervise automatic horn/audio, confirm displayed flags match the physical "
     "flags hoisted, and use manual controls for recall/postpone/abandon as needed.",
-    "Prefer the blue <b>Finish</b> button so horn, log, finish time and video clip stay linked; if using a "
+    "Prefer the green <b>Finish</b> button so horn, log, finish time and video clip stay linked; if using a "
     "manual horn event for a finish, assign it from the horn/race log afterwards.",
     "Handle protests and redress outside the app, then apply the outcome by editing the affected entry "
     "directly.",
     "Back up <b>data/</b> before using “Remove Race” to delete a race sheet — it cannot be undone.",
-    "Re-publish (Download HTML / Download CSV) after any post-race correction so the club website and your "
+    "Press <b>Publish to website</b> again after any post-race correction so the club website and your "
     "records stay in step.",
     "For a public/Cloudflare deployment, set an explicit <b>RO_SECRET_KEY</b> and treat every public URL as "
     "world-readable — there is no access-key gate on them.",
@@ -1907,7 +1915,7 @@ story.append(PageBreak())
 story += part_heading("Part VIII — GPS tracking", "Chapter 24",
                       "GPS yacht tracking and automated finishes")
 story.append(Paragraph(
-    "Boats carrying low-cost <b>Queclink GL521MG</b> GPS trackers can be shown live on the race course chart, "
+    "Boats carrying GPS trackers (Pwllheli has Teltonika ATC700s and Queclink GL521MGs) can be shown live on the race course chart, "
     "with a live position-on-the-water list, and the app can detect finish-line crossings to help record "
     "finishes. Positions are shown to the race officer on the race sheet and, since v0.177, on the "
     "<b>public competitor race page</b> (course chart plus tracking columns in the entries list). The trackers report to a "
@@ -1941,8 +1949,6 @@ story += note_box(
     "things you can see: the automatic horn, and the positions competitors are shown.")
 
 story.append(Paragraph("Connection (Settings → GPS tracking)", styles["H2"]))
-story.append(figure("s_gps_tracking.png", "Settings → GPS tracking: the Traccar connection, poll interval, "
-                                          "retention, the mark-rounding radius, the rounding gate reach and the simulator toggle.", max_h=8 * cm))
 story.append(Paragraph(
     "The section is in three parts, with the SIM lookup below them. <b>Tracking and finishes</b> applies to "
     "every tracker: <b>Enable GPS tracking</b>, <b>Simulate boats</b>, <b>Sound horn on auto-confirmed GPS "
@@ -1950,6 +1956,8 @@ story.append(Paragraph(
     "Traccar connection, the poll interval, the push ingest token and <b>Ask racing boats where they are</b>. "
     "<b>The club's own trackers (tracker gateway)</b> holds the gateway settings. A club leaves blank any part "
     "it has no trackers for.", styles["Body"]))
+story.append(figure("s_gps_tracking.png", "Settings → GPS tracking: what applies to every tracker, then bought "
+                                          "trackers, the club's own, and the SIM providers.", max_h=19 * cm))
 story += (field_table([
     ("Enable GPS tracking", "Master on/off for the position poller."),
     ("Traccar base URL / API token", "The Traccar server and an API token. The token needs device-management "
@@ -2003,7 +2011,7 @@ story.append(Paragraph(
     "tracker shows how long ago it last reported with a RAG dot — <b>green</b> within 5 minutes, <b>amber</b> "
     "within the hour, <b>red</b> after — and the whole page updates live without a refresh.", styles["Body"]))
 story.append(figure("trackers_page.png", "The Trackers page: each tracker's boat assignment and a live "
-                                         "last-reported indicator.", max_h=9 * cm))
+                                         "last-reported indicator.", max_h=17 * cm))
 story.append(Paragraph(
     "There are two ways to add one. <b>Trackers seen on the network</b> (v0.190) lists the devices Traccar has "
     "heard from that are not set up here yet, most recently heard from first — switch a tracker on, pick its "
@@ -2111,7 +2119,7 @@ story.append(Paragraph(
     "yet</i> — as was GPS finish detection. Those three columns stay blank until you choose a course. Where "
     "each boat is, how fast it is going and when it last reported are the tracker's own report and are "
     "unaffected.", styles["Body"]))
-story.append(figure("race_track_map.png", "The live fleet on the course chart — a heading arrow and sail number "
+story.append(figure("race_track_map.png", "The live fleet on the course chart — a hull and a sail number "
                                           "for each tracked boat.", max_h=9 * cm))
 story.append(figure("race_track_leaderboard.png", "Position on the water: every entered boat, ordered by "
                                                   "progress round the course.", max_h=6 * cm))
@@ -2247,8 +2255,9 @@ story.append(bullets([
 
 story.append(Paragraph("Automated finishes", styles["H2"]))
 story.append(Paragraph(
-    "<b>Arm GPS auto-finish</b> and <b>Auto-confirm</b> are both ticked on a new race, on the <b>Entries &amp; "
-    "finish times</b> tab, so a finish is caught whenever it can be; untick either there if you would rather not. "
+    "<b>Arm GPS auto-finish</b> is ticked on a new race, on the <b>Entries &amp; finish times</b> tab, so a "
+    "finish is caught whenever it can be. <b>Auto-confirm</b> is not: tick it there if you want finishes recorded "
+    "without being asked. "
     "The app follows each boat through the course marks in order and only records a finish once every "
     "mark has been rounded and the boat then crosses the line — so a course that passes the ODM mid-course (e.g. "
     "O-F-O-1-O), or a shortened course, finishes correctly on the final crossing, not an early one.", styles["Body"]))
@@ -2261,8 +2270,8 @@ story.append(Paragraph(
 story.append(bullets([
     "Each detected finish is <b>proposed</b> — boat and interpolated time, with a link to the finish video to "
     "check it against. Confirm or dismiss it; a confirmed finish is tagged <b>gps-confirmed</b>.",
-    "With <b>Auto-confirm</b> left on, each detected finish is recorded straight away (tagged <b>gps-auto</b>) "
-    "and remains reviewable and editable afterwards. Untick it and detections wait as proposals instead.",
+    "With <b>Auto-confirm</b> ticked, each detected finish is recorded straight away (tagged <b>gps-auto</b>) "
+    "and remains reviewable and editable afterwards.",
     "The horn only sounds on an auto-confirmed GPS finish if that option is enabled in Settings (off by default, "
     "because GPS latency makes an automatic horn late).",
 ]))

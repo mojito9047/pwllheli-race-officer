@@ -39,7 +39,7 @@ One entry per mark, keyed by the code the club uses on its course boards (`O`, `
 - **Compound marks** (several rocks rounded as one) and **waypoints** (a point that
   bends a leg round a headland without being rounded) are described in
   [COMPOUND_MARKS.md](COMPOUND_MARKS.md) and [WAYPOINTS.md](WAYPOINTS.md).
-- Marks can also be added, moved and re-measured from the **Marks** page once the app
+- Marks can also be added, moved and re-measured from the **Marks & lines** page once the app
   is running, and a mark's position can be set from a phone alongside it.
 
 ### `courses.json`: fixed courses
@@ -78,8 +78,8 @@ writes this file. What it writes:
   moved, so races already sailed are drawn and scored against where it was.
 - `default_start` / `default_finish` mark the club's usual lines; exactly one of
   each. Every course runs from the centre of its start line to the centre of its
-  finish line, and each race can
-  choose its own start and finish line.
+  finish line. A fixed course names its own lines, and a course made up on the
+  race sheet chooses them there.
 - `camera` and `weather_station` name the device at that line. A race starting or
   finishing on a line with no camera gets no clip for it. There is one of each
   today; the lists exist so a second can be sited at another line later.
@@ -157,8 +157,8 @@ All in Settings, and all specific to the club's own kit:
 
 ## 7. GPS tracking, the relay and the live stream
 
-- **GPS tracking** needs a Traccar server for the club's trackers ([TRACKING.md](TRACKING.md),
-  [TRACKERS.md](TRACKERS.md)).
+- **GPS tracking** needs a Traccar server for bought trackers, or a tracker gateway for
+  the club's own ([TRACKING.md](TRACKING.md), [TRACKERS.md](TRACKERS.md)).
 - **The relay** (`deploy/live_stream`) is the one machine competitors reach the club
   through, and carries the live camera stream and Traccar. Pwllheli's copy names
   Pwllheli's hostnames; a club building its own sets its own in the Caddyfile and

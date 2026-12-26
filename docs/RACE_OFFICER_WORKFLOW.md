@@ -234,7 +234,7 @@ The automatic horn/audio defaults are configured in **Settings → Horn settings
 
 Use **Entries & finish times** to record finishes, status changes and race-specific ratings.
 
-- The blue **Finish** button is at the front of each entry row.
+- The green **Finish** button is at the front of each entry row.
 - **Finish** fires the horn, records the finish time, logs the event and schedules a finish video clip if recording is enabled.
 - The page answers as soon as the horn has started (*Horn sounding*), not after the blast — from v1.014 it no longer sits for the three seconds the horn sounds. A horn that fails at once still says so on the page; one that fails part-way is entered in the race log as *The horn did NOT sound for …*. Pressing **Finish** again for the same boat within 30 seconds is taken as the same finish.
 - Editable IRC and YTC fields on each entry are the ratings used for that race's results.
@@ -261,7 +261,7 @@ The Results tab shows IRC and YTC results, split by configured rating-band class
 
 ## 9. Remove Race tab
 
-Use **6. Remove Race** only when a race sheet was created in error or needs to be completely removed. The tab lists the race activity that would be lost before deletion, including whether a first warning time is set, whether a course is selected, whether the race appears to have started, entries, finishes, scoring/status records, race log events, video clips and series membership.
+Use **7. Remove Race** only when a race sheet was created in error or needs to be completely removed. The tab lists the race activity that would be lost before deletion, including whether a first warning time is set, whether a course is selected, whether the race appears to have started, entries, finishes, scoring/status records, race log events, video clips and series membership.
 
 The delete form requires confirmation. Deleting a race removes the race sheet, its entries, finish times, race log events and race video clip records/files. Because the race row is deleted, it is also removed from any series it belonged to. This cannot be undone; back up `data/` first if there is any chance the race will be needed later.
 
@@ -277,7 +277,7 @@ The page is organised into tabs under the race header. During the race those are
 
 **Start photo** is the camera's still at each start signal, with the start line drawn on it, up a few seconds after the gun for competitors to see whether they were over. It is an early guide only &mdash; your calls stand, and the page's footer says whose decisions count. The race page shows it beside the start video, with a link to the camera's own still without the line or logo (see [`VIDEO_RECORDING.md`](VIDEO_RECORDING.md#start-photo-v1014)).
 
-The **Chart** tab is the one competitors spend the race on. It shows the fleet on the course and winds back through everything recorded so far, with a translucent leaderboard rolling up over it: the order on the water, or an **estimated IRC/YTC corrected** order projected from each boat's pace. That estimate is labelled as such on the page and is not a result — the Results tab and the published scores remain authoritative.
+The **Chart** tab is the one competitors spend the race on. It shows the fleet on the course and winds back through everything recorded so far, with a leaderboard rolling up over it: an **estimated IRC corrected** order, which it opens on, the same for YTC, or the order on the water. The corrected orders are projected from each boat's pace. That estimate is labelled as such on the page and is not a result — the Results tab and the published scores remain authoritative.
 
 The competitor landing page separately shows start-hut wind, wind history and the optional live camera.
 
@@ -462,9 +462,9 @@ There are no classes in a pursuit race, and there is a single finish signal rath
 
 ## GPS tracking and automated finishes
 
-If the club is running GPS trackers (Queclink units reporting to the Traccar server on the relay), you can watch the fleet live and let the app help with finishes. Competitors see the fleet too, on the public race page's Chart tab, whenever GPS tracking is enabled in Settings — leaving it disabled is what keeps it private. Tracker *management* stays in the race office.
+If the club is running GPS trackers (bought units reporting to the Traccar server on the relay, or the club's own trackers through their gateway), you can watch the fleet live and let the app help with finishes. Competitors see the fleet too, on the public race page's Chart tab, whenever GPS tracking is enabled in Settings — leaving it disabled is what keeps it private. Tracker *management* stays in the race office.
 
-Setting up (once): on the **Trackers** page (bottom of the side menu — available to race officers), add each tracker by its IMEI and assign it to a boat. A boat's track always stays with the boat, so if you swap a tracker between boats the history follows the boats correctly. Each tracker's **last-reported** time shows with a green/amber/red dot (green within 5 minutes, amber within the hour, red after), updating live.
+Setting up (once): on the **Trackers** page (bottom of the side menu — available to race officers), switch each tracker on, find it in the list of trackers seen on the network (or heard through the gateway), pick its boat and press **Add**. There is no number to type. A boat's track always stays with the boat, so if you swap a tracker between boats the history follows the boats correctly. Each tracker's **last-reported** time shows with a green/amber/red dot (green within 5 minutes, amber within the hour, red after), updating live.
 
 On the water:
 

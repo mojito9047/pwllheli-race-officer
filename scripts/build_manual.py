@@ -50,7 +50,7 @@ styles.add(ParagraphStyle(name="H1", fontName="Helvetica-Bold", fontSize=19,
                            leading=23, textColor=NAVY_DARK, spaceBefore=0, spaceAfter=4))
 styles.add(ParagraphStyle(name="H1Kicker", fontName="Helvetica-Bold", fontSize=10.5,
                            leading=13, textColor=GOLD, spaceBefore=0, spaceAfter=2))
-styles.add(ParagraphStyle(name="H2", fontName="Helvetica-Bold", fontSize=13.5,
+styles.add(ParagraphStyle(name="H2", keepWithNext=1, fontName="Helvetica-Bold", fontSize=13.5,
                            leading=17, textColor=NAVY, spaceBefore=16, spaceAfter=6))
 styles.add(ParagraphStyle(name="Body", fontName="Helvetica", fontSize=10, leading=14.5,
                            textColor=colors.HexColor("#1f2937"), spaceAfter=7, alignment=TA_LEFT))
@@ -249,8 +249,8 @@ story += note_box(
     "<b>runtime/initial_admin_password.txt</b> — it is not shown on this page. Your club may have since "
     "created named accounts for each race officer under Settings → Users.")
 story += note_box(
-    "Accounts come in two roles. A <b>race officer</b> account can do everything in this guide, but "
-    "<b>Settings is read-only</b> and restoring a backup is reserved for an <b>admin</b> account. If Settings "
+    "Accounts come in three roles. A <b>race officer</b> account can do everything in this guide, but "
+    "<b>Settings is read-only</b> and restoring a backup is reserved for an <b>admin</b> account; a <b>mark layer</b> can only set mark positions. If Settings "
     "looks greyed-out with a “read-only” note, you're signed in as a race officer — ask an admin to make "
     "configuration changes.")
 story += note_box(
@@ -389,8 +389,8 @@ story.append(Paragraph(
     "profile controls how many of each competitor's worst scores are dropped as the series progresses, and "
     "“Minimum races to constitute series” sets when a class's results stop being provisional.",
     styles["Body"]))
-story.append(figure("crop_classes.png", "Series discard profile, constitution threshold, and the publish/export "
-                                         "buttons this guide returns to in Chapter 11."))
+story.append(figure("crop_classes.png", "The series discard profile, and the number of races that "
+                                         "constitutes the series."))
 
 story.append(Paragraph("3.3 &nbsp; Define the rating-band classes", styles["H2"]))
 story.append(Paragraph(
@@ -484,7 +484,7 @@ story.append(figure("crop_course_bottom.png", "Below the form: the selected cour
 story.append(Paragraph("Courses that go round a headland", styles["H2"]))
 story.append(Paragraph(
     "A long course west — to the Gwylan Islands, say — does not sail in a straight line, because the "
-    "Llŷn peninsula is in the way. Left to itself the app draws the leg straight across the land, and it "
+    "Llyn peninsula is in the way. Left to itself the app draws the leg straight across the land, and it "
     "does more than look odd: it measures the leg <b>10.9 nm</b> against the <b>13.1 nm</b> actually sailed, so "
     "distance-to-go and the predicted leaderboard are a fifth short for the whole leg, and it treats one bearing "
     "of 243° as the leg when the boats really sail 211° and then 278° — a reach and a broad "
@@ -500,7 +500,7 @@ story += note_box(
     "— the leg simply changes direction there. Competitors are being told the same course as before; the "
     "app is just measuring it the way they sail it. Put one on both legs of an out-and-back course.")
 story.append(Paragraph(
-    "Add a waypoint on the <b>Marks</b> page like any other mark, with the <b>Waypoint</b> box ticked, and put "
+    "Add a waypoint on the <b>Marks &amp; lines</b> page like any other mark, with the <b>Waypoint</b> box ticked, and put "
     "it in the water on the line boats actually sail — a little outside the headland. It needs no rounding "
     "radius, because nothing rounds it: a boat counts as past it once it draws level with it, however far "
     "offshore that happens. That matters on a beat, where the fleet can pass a mile or more off.", styles["Body"]))
@@ -638,7 +638,7 @@ story.append(PageBreak())
 # ============================================================== CHAPTER 8 - FINISHES
 story += chapter_heading("Chapter 8", "Recording finishes")
 story.append(Paragraph(
-    "As boats cross the line, use the <b>5. Entries &amp; finish times</b> tab. Selecting the blue <b>Finish</b> "
+    "As boats cross the line, use the <b>5. Entries &amp; finish times</b> tab. Selecting the green <b>Finish</b> "
     "button next to a boat records its finish time, sounds the horn and adds a log entry, all in one action. "
     "For boats that do not finish normally, set the appropriate status instead (see the status-code table in "
     "Chapter 2) — finish time is then left blank.", styles["Body"]))
@@ -664,11 +664,11 @@ story.append(Paragraph(
     "— there is no separate “compute results” step. Separate tables are produced for IRC and YTC, "
     "further split by the series' rating-band classes, with an overall table where classes share a start.",
     styles["Body"]))
-story.append(figure("crop_results_top.png", "Race results (1 of 2): the Results tab and IRC overall results, "
-                                             "continuing into IRC Class 1.", max_h=16 * cm))
+story.append(figure("crop_results_top.png", "Race results (1 of 2): IRC overall, then each "
+                                             "IRC class.", max_h=16 * cm))
 story.append(PageBreak())
-story.append(figure("crop_results_bottom.png", "Race results (2 of 2): IRC Class 2 and YTC results, with boats "
-                                                "excluded from the YTC table for missing a rating listed below it.",
+story.append(figure("crop_results_bottom.png", "Race results (2 of 2): YTC, with the boats left out "
+                                                "for want of a YTC number listed below it.",
                      max_h=16 * cm))
 story.append(Paragraph(
     "Use <b>Sailwave CSV (IRC)</b> / <b>(YTC)</b> to export this race for import into Sailwave, where the club "
@@ -701,7 +701,7 @@ story.append(PageBreak())
 story += chapter_heading("Chapter 11", "Publishing results to the club website")
 story.append(Paragraph(
     "Publishing happens from the <b>Series</b> page, not the individual race page — it always produces a "
-    "complete standalone results document covering every race in the series. Four buttons sit next to "
+    "complete standalone results document covering every race in the series. These buttons sit next to "
     "<b>Add race to series</b>:", styles["Body"]))
 story.append(bullets([
     "<b>Sailwave CSV (IRC)</b> / <b>(YTC)</b> — every race in the series as one Sailwave import file, numbered by its position in the series so importing week by week does not overwrite race 1.",
@@ -711,12 +711,12 @@ story.append(bullets([
     "storage and gives you a link. This is the one to use at the end of a day's racing.",
 ]))
 story.append(figure("04_series_detail_top.png", "The series page toolbar: Add race to series, the Sailwave CSV exports, "
-                                                 "Preview HTML and Download HTML, above the list of races in the series."))
+                                                 "Preview HTML, Download HTML and Publish to website, above the list of races in the series."))
 story.append(Paragraph(
     "<b>Publish to website</b> (v0.281) does the uploading for you. It sends the results as they stand to "
     "the club's public storage — the same place the race videos go — and each series gets "
     "its own folder there. The button appears only once an administrator has set that storage up in "
-    "<b>Settings \u2192 Video recording</b>.", styles["Body"]))
+    "<b>Settings \u2192 Cloud storage (Cloudflare R2)</b>.", styles["Body"]))
 story.append(Paragraph(
     "Every publish saves <b>two</b> copies. One is dated and never changes, so there is always a record "
     "of exactly what went out on Saturday evening. The other is always called <b>latest</b> and is "
@@ -805,7 +805,8 @@ story.append(Paragraph(
     "administrators). The easiest way to add one is to switch the tracker on and look under <b>Trackers seen on "
     "the network</b> — devices the tracking server has heard from but that are not set up here yet appear in "
     "that list, most recently heard from first. Pick the boat it is on and press <b>Add</b>. There is nothing to "
-    "type. That list is the only way in — a form for typing a 15-digit IMEI by hand was removed in v0.270.", styles["Body"]))
+    "type. That list is the only way in — a form for typing a 15-digit IMEI by hand was removed in v0.270. The club's own trackers appear in a list of their own, <b>Trackers heard "
+    "through the gateway</b>, and are added the same way.", styles["Body"]))
 story.append(Paragraph(
     "Each tracker shows how long ago it last reported with a coloured dot — green within 5 minutes, amber within "
     "the hour, red after that — and the page updates on its own. A boat's track always stays with the boat, so "
@@ -833,8 +834,8 @@ story.append(figure("dash_battery_warning.png",
                     "The dashboard's reminder to put two trackers on charge.", max_h=5 * cm))
 story.append(Paragraph(
     "<b>A phone can be a tracker too.</b> The free <b>Traccar Client</b> app reports in the same way: point it at "
-    "the club's tracking server, give it a device name, then add that name on the Trackers page and assign it to "
-    "a boat like any other. Useful for the rescue RIB or committee boat, for a volunteer's phone when there are "
+    "the club's tracking server, give it a device name, and it appears in the same list on the Trackers page to be "
+    "put on a boat like any other. Useful for the rescue RIB or committee boat, for a volunteer's phone when there are "
     "more boats than trackers, and for trying the whole thing out before the hardware arrives. It does flatten a "
     "phone battery at race-day reporting rates. Your relay administrator has the server address.", styles["Body"]))
 story.append(figure("trackers_page.png", "The Trackers page: assign each tracker to a boat; the dot shows how "
@@ -901,8 +902,8 @@ story.append(Paragraph("13.4 &nbsp; What competitors see", styles["H2"]))
 story.append(Paragraph(
     "The public race page gains a <b>Chart</b> tab showing the same fleet. It opens at the latest positions and "
     "can be wound back through the race so far, or played at up to 60x. Under it a <b>Leaderboard</b> panel rolls "
-    "up over the chart offering the order on the water or, where the fleet is rated for it, an "
-    "<b>IRC or YTC corrected</b> order.", styles["Body"]))
+    "up over the chart. Where the fleet is rated for it, it opens on the <b>IRC corrected</b> order, with "
+    "<b>YTC</b> and the order <b>on the water</b> beside it.", styles["Body"]))
 story.append(Paragraph(
     "For a boat still racing that corrected order has to <b>project</b> a finish time, and the competitor "
     "chooses how: <b>average pace since the start</b> (what it opens on — how much of the course the boat has "
@@ -912,9 +913,9 @@ story.append(Paragraph(
     "shown for the first ten minutes of a race, counted from the gun, and the page labels the whole thing an "
     "estimate.", styles["Body"]))
 story.append(Paragraph(
-    "The simplest is the default, and not because it is the most accurate — it is not. Its error is much the "
-    "same for every boat at any moment, because the whole fleet has just sailed the same slow beat; a "
-    "leaderboard ranks boats against each other, so an error they all share cancels out.", styles["Body"]))
+    "The simplest is the default because it ranks the fleet best: played back over 23 club races, it had the "
+    "IRC winner right in 20 of 22 at halfway. Its error is much the same for every boat at any moment, because "
+    "the whole fleet has just sailed the same slow beat, and an error they all share does not change the order.", styles["Body"]))
 story += note_box(
     "Expect to be asked about it. It is a competitor's toy, not a result: the Results tab and the scores you "
     "publish afterwards remain the authoritative record, and a boat's position on that live board carries no "
@@ -945,6 +946,29 @@ story += note_box(
 
 story.append(Paragraph("13.6 &nbsp; Replaying a race in the bar", styles["H2"]))
 
+story.append(Paragraph(
+    "The same television will play a race back for people coming in from sailing. On the race sheet's "
+    "<b>Results</b> tab, <b>Replay this race in the bar</b> puts it up: anybody signed in can start one, it "
+    "touches no race data, and the TV switches itself over within a few seconds. Nobody goes near the screen.",
+    styles["Body"]))
+story.append(bullets([
+    "It runs from the <b>warning signal to the last finish</b> at six times life, so an afternoon's race fits "
+    "into fifteen to twenty-five minutes. Beside the button it says roughly how long, before you start one.",
+    "It drops to <b>normal speed whenever a video plays</b> — the start, the finishes, anything else recorded "
+    "that day — and the clock follows the picture, so the boats on the chart stay with the boats in the video.",
+    "The order on the water, the wind gauge and the flags all show <b>that moment of that race</b>, not now: "
+    "the wind is what the station recorded at the time, and the flags are the ones that were flying.",
+    "At the last finish it holds the <b>finishing order</b> for a minute and a half, then goes back to the "
+    "current race by itself. <b>Stop the replay</b> on the same tab ends it early.",
+    "Only one race replays at a time, and choosing another replaces it. A race needs a start time and at least "
+    "one boat finished, or there is nothing to replay and the tab says so.",
+]))
+story += note_box(
+    "Clips that would replay footage the one before already showed are skipped, so a fleet finishing close "
+    "together does not put the same water up three times. Every clip is still on the race sheet. Clips recorded "
+    "before v0.268 can sit a few seconds out against the camera's own burnt-in clock: they are cut from whole "
+    "twenty-second segments of the buffer, and where that segment began was not recorded at the time.")
+
 story.append(Paragraph("13.7 &nbsp; A 3D film of the race", styles["H2"]))
 story.append(Paragraph(
     "Beside that button on the same <b>Results</b> tab is <b>Render a 3D film</b>. It makes a film of the "
@@ -969,29 +993,6 @@ story.append(bullets([
 story.append(figure("replay3d_film.png",
                     "A finish, from a film of a club race.", max_h=8 * cm))
 
-story.append(Paragraph(
-    "The same television will play a race back for people coming in from sailing. On the race sheet's "
-    "<b>Results</b> tab, <b>Replay this race in the bar</b> puts it up: anybody signed in can start one, it "
-    "touches no race data, and the TV switches itself over within a few seconds. Nobody goes near the screen.",
-    styles["Body"]))
-story.append(bullets([
-    "It runs from the <b>warning signal to the last finish</b> at six times life, so an afternoon's race fits "
-    "into fifteen to twenty-five minutes. Beside the button it says roughly how long, before you start one.",
-    "It drops to <b>normal speed whenever a video plays</b> — the start, the finishes, anything else recorded "
-    "that day — and the clock follows the picture, so the boats on the chart stay with the boats in the video.",
-    "The order on the water, the wind gauge and the flags all show <b>that moment of that race</b>, not now: "
-    "the wind is what the station recorded at the time, and the flags are the ones that were flying.",
-    "At the last finish it holds the <b>finishing order</b> for a minute and a half, then goes back to the "
-    "current race by itself. <b>Stop the replay</b> on the same tab ends it early.",
-    "Only one race replays at a time, and choosing another replaces it. A race needs a start time and at least "
-    "one boat finished, or there is nothing to replay and the tab says so.",
-]))
-story += note_box(
-    "Clips that would replay footage the one before already showed are skipped, so a fleet finishing close "
-    "together does not put the same water up three times. Every clip is still on the race sheet. Clips recorded "
-    "before v0.268 can sit a few seconds out against the camera's own burnt-in clock: they are cut from whole "
-    "twenty-second segments of the buffer, and where that segment began was not recorded at the time.")
-
 story.append(PageBreak())
 
 # ============================================================== CHAPTER 14 - CHECKLIST
@@ -1010,7 +1011,7 @@ story.append(bullets([
     "Glance at the <b>Off-site backup</b> card on the dashboard now and then. It shows how long ago the "
     "nightly encrypted copy last reached Cloudflare R2, and flags it when there has not been one — a backup "
     "that quietly stopped is worse than none, because everyone assumes there is one.",
-    "Re-publish (Download HTML, and the Sailwave CSV if you score in Sailwave) after any post-race correction, so the club website and your "
+    "Press <b>Publish to website</b> again (and download the Sailwave CSV if you score in Sailwave) after any post-race correction, so the club website and your "
     "records stay in step with the app.",
 ]))
 story.append(Paragraph(

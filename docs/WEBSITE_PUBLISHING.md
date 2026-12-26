@@ -39,7 +39,7 @@ bucket, so the standings can go out at the end of each day's racing without anyo
 client.
 
 It uses **the same public bucket the race videos go to** — the one configured under Settings →
-Video recording, with its public base URL. A second bucket would mean second credentials, a second
+Cloud storage (Cloudflare R2), with its public base URL. A second bucket would mean second credentials, a second
 base URL and a second thing to get wrong. The button only appears once that bucket is configured.
 
 Each series publishes into its own folder, `results/series-<id>/`, and **every publish writes two

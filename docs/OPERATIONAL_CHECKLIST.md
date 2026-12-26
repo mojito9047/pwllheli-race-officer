@@ -15,7 +15,7 @@ Use this checklist before, during and after racing.
 - If using GPS tracking: charge the trackers, confirm each is assigned to its boat on the **Trackers** page, set a frequent race-day reporting interval, and check each shows a green last-reported dot. If the automatic horn matters, check **Settings → GPS tracking** says *Push: working* — a mismatched push token still polls, so nothing looks wrong except a late horn.
 - Use **Backup / restore** from the side menu, or copy the `data/` folder manually. At minimum back up `data/race_officer.db` and, if trackers are in use, `data/track_positions.db`.
 
-- For a race **not finishing on the club line** &mdash; an ISORA passage race, say &mdash; set the **Finish line** on the Course & start tab before the start. GPS finishes are detected on the line the race is set to, and on the wrong one no boat finishes at all.
+- For a race **not finishing on the club line** &mdash; an ISORA passage race, say &mdash; choose its **Finish line** in **Build manual course**, on the Course & start tab, before the start. (A fixed course brings its own lines.) GPS finishes are detected on the line the race is set to, and on the wrong one no boat finishes at all.
 
 ## Before the start
 
@@ -43,9 +43,9 @@ Use this checklist before, during and after racing.
 - Keep weather and video health indicators under observation.
 - If the **clubhouse display** (`/bar`) is up on the bar TV, it needs nothing from you: it follows the current race, zooms to the boats still racing, cycles the leaderboards and cuts to the camera at the start, at each rounding of the ODM and at each finish. See `docs/BAR_DISPLAY.md`.
 - If using GPS tracking, watch the fleet on the course chart and the **Position on the water** list on the **Course & start** tab (order on the water, not handicap-corrected); if armed for GPS auto-finish, confirm each proposed finish against the finish video.
-- Competitors watching the public race page see the same fleet on its **Chart** tab, and can put a **corrected-time** order beside it — IRC or YTC, projected from each boat's pace so far. It is labelled an estimate on the page and is not a result; expect to be asked about it.
+- Competitors watching the public race page see the same fleet on its **Chart** tab, with a leaderboard that opens on the **IRC corrected** order, projected from each boat's pace so far (YTC and the order on the water are the other choices). It is labelled an estimate on the page and is not a result; expect to be asked about it.
 - Use **Entries & finish times** for finish recording.
-- Use the blue **Finish** button where possible so horn, log, finish time and video clip are linked.
+- Use the green **Finish** button where possible so horn, log, finish time and video clip are linked.
 - If using a manual horn event for a finish, assign the event from the horn/race log.
 - Edit race-entry IRC/YTC ratings in the entries table only when a race-specific value is required.
 

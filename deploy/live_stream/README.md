@@ -369,8 +369,8 @@ live on the race course chart and can detect finish-line crossings (see the app'
 
    **Why 5055 is worth keeping open.** It is the OsmAnd protocol, and two useful things speak
    it. The first is the **Traccar Client phone app** (free, iOS and Android): install it, set
-   the server to `http://track.pwllhelisailingclub.org:5055` and a device identifier, add that
-   identifier on the app's Trackers page, and a phone in a pocket becomes a tracker. That is
+   the server to `http://track.pwllhelisailingclub.org:5055` and a device identifier, add it
+   from **Trackers seen on the network** on the app's Trackers page, and a phone in a pocket becomes a tracker. That is
    the cheapest way to put a real moving boat on the chart — a rescue RIB, the committee boat,
    or a volunteer's phone during a race — without a spare tracker or burning its battery. The second is `scripts/simulate_trackers.py`, which reports over the same protocol,
    so a whole simulated fleet can be sailed round the course through the real relay.
@@ -392,9 +392,9 @@ live on the race course chart and can detect finish-line crossings (see the app'
    days**. An ATC700 at 10 s uses about 10 % of its battery an hour. The GL521MG cannot
    report faster than once a minute, and it charges wirelessly (Qi).
 
-   You can then add each device from the app's **Trackers** page (it creates it in Traccar
-   for you) instead of the Traccar UI — or, with `database.registerUnknown` enabled, just
-   switch the tracker on and adopt it from the list that appears there.
+   With `database.registerUnknown` enabled, switch the tracker on and add it from
+   **Trackers seen on the network** on the app's **Trackers** page. There is nothing to
+   type, and no need to use the Traccar UI.
 4. **Expose the API to the hut app** — the `Caddyfile` already has a `handle_path /traccar/*`
    block that reverse-proxies to `localhost:8082` (prefix stripped). This path serves the
    **REST API only**, not Traccar's web UI (see the next step). In the Traccar UI create
@@ -542,8 +542,8 @@ confidently found, the stream simply runs without the line (never fails).
 - **Enable/disable:** `relay_overlay_enabled` in `startline_config.json` (default `true`).
 - **Appearance:** `line_color` (RGB) and `line_opacity` (0–1) in `startline_config.json`.
   The line is drawn solid then the whole layer's alpha is scaled, so it reads as painted
-  on the water. The live relay uses `line_color` (green) as-is; the planned start/finish
-  **recording** overlay will instead pass **red before the start signal and green after**
+  on the water. The live relay uses `line_color` (green) as-is; the app's own start/finish
+  **recording** overlay passes **red before the start signal and green after**
   (the renderer, `odm_detector.render_line_overlay`, already takes a `color` argument).
 - **Deps:** `python3-numpy` + `python3-pil` (Debian) / `py3-numpy` + `py3-pillow` (Docker) —
   installed by `setup.sh` / the Dockerfile.
