@@ -1,0 +1,252 @@
+/* Copyright © 2026 CapeNet Ltd. MIT licence; see LICENSE. */
+/*
+ * The public pages in the look of the race chart (chart_bold.css): night-blue
+ * bands with a red rule, condensed capitals, large figures and yellow for the
+ * one thing to notice. The bands say where you are; what is read closely (the
+ * results, the entries, the legs) stays dark on white, because it is read
+ * outdoors on a phone.
+ *
+ * Linked by the competitor home page, the race page and the clubhouse screen,
+ * after the theme and before chart_bold.css. Every rule is under .public-page
+ * or .bar-page, so the race office cannot be restyled from here.
+ */
+/*
+ * The bundled Archivo files hold one weight, though theme_fonts.css declares them
+ * for 400 to 700, so nothing set in them has ever come out bold. Declared here as
+ * the one weight they are, under names of these pages' own, the browser thickens
+ * them for bold itself. The race office keeps the lettering it has.
+ */
+@font-face {
+  font-family: 'Archivo Public';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/archivo-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Archivo Public';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/archivo-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Archivo Narrow Public';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/archivo-narrow-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Archivo Narrow Public';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/archivo-narrow-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+.public-page, .bar-page {
+  --night: #07111d;
+  --night-2: #0e1c2c;
+  --edge: #24384d;
+  --lit: #eef4fa;
+  --dim: #93a7bb;
+  --hot: #ffc400;
+  --text-face: 'Archivo Public', 'Helvetica Neue', Arial, system-ui, sans-serif;
+  --narrow: 'Archivo Narrow Public', 'Franklin Gothic', 'Arial Narrow', system-ui, sans-serif;
+}
+/* The theme's own colours, cooled to sit with the night blue. */
+.public-page {
+  --paper: #e3eaf1;
+  --paper-2: #ffffff;
+  --paper-sunk: #eef3f8;
+  --ink: #07111d;
+  --ink-2: #26394c;
+  --ink-faint: #506376;
+  --rule: #cdd8e2;
+  --rule-strong: #8b9db0;
+  /* The names style.css knows them by, which the theme works out on :root. */
+  --bg: var(--paper); --bg-soft: var(--paper-sunk); --surface: var(--paper-2); --card: var(--paper-2);
+  --text: var(--ink); --muted: var(--ink-faint); --line: var(--rule); --line-strong: var(--rule-strong);
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* --- The club, on white because its banner is drawn for white ---------------- */
+.public-page > header { background: #fff; border-bottom: 4px solid var(--flag-red); }
+.public-page > header nav a { background: var(--night); color: #fff; border-color: var(--night); }
+.public-page > header nav a:hover { background: var(--flag-blue); border-color: var(--flag-blue); }
+
+/* --- The race, or the season -------------------------------------------------- */
+.public-page .race-header.public-summary {
+  background: var(--night); color: var(--lit); border: 0;
+}
+.public-page .public-summary h2 {
+  color: #fff; font: 700 2.5rem/1.05 var(--narrow); letter-spacing: 0.02em; text-transform: uppercase;
+}
+.public-page .public-summary p { color: #c3d0dd; }
+.public-page .public-summary p strong { color: #fff; font-weight: 600; }
+.public-page .public-summary .muted { color: var(--dim); }
+.public-page .public-summary .current-race-link a { color: var(--hot); }
+.public-page .public-summary .help-link { color: var(--lit); border-color: var(--edge); background: var(--night-2); }
+.public-page .public-summary .help-dialog,
+.public-page .public-summary .help-dialog p { color: var(--ink); }
+.public-page .public-summary .mark { font-size: 1.05rem; }
+.public-page .summary-grid span {
+  background: var(--night-2); border-color: var(--edge); color: #b4c3d2;
+}
+.public-page .summary-grid span strong { color: #fff; font-family: var(--mono); font-size: 1.1em; }
+.public-page .countdown,
+.public-page .race-header-flags { background: var(--night-2) !important; border: 1px solid var(--edge) !important; }
+.public-page .countdown .label,
+.public-page .race-header-flags.no-flags-up,
+.public-page .no-flags-up { color: var(--dim); }
+.public-page .countdown .time { color: #fff; font-weight: 600; }
+.public-page .countdown .state { color: var(--hot); }
+.public-page .public-action-row .button { background: var(--hot); border-color: var(--hot); color: var(--night); font-size: 0.95rem; padding: 10px 22px; }
+.public-page .public-action-row .button:hover { background: #fff; border-color: #fff; }
+
+/* The dial's knots are outside its white face, so on the night blue. */
+.public-page .public-summary .speed-label, .bar-page .bar-wind .speed-label { fill: #c3d0dd; }
+
+/* --- Tabs ----------------------------------------------------------------------- */
+.public-page .public-tabs { border: 0; }
+.public-page .public-tabs .tab-nav { background: var(--night); border: 0; padding: 0; margin: 0; }
+.public-page .public-tabs .tab-button {
+  color: #c3d0dd; background: var(--night); border: 0; border-right: 1px solid var(--edge);
+  margin: 0; font-size: 0.95rem; font-weight: 700; letter-spacing: 0.04em; padding: 13px 20px;
+}
+.public-page .public-tabs .tab-button:hover { background: var(--night-2); color: #fff; }
+.public-page .public-tabs .tab-button.active { background: var(--hot); color: var(--night); box-shadow: none; }
+.public-page .public-tabs .tab-button:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+
+/* --- Headings inside a tab -------------------------------------------------------- */
+.public-page .tab-pane h3 {
+  font: 700 1.45rem/1.15 var(--narrow); letter-spacing: 0.03em; text-transform: uppercase;
+  color: var(--ink); border-bottom: 3px solid var(--flag-red); padding-bottom: 7px;
+}
+.public-page .tab-pane .section-head { border-bottom: 3px solid var(--flag-red); }
+.public-page .tab-pane .section-head h3 { border-bottom: 0; padding-bottom: 0; }
+.public-page .tab-pane .empty-state h3,
+.public-page .card > .empty-state h3 { border-bottom-color: var(--flag-red); }
+
+/* --- Tables ------------------------------------------------------------------------ */
+.public-page thead th {
+  background: var(--night) !important; color: var(--lit) !important; border: 0; padding: 9px 10px;
+}
+.public-page tbody tr:last-child td { border-bottom-color: var(--rule-strong); }
+.public-page tbody tr:hover td { background: var(--paper-sunk); }
+
+/* A class's results: its name on a night band, the boats under it. */
+.public-page .result-card { width: auto; background: #fff; border: 0; padding: 0; margin-bottom: 12px; }
+.public-page .result-card h4 {
+  margin: 0; padding: 9px 12px; background: var(--night); color: #fff;
+  border-left: 6px solid var(--flag-red);
+  font: 700 1.1rem/1.2 var(--narrow); letter-spacing: 0.05em; text-transform: uppercase;
+}
+.public-page .result-card thead th { background: var(--paper-sunk) !important; color: var(--ink-2) !important; }
+.public-page .result-card > p, .public-page .result-card > ul { padding: 8px 12px; margin: 0; }
+.public-page .result-card > ul { padding-left: 30px; }
+.public-page td.place { font-family: var(--mono); font-weight: 700; font-size: 1.15rem; }
+.public-page td.place span {
+  display: inline-block; min-width: 1.9em; padding: 2px 4px; text-align: center; box-sizing: border-box;
+  background: var(--paper-sunk); color: var(--ink); font: inherit;
+}
+.public-page td.place.first span { background: var(--hot); color: var(--night); }
+.public-page td.place.podium span { background: var(--night); color: #fff; }
+.public-page td.place + td { font-weight: 700; font-size: 1.05rem; }
+.public-page td[data-label="Corrected"] { font-family: var(--mono); font-weight: 700; }
+.public-page td[data-label="Elapsed"] { font-family: var(--mono); }
+
+/* Wide enough for all nine columns, so the table fills its card rather than
+   scrolling in it, which style.css keeps for tablets and phones on their side. */
+@media (min-width: 1021px) {
+  .public-page .stack-table:not(.replay-board) { display: table; overflow: visible; width: 100%; border: 0; }
+}
+
+@media (min-width: 701px) {
+  .public-page #htab-races .stack-table, .public-page #publicLegAnalysisTable { display: table; width: 100%; border: 0; }
+}
+
+/* The races of the season. */
+.public-page details.subsection { border: 0; margin: 0 0 6px; padding: 0; }
+.public-page details.subsection > summary {
+  padding: 11px 12px; background: var(--paper-sunk); color: var(--ink);
+  border-left: 6px solid var(--night); font-size: 1rem; font-weight: 700; cursor: pointer;
+}
+.public-page details.subsection > summary:hover { border-left-color: var(--flag-red); }
+.public-page details.subsection[open] > summary { background: var(--night); color: #fff; border-left-color: var(--flag-red); }
+.public-page details.subsection[open] > summary .muted { color: var(--dim); }
+.public-page details.subsection[open] { margin-bottom: 14px; }
+.public-page details.subsection > .published-link { margin: 10px 0; }
+.public-page tr.highlight-row td { background: #fff6d1; }
+.public-page tr.highlight-row td:first-child { box-shadow: inset 5px 0 0 var(--hot); }
+
+/* --- Small things ------------------------------------------------------------------- */
+.public-page .button.secondary { border-color: var(--night); border-width: 1.5px; }
+.public-page .wind-chip { background: var(--night); border-color: var(--night); color: #fff; font-weight: 600; font-size: 0.9rem; padding: 7px 11px; }
+.public-page .start-photo img { border: 0; }
+@media (max-width: 700px) { .public-page #htab-camera .live-camera-note { color: var(--dim); } }
+
+@media (max-width: 700px) {
+  /* Bands run to the edges of the phone; only what is read keeps a margin. */
+  .public-page main { padding: 0; }
+  .public-page .race-header, .public-page .card { margin-bottom: 0; }
+  .public-page .public-summary { padding: 14px 12px; }
+  .public-page .race-summary-main h2 { font-size: 1.95rem; line-height: 1.05; }
+  .public-page .public-tabs .tab-button { padding: 11px 4px; font-size: 0.82rem; }
+  .public-page .tab-pane h3 { font-size: 1.25rem; }
+  .public-page .result-card { margin: 0 -10px 4px; }
+  .public-page .stack-table:not(.replay-board) tr {
+    background: #fff; border: 0; border-bottom: 1px solid var(--rule); margin: 0; padding: 10px 12px;
+  }
+  .public-page #publicLegAnalysisTable tr, .public-page .entry-list tr,
+  .public-page details.subsection .stack-table tr { padding-left: 4px; padding-right: 4px; }
+  .public-page .stack-table:not(.replay-board) tr.highlight-row { background: #fff6d1; box-shadow: inset 5px 0 0 var(--hot); padding-left: 14px; }
+  .public-page tr.highlight-row td { background: transparent; }
+  .public-page tr.highlight-row td:first-child { box-shadow: none; }
+  .public-page .stack-table:not(.replay-board) td:first-child { font-size: 1.15rem; font-weight: 700; }
+  .public-page .stack-table:not(.replay-board) td.place + td { font-size: 1.2rem; font-weight: 700; }
+  .public-page .stack-table:not(.replay-board) td[data-label="Corrected"] { font-size: 1.1rem; }
+}
+
+/* --- The clubhouse screen ------------------------------------------------------------- */
+.bar-page { --bar-top-h: clamp(112px, 8vw, 156px); }
+.bar-page .bar-top {
+  height: var(--bar-top-h); box-sizing: border-box; padding: 8px 24px;
+  background: var(--night); border-bottom: 5px solid var(--flag-red);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.bar-page .bar-crest { height: 58px; padding: 6px 10px; box-sizing: border-box; background: #fff; }
+.bar-page .bar-race h1 { color: #fff; font-family: var(--narrow); font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; }
+.bar-page .bar-race p { color: #c3d0dd; }
+.bar-page .bar-race p strong { color: #fff; }
+.bar-page .bar-clock-time, .bar-page .bar-finished .bar-clock-time { color: #fff; }
+.bar-page .bar-prestart .bar-clock-time { color: var(--hot); }
+.bar-page .bar-clock-state { color: var(--hot); }
+.bar-page .bar-board {
+  top: var(--bar-top-h); background: rgba(7, 17, 29, 0.93); color: var(--lit);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.bar-page .bar-board table { background: transparent; border: 0; }
+.bar-page .bar-board h2 { color: #fff; font-family: var(--narrow); font-weight: 700; text-transform: uppercase; }
+.bar-page .bar-board thead th { background: transparent !important; color: var(--dim) !important; border-color: var(--edge); }
+.bar-page .bar-board tbody td { color: var(--lit); border-color: var(--edge); }
+.bar-page .bar-board tbody tr:hover td { background: transparent; }
+.bar-page .bar-board tbody tr:first-child td:first-child { color: var(--hot); }
+.bar-page .bar-board tbody tr.finished td { color: #7fe0a3; }
+.bar-page .bar-board tbody td .bar-sail, .bar-page .bar-board-note { color: var(--dim); }
+.bar-page .bar-swatch { box-shadow: 0 0 0 1px rgba(238, 244, 250, 0.7); }
+.bar-page .bar-dot { background: var(--edge); }
+.bar-page .bar-dot.on { background: var(--hot); }
+.bar-page .bar-wind { top: calc(var(--bar-top-h) + 12px); background: rgba(7, 17, 29, 0.88); }
+.bar-page .bar-wind-note { color: var(--lit); }
+.bar-page .bar-video-caption { background: var(--night); color: #fff; }
+.bar-page .bar-empty { background: var(--night); }
+.bar-page .bar-empty img { padding: 18px 26px; background: #fff; }
+.bar-page .bar-empty .public-club-name, .bar-page .bar-empty h1 { color: #fff; }
+.bar-page .bar-empty p { color: var(--dim); }

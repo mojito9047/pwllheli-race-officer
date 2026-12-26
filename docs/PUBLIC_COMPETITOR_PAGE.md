@@ -2,6 +2,10 @@
 
 The public competitor pages are read-only pages intended for competitors, spectators or a second screen. Race-office/admin pages live under `/admin` and remain behind login.
 
+## The look
+
+The competitor home page, the race page and the clubhouse display share the race chart's look: night-blue bands with a red rule, capitals for headings, yellow for the open tab, the main button and first place. Results, entries and course legs stay dark on white, because they are read outdoors on a phone. The club's banner stands on white, which is what it is drawn for.
+
 ## Opening the page
 
 The simplest public address is the site root:

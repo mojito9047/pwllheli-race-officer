@@ -9,6 +9,7 @@
   <link rel="shortcut icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version }}">
   {% include 'partials/theme_links.html' %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='public_bold.css') }}?v={{ app_version }}">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   {% if race and gps_tracking_enabled %}<link rel="stylesheet" href="{{ url_for('static', filename='chart_bold.css') }}?v={{ app_version }}">{% endif %}
   {% include 'partials/public_app_head.html' %}
@@ -144,7 +145,7 @@
     <tbody>
       {% for e in pursuit_ranked %}
       <tr{{ boat_attrs(e) }}>
-        <td data-label="Position">{{ e.pursuit_position }}</td>
+        <td data-label="Position" class="place{% if e.pursuit_position == 1 %} first{% elif e.pursuit_position in (2, 3) %} podium{% endif %}"><span>{{ e.pursuit_position or '—' }}</span></td>
         <td data-label="Boat">{{ e.boat_name }}</td>
         <td data-label="Sail no.">{{ e.sail_no or '—' }}</td>
         <td data-label="Status">{{ entry_display_status(e, race) }}</td>
@@ -189,7 +190,7 @@
               {% set e = row.entry %}
               {% set b = row.boat %}
               <tr{{ boat_attrs(e) }}>
-                <td data-label="Rank">{{ row.rank or '—' }}</td>
+                <td data-label="Rank" class="place{% if row.rank == 1 %} first{% elif row.rank in (2, 3) %} podium{% endif %}"><span>{{ row.rank or '—' }}</span></td>
                 <td data-label="Boat">{{ b.boat_name if b else e.boat_name }}</td>
                 <td data-label="Sail">{{ b.sail_no if b else (e.sail_no or '') }}</td>
                 <td data-label="Start">{{ row.start_label }}<br><span class="small muted">{{ dt_display(row.start_time) }}</span></td>

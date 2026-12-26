@@ -459,8 +459,10 @@
           if (item.corrected === null) place = '—';
           else gap = i ? `+${elapsedText(item.corrected - leader.corrected)}` : elapsedText(item.corrected);
         } else if (item.row[5]) {
-          const done = finishTime(id), gun = data.first_start;
-          gap = done && gun ? elapsedText(done - gun) : 'Fin';
+          // The board's own elapsed time for a boat that has finished, to the second:
+          // the snapshot it first shows in is up to twenty seconds later, which
+          // put the winner below a boat with a shorter time beside its name.
+          gap = item.row[7] === null || item.row[7] === undefined ? 'Fin' : elapsedText(item.row[7]);
         } else if (item.row[4] !== null && item.row[4] !== undefined) {
           const lead = leader.row[5] ? 0 : Number(leader.row[4]) || 0;
           gap = i ? `+${(Number(item.row[4]) - lead).toFixed(2)}` : `${Number(item.row[4]).toFixed(2)} nm`;

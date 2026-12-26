@@ -10,6 +10,7 @@
   <link rel="shortcut icon" href="{{ url_for('static', filename='img/favicon.ico') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version }}">
   {% include 'partials/theme_links.html' %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='public_bold.css') }}?v={{ app_version }}">
   {% include 'partials/public_app_head.html' %}
 </head>
 <body class="public-page{% if mobile_view %} public-mobile{% endif %}">
