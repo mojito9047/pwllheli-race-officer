@@ -53,6 +53,7 @@
   --night: #07111d;
   --night-2: #0e1c2c;
   --edge: #24384d;
+  --sea: #1a3148;
   --lit: #eef4fa;
   --dim: #93a7bb;
   --hot: #ffc400;
@@ -73,18 +74,54 @@
   --bg: var(--paper); --bg-soft: var(--paper-sunk); --surface: var(--paper-2); --card: var(--paper-2);
   --text: var(--ink); --muted: var(--ink-faint); --line: var(--rule); --line-strong: var(--rule-strong);
   color: var(--ink);
-  background: var(--paper);
 }
 
-/* --- The club, on white because its banner is drawn for white ---------------- */
-.public-page > header { background: #fff; border-bottom: 4px solid var(--flag-red); }
-.public-page > header nav a { background: var(--night); color: #fff; border-color: var(--night); }
-.public-page > header nav a:hover { background: var(--flag-blue); border-color: var(--flag-blue); }
+/* --- The club: burgee and name on the night blue, across to the same edges as
+   the page below. One row at every width. */
+.public-page > header, .public-page.competitor-race-page > header {
+  flex-direction: row; align-items: center; justify-content: space-between; gap: 16px;
+  height: var(--topbar-height); min-height: 0; box-sizing: border-box;
+  padding: 0 max(24px, calc((100% - 1232px) / 2));
+  background: var(--night); border-bottom: 4px solid var(--flag-red);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.public-page { --topbar-height: 78px; background: var(--sea); }
+.public-page > header .public-club-brand { flex: 1 1 auto; width: auto; min-width: 0; justify-content: flex-start; text-align: left; gap: 16px; }
+.public-page > header nav { flex: 0 0 auto; width: auto; }
+.public-page > header nav a { background: var(--night-2); color: #fff; border-color: var(--edge); }
+.public-page > header nav a:hover { background: var(--hot); border-color: var(--hot); color: var(--night); }
+.public-page > header button.public-settings-open { position: static; transform: none; flex: 0 0 auto; color: var(--lit); }
+.public-page > header button.public-settings-open:hover { transform: none; color: var(--hot); }
+.public-page .public-club-brand img.public-club-burgee { height: 54px; max-height: none; max-width: none; flex: 0 0 auto; }
+/* Another club's logo may be drawn in dark ink, so it keeps a white ground. */
+.public-page > header .public-club-brand img.public-club-logo { height: 54px; max-width: none; max-height: none; flex: 0 0 auto; box-sizing: border-box; padding: 4px; background: #fff; }
+.public-page .public-club-words { display: block; min-width: 0; }
+.public-page .public-club-name, .bar-page .public-club-name {
+  display: block; margin: 0; color: #fff;
+  font-family: var(--narrow); font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
+}
+.public-page .public-club-name { font-size: 1.75rem; line-height: 1.05; }
+.public-page .public-club-name b, .bar-page .public-club-name b { font-weight: inherit; color: var(--hot); }
+.public-page .public-club-motto, .bar-page .public-club-motto {
+  display: block; margin-top: 4px; color: var(--dim); font: 500 0.85rem/1.2 var(--text-face); letter-spacing: 0.02em;
+}
+/* A club's own banner is drawn for white, so its header stays white. */
+.public-page > header:has(.public-club-banner) { background: #fff; }
+.public-page > header:has(.public-club-banner) nav a { background: var(--night); }
+.public-page > header:has(.public-club-banner) button.public-settings-open { color: var(--night); }
+
+/* --- Round the page: the sea, not grey paper ---------------------------------- */
+.public-page main { background: transparent; }
+.public-page .public-footer { background: transparent; border: 0; color: #b4c3d2; }
+.public-page .public-footer a { color: #fff; }
 
 /* --- The race, or the season -------------------------------------------------- */
 .public-page .race-header.public-summary {
   background: var(--night); color: var(--lit); border: 0;
 }
+/* The race runs on from the club's band, across the whole window. */
+.public-page main { padding-top: 0; }
+.public-page .race-header.public-summary { box-shadow: 0 0 0 100vmax var(--night); clip-path: inset(0 -100vmax); }
 .public-page .public-summary h2 {
   color: #fff; font: 700 2.5rem/1.05 var(--narrow); letter-spacing: 0.02em; text-transform: uppercase;
 }
@@ -193,6 +230,13 @@
 @media (max-width: 700px) { .public-page #htab-camera .live-camera-note { color: var(--dim); } }
 
 @media (max-width: 700px) {
+  .public-page > header, .public-page.competitor-race-page > header { height: var(--public-header-h); padding: 0 12px; gap: 10px; border-bottom-width: 3px; }
+  .public-page { --public-header-h: 56px; }
+  .public-page > header .public-club-brand { gap: 10px; }
+  .public-page .public-club-brand img.public-club-burgee { height: 36px; }
+  .public-page > header .public-club-brand img.public-club-logo { height: 40px; }
+  .public-page .public-club-name { font-size: 1.05rem; white-space: normal; }
+  .public-page .public-club-motto { display: none; }
   /* Bands run to the edges of the phone; only what is read keeps a margin. */
   .public-page main { padding: 0; }
   .public-page .race-header, .public-page .card { margin-bottom: 0; }
@@ -222,6 +266,7 @@
   -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 .bar-page .bar-crest { height: 58px; padding: 6px 10px; box-sizing: border-box; background: #fff; }
+.bar-page .bar-crest.bar-burgee { height: 72px; padding: 0; background: none; }
 .bar-page .bar-race h1 { color: #fff; font-family: var(--narrow); font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; }
 .bar-page .bar-race p { color: #c3d0dd; }
 .bar-page .bar-race p strong { color: #fff; }
@@ -248,5 +293,21 @@
 .bar-page .bar-video-caption { background: var(--night); color: #fff; }
 .bar-page .bar-empty { background: var(--night); }
 .bar-page .bar-empty img { padding: 18px 26px; background: #fff; }
+.bar-page .bar-empty img.public-club-burgee { width: auto; height: 22vh; padding: 0; background: none; }
+.bar-page .bar-empty .public-club-words { text-align: center; }
 .bar-page .bar-empty .public-club-name, .bar-page .bar-empty h1 { color: #fff; }
 .bar-page .bar-empty p { color: var(--dim); }
+
+/* On a wide screen the tabs and the chart reach the edges of their sheet, in line
+   with the club's burgee above; what is read keeps a margin. */
+@media (min-width: 701px) {
+  .public-page .race-header.public-summary { padding-left: 0; padding-right: 0; }
+  .public-page .card.public-tabs { padding: 0; }
+  .public-page .public-tabs > .tab-pane:not(#ptab-chart) { padding: 20px 22px; }
+  .public-page .public-tabs > .tab-pane > :first-child, .public-page .public-tabs > .tab-pane > :first-child > h3:first-child { margin-top: 0; }
+}
+@media (min-width: 701px) and (max-width: 900px) { .public-page .public-club-name { font-size: 1.4rem; } }
+@media (max-width: 350px) {
+  .public-page .public-club-name { font-size: 0.9rem; letter-spacing: 0; }
+  .public-page .public-club-brand img.public-club-burgee { height: 30px; }
+}

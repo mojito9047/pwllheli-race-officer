@@ -11,7 +11,7 @@ licence above does not grant any right to use them:
 
 | | |
 |---|---|
-| `static/img/pwllheli_sailing_club_logo*.png`, `static/img/psc_public_header.png`, `static/img/favicon.*`, `data/branding/club_logo.png` | Pwllheli Sailing Club's marks |
+| `static/img/pwllheli_sailing_club_logo*.png`, `static/img/psc_public_header.png`, `static/img/pwllheli_burgee.png`, `static/img/favicon.*`, `data/branding/club_logo.png` | Pwllheli Sailing Club's marks |
 | `data/branding/sponsor_*.png` | the marks of the club's sponsors, used with the club's arrangement with them and not under any licence given here |
 
 They are in the tree because the app ships with Pwllheli's branding as its

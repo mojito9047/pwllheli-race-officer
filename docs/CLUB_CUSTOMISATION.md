@@ -110,8 +110,9 @@ The first section after **Users**. Changes here show everywhere at once.
   Pwllheli burgee is used.
 - **Public page header**: a banner across the top of the public pages and the bar
   TV, about 820 × 74 pixels. Without one the club logo is shown beside the club name.
-  (Pwllheli's own banner is shown only while the club name is still Pwllheli Sailing
-  Club.)
+  (Pwllheli's burgee and name in Welsh and English are shown only while the club name
+  is still Pwllheli Sailing Club.) An uploaded banner stands on a white header, a logo
+  and name on dark blue.
 - **Sponsor logos**: rotated one at a time on public videos and the live image, all
   shown together on published results.
 
@@ -182,7 +183,7 @@ What a new club will still see, and why:
   marks and kit as their worked example.
 - **The mark picker's order** puts Pwllheli's lettered marks (O, F, C, E, T, M, Y, A)
   straight after the numbers. Any other lettered marks follow, in code order.
-- **The bundled burgee and banner**, until the club's own are uploaded.
+- **The bundled burgee**, until the club's own are uploaded.
 
 ## A checklist
 

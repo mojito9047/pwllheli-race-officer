@@ -1,8 +1,10 @@
 {# The club across the top of a public page: an uploaded banner, or the club's
-   own logo beside its name, or the bundled Pwllheli banner when nothing has
+   own logo beside its name, or the Pwllheli burgee and name when nothing has
    been set (app.club_branding_for_template decides which). #}
 {%- if club_brand.public_header.image_url -%}
-<img src="{{ club_brand.public_header.image_url }}" alt="{{ club_brand.public_header.alt or club_brand.name }}">
+<img class="public-club-banner" src="{{ club_brand.public_header.image_url }}" alt="{{ club_brand.name }}">
+{%- elif club_brand.public_header.bundled -%}
+<img class="public-club-burgee" src="{{ club_brand.public_header.logo_url }}" alt=""><span class="public-club-words"><span class="public-club-name"><span lang="cy">Clwb Hwylio</span> <b>Pwllheli</b> Sailing Club</span><span class="public-club-motto"><span lang="cy">Calon Hwylio Cymru</span> · The Heart of Welsh Sailing</span></span>
 {%- else -%}
 <img class="public-club-logo" src="{{ club_brand.public_header.logo_url }}" alt=""><span class="public-club-name">{{ club_brand.name }}</span>
 {%- endif -%}

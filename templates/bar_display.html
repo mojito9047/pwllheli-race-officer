@@ -75,7 +75,7 @@
   </div>
 
   <header class="bar-top">
-    <img class="bar-crest" src="{{ club_brand.public_header.image_url or club_brand.public_header.logo_url }}" alt="">
+    <img class="bar-crest{% if club_brand.public_header.bundled %} bar-burgee{% endif %}" src="{{ club_brand.public_header.image_url or club_brand.public_header.logo_url }}" alt="">
     <div class="bar-race">
       <h1>{{ race.name }}</h1>
       <p>

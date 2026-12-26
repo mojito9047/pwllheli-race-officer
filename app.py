@@ -2288,9 +2288,9 @@ def club_branding_for_template() -> Dict[str, Any]:
     ``logo_url`` is the club logo from Settings -> Club branding, the bundled one
     until a club uploads its own, and is what the race office's side menu shows.
     ``public_header`` is the banner across the top of the public pages: an
-    uploaded banner if there is one; the bundled Pwllheli banner while the club is
-    Pwllheli Sailing Club, since that is what the banner says; otherwise the club
-    logo beside the club's name. Whether a logo has been uploaded says nothing
+    uploaded banner if there is one; the club's burgee beside its name in both
+    languages while the club is Pwllheli Sailing Club; otherwise the club logo
+    beside the club's name. Whether a logo has been uploaded says nothing
     about which club this is -- Pwllheli's hut has the bundled logo uploaded.
     """
     try:
@@ -2304,8 +2304,7 @@ def club_branding_for_template() -> Dict[str, Any]:
     if assets.get("public_header_path"):
         header = {"image_url": _branding_url(assets["public_header_path"])}
     elif club["name"] == DEFAULT_CLUB_NAME:
-        header = {"image_url": url_for("static", filename="img/psc_public_header.png"),
-                  "alt": "Clwb Hwylio Pwllheli Sailing Club"}
+        header = {"logo_url": url_for("static", filename="img/pwllheli_burgee.png"), "bundled": True}
     else:
         header = {"logo_url": logo_url}
     return {**club, "logo_url": logo_url, "public_header": header}

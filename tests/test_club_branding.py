@@ -50,10 +50,10 @@ class TestTheDefaultsArePwllheli:
         assert "Races - Pwllheli Race Officer</title>" in html
         assert 'brand-title">Pwllheli Race Officer<small>' in html
 
-    def test_the_public_pages_keep_the_banner(self, client):
+    def test_the_public_pages_carry_the_burgee_and_the_name(self, client):
         html = client.get("/public/current").get_data(as_text=True)
-        assert "img/psc_public_header.png" in html
-        assert 'alt="Clwb Hwylio Pwllheli Sailing Club"' in html
+        assert "img/pwllheli_burgee.png" in html
+        assert '<span lang="cy">Clwb Hwylio</span> <b>Pwllheli</b> Sailing Club' in html
 
 
 class TestAnotherClub:
@@ -77,7 +77,7 @@ class TestAnotherClub:
     def test_its_public_pages_show_its_logo_and_name_not_the_pwllheli_banner(self, logged_in_client):
         save_club(logged_in_client, "Liverpool Yacht Club", "Liverpool")
         html = logged_in_client.get("/public/current").get_data(as_text=True)
-        assert "psc_public_header.png" not in html
+        assert "pwllheli_burgee.png" not in html and "Clwb Hwylio" not in html
         assert '<span class="public-club-name">Liverpool Yacht Club</span>' in html
         assert "<title>Liverpool Yacht Club - Competitor information</title>" in html
 

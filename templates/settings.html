@@ -137,7 +137,7 @@
 
   <section class="settings-subsection">
     <h4>Public page header</h4>
-    <p class="small muted">The banner across the top of the public race pages and the bar TV. Without one, {% if club_brand.public_header.alt %}the bundled Pwllheli banner is shown, because the club name is Pwllheli Sailing Club{% else %}the club logo is shown beside the club name{% endif %}. A wide image, about 820 &times; 74 pixels on a white or transparent background, works best.</p>
+    <p class="small muted">The banner across the top of the public race pages and the bar TV. Without one, {% if club_brand.public_header.bundled %}the Pwllheli burgee and name are shown, because the club name is Pwllheli Sailing Club{% else %}the club logo is shown beside the club name{% endif %}. A wide image, about 820 &times; 74 pixels on a white or transparent background, works best.</p>
     {% if public_branding.public_header_url %}
     <p class="small muted">Current: {{ public_branding.public_header_file }}</p>
     <img class="branding-preview-header" src="{{ public_branding.public_header_url }}?v={{ app_version }}" alt="Current public page header">

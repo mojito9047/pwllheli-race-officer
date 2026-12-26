@@ -1486,7 +1486,7 @@ story.append(Paragraph(
     "is shown in the side menu, on the public pages, public video and the live image, the start photo, "
     "the films and published results — upload the colour version. A <b>public page header</b> banner "
     "can be uploaded for the top of the public pages; without one the club logo is shown beside the club "
-    "name, and Pwllheli's banner only while the club name is Pwllheli Sailing Club. Pwllheli's name and "
+    "name, and Pwllheli's burgee only while the club name is Pwllheli Sailing Club. Pwllheli's name and "
     "logos are the defaults; <b>docs/CLUB_CUSTOMISATION.md</b> lists everything a new club changes.",
     styles["Body"]))
 story.append(Paragraph(

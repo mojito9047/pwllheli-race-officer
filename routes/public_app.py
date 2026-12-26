@@ -30,9 +30,9 @@ BASE_DIR = _app.BASE_DIR
 
 from core import appicon, notify
 
-# The band the club's banner stands on (static/public_bold.css): the splash screen
+# The band the club's name stands on (static/public_bold.css): the splash screen
 # and the phone's status bar match the top of the page that then opens.
-APP_BACKGROUND = "#ffffff"
+APP_BACKGROUND = "#07111d"
 
 
 @app.route("/public/app.webmanifest")

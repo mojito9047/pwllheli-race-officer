@@ -55,4 +55,10 @@ def test_the_phone_status_bar_matches_the_header(client):
     page = client.get("/public/current").get_data(as_text=True)
     manifest = client.get("/public/app.webmanifest").get_json(force=True)
     assert f'name="theme-color" content="{manifest["theme_color"]}"' in page
-    assert re.search(r"\.public-page > header \{ background: #fff;", CSS) and manifest["theme_color"] == "#ffffff"
+    assert "--night: #07111d;" in CSS and manifest["theme_color"] == "#07111d"
+
+
+def test_a_clubs_own_banner_keeps_a_white_header():
+    """Uploaded banners are drawn for white (Settings asks for one that is)."""
+    assert ".public-page > header:has(.public-club-banner) { background: #fff; }" in CSS
+    assert 'class="public-club-banner"' in _text("_public_club_brand.html")

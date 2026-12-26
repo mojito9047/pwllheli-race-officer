@@ -4,7 +4,7 @@ The public competitor pages are read-only pages intended for competitors, specta
 
 ## The look
 
-The competitor home page, the race page and the clubhouse display share the race chart's look: night-blue bands with a red rule, capitals for headings, yellow for the open tab, the main button and first place. Results, entries and course legs stay dark on white, because they are read outdoors on a phone. The club's banner stands on white, which is what it is drawn for.
+The competitor home page, the race page and the clubhouse display share the race chart's look: night-blue bands with a red rule, capitals for headings, yellow for the open tab, the main button and first place. Results, entries and course legs stay dark on white, because they are read outdoors on a phone. The header is one dark row, the club's burgee and name in Welsh and English, and the race's own band runs on from it across the whole window. The page behind the white sheets is sea blue. A club that has uploaded a banner keeps a white header, since banners are drawn for white.
 
 ## Opening the page
 
@@ -26,7 +26,7 @@ That redirects to the default competitor landing page:
 /public/current
 ```
 
-The landing page shows the supplied Pwllheli Sailing Club banner, the current series, the list of races in that series, a direct **Go to current race** button, current hut wind, wind history and an optional live camera view.
+The landing page shows the club's burgee and name, the current series, the list of races in that series, a direct **Go to current race** button, current hut wind, wind history and an optional live camera view.
 
 The **Go to current race** button opens the race page that *follows the current race*:
 
@@ -197,7 +197,7 @@ The page also stops spending a third of a phone screen on borders. The results u
 
 **Laid out for a phone held in one hand (November 2026).** Looked at as an app, the pages were spending most of a phone screen on things that were not the race, and the chart was a screen and a half down. On a phone now:
 
-- the header is **one slim row** (the banner and **Home**, or the Settings cog), and the tabs stay on screen beneath it as the page scrolls;
+- the header is **one slim row** (the club's name and **Home**, or the Settings cog), and the tabs stay on screen beneath it as the page scrolls;
 - the race summary is a few lines, the flag board shows **only while a flag is flying**, and the clock is one line across the page;
 - each card reads as **a line of facts** (`ELAPSED 5:13:12  CORRECTED 5:39:31  IRC TCC 1.084`) rather than a row per fact with the label at one edge and the value at the other, so a boat's result is three lines where it was eight;
 - the races list puts each race and its buttons on one line;
