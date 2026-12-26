@@ -99,7 +99,7 @@
 .scene3d[hidden] { display: none; }
 .scene3d-open .course-map { visibility: hidden; }
 .scene3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-.scene3d-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.scene3d-labels { -webkit-user-select: none; user-select: none; position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .scene3d-tag { position: absolute; left: 0; top: 0; will-change: transform; }
 .scene3d-tag.boat { pointer-events: auto; cursor: pointer; z-index: 2; }
 .scene3d-tag.boat.selected { z-index: 3; }

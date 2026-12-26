@@ -278,7 +278,8 @@ export function create(host, course, options) {
   credit.className = 'scene3d-credit';
   credit.innerHTML = '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless 2016</a> by EOX'
     + ' (contains modified Copernicus Sentinel data 2016) · heights: '
-    + '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen</a>';
+    + '<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen</a>'
+    + ' · coastline: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>';
   host.append(renderer.domElement, labels, credit);
 
   const scene = new THREE.Scene();
@@ -331,58 +332,179 @@ export function create(host, course, options) {
   }
 
   // --- The land -------------------------------------------------------------
+  // Heights alone cannot say where the shore is: the public tiles carry the beach on
+  // under the water, up to 10 m "above" it, and put the spit at the harbour mouth
+  // lower than that. So the chart says what is land, tile for tile as the flat view
+  // draws it, and the heights only say how high the land stands. Drawn twice: the
+  // whole of the course coarsely, and the water round the start finely.
   let gone = false;
-  async function land() {
-    const [heights, photo] = await Promise.all([
-      mosaic(HEIGHT_URL, box, zoomFor(reach * 2, lat0, phone ? 3 : 5, 12)),
-      mosaic(IMAGE_URL, box, zoomFor(reach * 2, lat0, phone ? 5 : 9, 13))]);
+  const FINE_M = phone ? 3000 : 4000;                       // half the width of the fine piece
+  const from = [course.start, course.finish].filter(Boolean).map(l => l.shore)[0] || course.route[0] || spots[0];
+  const fine = {n: from.lat + FINE_M / M_LAT, s: from.lat - FINE_M / M_LAT, w: from.lon - FINE_M / mLon, e: from.lon + FINE_M / mLon};
+  const tracks = opts.sailed || [];
+
+  // White where the chart shows land, or null if the chart cannot be read. The colour
+  // of its water is whatever it has most of under the boats, so any chart will do.
+  function shoreOf(chart, metresPerPx, hole, looksWet) {
+    if (!chart.got) return null;
+    const W = chart.canvas.width, H = chart.canvas.height, img = chart.ctx.getImageData(0, 0, W, H), d = img.data;
+    const count = new Map();
+    let asked = 0;
+    tracks.forEach(t => t.forEach(p => {
+      const q = chart.px(p.lat, p.lon), x = Math.floor(q[0]), y = Math.floor(q[1]);
+      if (x < 0 || y < 0 || x >= W || y >= H) return;
+      const k = (y * W + x) * 4, c = d[k] << 16 | d[k + 1] << 8 | d[k + 2];
+      if (d[k + 3]) { asked += 1; count.set(c, (count.get(c) || 0) + 1); }
+    }));
+    const [water, most] = [...count].reduce((a, b) => (b[1] > a[1] ? b : a), [0, 0]);
+    if (!asked || most < asked * 0.4) return null;
+    const wr = water >> 16, wg = water >> 8 & 255, wb = water & 255;
+    let on = new Uint8Array(W * H);
+    for (let k = 0; k < on.length; k++) {
+      const m = k * 4;
+      on[k] = d[m + 3] && Math.abs(d[m] - wr) + Math.abs(d[m + 1] - wg) + Math.abs(d[m + 2] - wb) > 30 ? 1 : 0;
+    }
+    // Thin things on the water are names and boundaries, not land: shrink, then grow back.
+    const spread = (src, step, want) => {
+      const out = new Uint8Array(src.length);
+      for (let k = 0; k < src.length; k++) {
+        let v = src[k];
+        for (let r = 1; r <= 2 && v !== want; r++) if (src[k - r * step] === want || src[k + r * step] === want) v = want;
+        out[k] = v;
+      }
+      return out;
+    };
+    // Then the other way about, for streams: the land is not cut open along them.
+    for (const want of [0, 1, 1, 0]) on = spread(spread(on, 1, want), W, want);
+    // Piece by piece: a lake up in the hills is not the sea, and what is left of a name
+    // on the water is a small "island" where the picture shows none.
+    const done = new Uint8Array(on.length), list = new Int32Array(on.length), km2 = metresPerPx * metresPerPx / 1e6;
+    for (let k0 = 0; k0 < on.length; k0++) {
+      if (done[k0]) continue;
+      const kind = on[k0];
+      let end = 1;
+      list[0] = k0; done[k0] = 1;
+      for (let i = 0; i < end; i++) {
+        const k = list[i], x = k % W;
+        if (x > 0 && !done[k - 1] && on[k - 1] === kind) { done[k - 1] = 1; list[end++] = k - 1; }
+        if (x < W - 1 && !done[k + 1] && on[k + 1] === kind) { done[k + 1] = 1; list[end++] = k + 1; }
+        if (k >= W && !done[k - W] && on[k - W] === kind) { done[k - W] = 1; list[end++] = k - W; }
+        if (k < on.length - W && !done[k + W] && on[k + W] === kind) { done[k + W] = 1; list[end++] = k + W; }
+      }
+      if (end * km2 > (kind ? 2 : 4)) continue;
+      for (let i = 0; i < end; i++) {
+        const k = list[i];
+        if (!kind) on[k] = 1;
+        else if (looksWet(k % W + 0.5, Math.floor(k / W) + 0.5)) on[k] = 0;
+      }
+    }
+    // Softened a little, or the water's edge is drawn in steps.
+    let soft = on.map(v => v * 252);
+    for (const step of [1, W, 1, W]) soft = soft.map((v, k) => ((k >= step ? soft[k - step] : v) + v + v + (k < soft.length - step ? soft[k + step] : v)) >> 2);
+    for (let k = 0; k < on.length; k++) { const m = k * 4; d[m] = d[m + 1] = d[m + 2] = soft[k]; d[m + 3] = 255; }
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', {willReadFrequently: true});
+    canvas.width = W; canvas.height = H;
+    ctx.putImageData(img, 0, 0);
+    // Where a boat sailed there was water, whatever the chart says.
+    ctx.strokeStyle = '#000'; ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(3, 40 / metresPerPx);
+    ctx.beginPath();
+    tracks.forEach(t => t.forEach((p, n) => {
+      const q = chart.px(p.lat, p.lon), b = t[n - 1];
+      if (b && Math.hypot((p.lat - b.lat) * M_LAT, (p.lon - b.lon) * mLon) < 400) ctx.lineTo(q[0], q[1]);
+      else { ctx.moveTo(q[0], q[1]); ctx.lineTo(q[0], q[1]); }
+    }));
+    ctx.stroke();
+    if (hole) {
+      const a = chart.px(hole.n, hole.w), b = chart.px(hole.s, hole.e);
+      ctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+    }
+    return {canvas, px: chart.px};
+  }
+
+  // How much of the ground round a point is land, 0 to 1, so the land can come down to the water.
+  function inland(shore, blurPx) {
+    const W = Math.ceil(shore.canvas.width / blurPx), H = Math.ceil(shore.canvas.height / blurPx);
+    const c = document.createElement('canvas'), x = c.getContext('2d', {willReadFrequently: true});
+    c.width = W; c.height = H;
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(shore.canvas, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data;
+    const v = (i, j) => d[(clamp(j, 0, H - 1) * W + clamp(i, 0, W - 1)) * 4] / 255;
+    return (lat, lon) => {
+      const q = shore.px(lat, lon), px = q[0] / blurPx - 0.5, py = q[1] / blurPx - 0.5, i = Math.floor(px), j = Math.floor(py);
+      return mix(mix(v(i, j), v(i + 1, j), px - i), mix(v(i, j + 1), v(i + 1, j + 1), px - i), py - j);
+    };
+  }
+
+  async function piece(b, cells, heightZoom, photoZoom, chartZoom, hole) {
+    const perPx = z => 40075016 * Math.cos(lat0 * RAD) / 2 ** z / 256;
+    const [heights, photo, chart] = await Promise.all([
+      mosaic(HEIGHT_URL, b, heightZoom), mosaic(IMAGE_URL, b, photoZoom),
+      opts.chartUrl ? mosaic(opts.chartUrl.replace('{s}', 'a').replace('{r}', ''), b, chartZoom) : {got: 0}]);
     if (gone || !heights.got) return false;
-    const hw = heights.canvas.width, hh = heights.canvas.height, raw = heights.ctx.getImageData(0, 0, hw, hh).data;
-    const metres = (x, y) => { const k = (clamp(y, 0, hh - 1) * hw + clamp(x, 0, hw - 1)) * 4;
-      return raw[k + 3] ? raw[k] * 256 + raw[k + 1] + raw[k + 2] / 256 - 32768 : -10; };
-    const cells = phone ? 220 : 380, pos = [], uv = [], idx = [], dry = [];
-    // The heights carry the beach on under the water: hundreds of metres of sea off
-    // Pwllheli stand 1 to 3 m "above" it, and up to 10 m further east, and drawn as land they covered the tracks.
-    // So low ground is sea where the picture shows water, and wherever a boat sailed.
     const pw = photo.canvas.width, ph = photo.canvas.height;
     const seen = photo.got ? photo.ctx.getImageData(0, 0, pw, ph).data : null;
     const looksWet = (qx, qy) => {
       if (!seen) return false;
-      let r = 0, g = 0, b = 0;
+      let r = 0, g = 0, bl = 0;
       for (let y = -1; y <= 1; y++) {
         for (let x = -1; x <= 1; x++) {
           const k = (clamp(Math.floor(qy) + y, 0, ph - 1) * pw + clamp(Math.floor(qx) + x, 0, pw - 1)) * 4;
-          r += seen[k]; g += seen[k + 1]; b += seen[k + 2];
+          r += seen[k]; g += seen[k + 1]; bl += seen[k + 2];
         }
       }
-      return b > 0 && b >= g * 0.98 && r < b * 0.62;
+      return bl > 0 && bl >= g * 0.98 && r < bl * 0.62;
     };
-    const sailed = new Set(), room = Math.max(1, Math.ceil(90 / (reach * 2 / cells)));
-    (opts.sailed || []).forEach(p => {
-      const i0 = Math.round((p.lon - box.w) / (box.e - box.w) * cells), j0 = Math.round((box.n - p.lat) / (box.n - box.s) * cells);
-      for (let j = j0 - room; j <= j0 + room; j++) for (let i = Math.max(0, i0 - room); i <= Math.min(cells, i0 + room); i++) sailed.add(j * (cells + 1) + i);
-    });
+    let shore = null;
+    try {
+      const k = 2 ** (photoZoom - chartZoom), a = chart.px ? photo.px(b.n, b.w) : 0, c = chart.px ? chart.px(b.n, b.w) : 0;
+      shore = shoreOf(chart, perPx(chartZoom), hole, (x, y) => looksWet(a[0] + (x - c[0]) * k, a[1] + (y - c[1]) * k));
+    } catch (err) { /* a chart that may not be read */ }
+    if (b === fine && !shore) return false;                // the fine piece is only as good as its shore
+    const depth = shore && inland(shore, Math.max(2, Math.round(50 / perPx(chartZoom))));
+    const hw = heights.canvas.width, hh = heights.canvas.height, raw = heights.ctx.getImageData(0, 0, hw, hh).data;
+    const metres = (x, y) => { const k = (clamp(y, 0, hh - 1) * hw + clamp(x, 0, hw - 1)) * 4;
+      return raw[k + 3] ? raw[k] * 256 + raw[k + 1] + raw[k + 2] / 256 - 32768 : -10; };
+    const pos = [], uv = [], uv1 = [], idx = [], dry = [];
+    // Without the chart: low ground is sea where the picture shows water, and wherever a boat sailed.
+    const sailed = new Set(), room = Math.max(1, Math.ceil(90 / ((b.n - b.s) * M_LAT / cells)));
+    if (!shore) {
+      tracks.forEach(t => t.forEach(p => {
+        const i0 = Math.round((p.lon - b.w) / (b.e - b.w) * cells), j0 = Math.round((b.n - p.lat) / (b.n - b.s) * cells);
+        for (let j = j0 - room; j <= j0 + room; j++) for (let i = Math.max(0, i0 - room); i <= Math.min(cells, i0 + room); i++) sailed.add(j * (cells + 1) + i);
+      }));
+    }
     for (let j = 0; j <= cells; j++) {
-      const lat = mix(box.n, box.s, j / cells);
+      const lat = mix(b.n, b.s, j / cells);
       for (let i = 0; i <= cells; i++) {
-        const lon = mix(box.w, box.e, i / cells);
+        const lon = mix(b.w, b.e, i / cells);
         const [px, py] = heights.px(lat, lon), x = Math.floor(px - 0.5), y = Math.floor(py - 0.5);
         const fx = px - 0.5 - x, fy = py - 0.5 - y;
         const h = mix(mix(metres(x, y), metres(x + 1, y), fx), mix(metres(x, y + 1), metres(x + 1, y + 1), fx), fy);
         const at = xz({lat, lon}), q = photo.px(lat, lon);
-        const land = h > 0.7 && !(h < LOW_M && (sailed.has(j * (cells + 1) + i) || looksWet(q[0], q[1])));
-        dry.push(land);
-        pos.push(at[0], land ? 1.5 + h * UPRIGHT : -6, at[1]);
-        uv.push(q[0] / photo.canvas.width, 1 - q[1] / photo.canvas.height);
+        uv.push(q[0] / pw, 1 - q[1] / ph);
+        if (shore) {
+          const k = shore.px(lat, lon), in_ = depth(lat, lon);
+          uv1.push(k[0] / shore.canvas.width, 1 - k[1] / shore.canvas.height);
+          dry.push(in_ > 0);
+          pos.push(at[0], 0.8 + Math.max(h, 1.5) * UPRIGHT * clamp((in_ - 0.35) / 0.6, 0, 1), at[1]);
+        } else {
+          const land = h > 0.7 && !(h < LOW_M && (sailed.has(j * (cells + 1) + i) || looksWet(q[0], q[1])));
+          dry.push(land);
+          pos.push(at[0], land ? 1.5 + h * UPRIGHT : -6, at[1]);
+        }
         if (i && j) {
-          const d = j * (cells + 1) + i, c = d - 1, b = d - cells - 1, a = b - 1;
-          if (dry[a] || dry[b] || dry[c] || dry[d]) idx.push(a, c, b, b, c, d);
+          const d = j * (cells + 1) + i, c = d - 1, u = d - cells - 1, a = u - 1;
+          // A coarse square can have a sliver of land no corner of it stands on.
+          if (shore || dry[a] || dry[u] || dry[c] || dry[d]) idx.push(a, c, u, u, c, d);
         }
       }
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    if (shore) geo.setAttribute('uv1', new THREE.Float32BufferAttribute(uv1, 2));
     geo.setIndex(idx); geo.computeVertexNormals();
     const material = new THREE.MeshLambertMaterial({color: photo.got ? 0xffffff : 0x5d7a4a});
     if (photo.got) {
@@ -391,8 +513,27 @@ export function create(host, course, options) {
       material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
       material.color.setScalar(1.55);           // the imagery is dark; the light here is not
     }
-    scene.add(new THREE.Mesh(geo, material));
-    return true;
+    if (shore) {
+      // The water's edge is cut from the chart, not from the corners of the mesh.
+      material.alphaMap = new THREE.CanvasTexture(shore.canvas);
+      material.alphaMap.channel = 1;
+      material.alphaTest = 0.5;
+      material.polygonOffset = true;            // low land far away must not flicker with the sea
+      material.polygonOffsetFactor = -1; material.polygonOffsetUnits = -60;
+    }
+    return new THREE.Mesh(geo, material);
+  }
+
+  async function land() {
+    const at = (span, most, deepest) => zoomFor(span, lat0, most, deepest);
+    const whole = hole => piece(box, phone ? 220 : 380, at(reach * 2, phone ? 3 : 5, 12), at(reach * 2, phone ? 5 : 9, 13),
+                                at(reach * 2, phone ? 5 : 9, 13), hole);
+    const show = m => { if (m && !gone) scene.add(m); return m; };
+    const [inner, outer] = await Promise.all([
+      piece(fine, phone ? 160 : 300, 12, at(FINE_M * 2, phone ? 4 : 6, 14), at(FINE_M * 2, 6, 14)).then(show).catch(() => false),
+      whole(fine).then(show)]);
+    if (outer && !inner && !gone) { scene.remove(outer); show(await whole()); }
+    return !!(inner || outer);
   }
 
   // --- Marks, lines and legs --------------------------------------------------

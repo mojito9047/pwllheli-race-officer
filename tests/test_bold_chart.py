@@ -66,10 +66,18 @@ class TestThreeD:
         """Peter, 26 December: the tracks vanished in a strip along the shore. The
         heights put that water 1 to 3 m above the sea, so it was drawn over them."""
         assert "sailed: " in REPLAY and "looksWet(" in SCENE
+        shore = SCENE[SCENE.index("function shoreOf("):SCENE.index("function inland(")]
+        assert "tracks.forEach" in shore and "ctx.stroke()" in shore, "a track is always painted as water"
         assert re.search(r"const land = h > 0\.7 && !\(h < LOW_M && \(sailed\.has", SCENE)
 
+    def test_the_coastline_is_the_charts(self):
+        """Peter, 26 December: the beach and the harbour spit were under water in 3D,
+        because the heights cannot tell them from the sea beside them."""
+        assert "chartUrl: mapRoot.querySelector('.course-map').dataset.baseTileUrl" in REPLAY
+        assert "material.alphaMap = new THREE.CanvasTexture(shore.canvas)" in SCENE
+
     def test_the_imagery_and_the_heights_are_credited(self):
-        for source in ("Sentinel-2 cloudless", "EOX", "Copernicus", "Tilezen"):
+        for source in ("OpenStreetMap contributors", "Sentinel-2 cloudless", "EOX", "Copernicus", "Tilezen"):
             assert source in SCENE
 
     def test_a_page_with_tracking_off_has_none_of_it(self, client, monkeypatch):

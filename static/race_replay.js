@@ -1130,7 +1130,8 @@
                              // a hand on the view lets go of whatever it was keeping to
                              onMoved: panned => { if (groupView) setGroupView(null); else if (panned && following) setFollowing(false); },
                              // where there must be water, whatever the map of heights says
-                             sailed: ((data && data.boats) || []).flatMap(b => (b.fixes || []).map(f => ({lat: f[1], lon: f[2]}))),
+                             sailed: ((data && data.boats) || []).map(b => (b.fixes || []).map(f => ({lat: f[1], lon: f[2]}))),
+                             chartUrl: mapRoot.querySelector('.course-map').dataset.baseTileUrl,       // its water and land are the flat chart's
                              // what lies over the view, so the middle of it is the middle of the rest
                              covered: coveredPart});
         } catch (err) {
