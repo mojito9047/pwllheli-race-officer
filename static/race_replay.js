@@ -222,7 +222,7 @@
     let scene3d = null;
     let sceneLoading = false;
     let colourOf = {};
-    let boardMode = 'line';     // 'line' | 'irc' | 'ytc'
+    let boardMode = 'line';     // the board on show: 'line' | 'irc' | 'ytc'; see showableMode()
 
     const LINE_HEAD = ['#', 'Boat', 'Marks', 'Next', 'To go', 'SOG', 'VMC', 'Sailed'];
     const CORRECTED_HEAD = ['#', 'Boat', 'Marks', 'To go', 'Est. elapsed', 'Corrected'];
@@ -338,6 +338,38 @@
       }
     }
 
+    function pickedMode() { return modeSel ? modeSel.value : 'line'; }
+
+    // The board to show for what is picked. A corrected order needs somebody's
+    // finish, estimated or real, and for the first ten minutes there is none: the
+    // page opens on IRC, and a column of dashes is no way to open. Until there is
+    // one, the order on the water stands in for it, and the note says so.
+    function showableMode(rows) {
+      const picked = pickedMode();
+      if (picked === 'line') return picked;
+      const estIdx = EST_INDEX[(methodSel && methodSel.value) || 'start'] || 8;
+      const ready = (rows || []).some(r => r[estIdx] && (boatById[r[0]] || {})[picked + '_factor']);
+      return ready ? picked : 'line';
+    }
+
+    function setBoardMode(mode) {
+      boardMode = mode;
+      if (boardHeadEl) {
+        boardHeadEl.innerHTML = (mode === 'line' ? LINE_HEAD : CORRECTED_HEAD)
+          .map(h => `<th>${h}</th>`).join('');
+      }
+      if (mode === 'line' && boardNoteEl) { boardNoteEl.textContent = ''; boardNoteEl.hidden = true; }
+    }
+
+    function waitingNote(at) {
+      const name = pickedMode().toUpperCase();
+      const after = data.boards.estimate_after_s || 600;
+      if (data.first_start && at < data.first_start + after) {
+        return `<strong>Order on the water.</strong> The estimated ${name} order starts ${Math.round(after / 60)} minutes after the start.`;
+      }
+      return `<strong>Order on the water.</strong> No ${name} estimate at this moment.`;
+    }
+
     // Which column of a snapshot each estimating method reads. One method drives
     // the ranking AND the times shown beside it: a board where the order came from
     // one estimator and the finish times from another would be indefensible to a
@@ -376,7 +408,15 @@
     function renderBoard(rows, at) {
       boardEl.innerHTML = '';
       const total = data.boards.total;
-      if (boardMode === 'line') { renderLineBoard(rows, total, at); return; }
+      setBoardMode(showableMode(rows));
+      if (boardMode === 'line') {
+        renderLineBoard(rows, total, at);
+        if (pickedMode() !== 'line' && boardNoteEl) {
+          boardNoteEl.innerHTML = waitingNote(at);
+          boardNoteEl.hidden = false;
+        }
+        return;
+      }
       const out = correctedRows(rows, at);
       let rank = 0;
       out.rows.forEach(item => {
@@ -1354,15 +1394,9 @@
     });
 
     function applyBoardMode() {
-      boardMode = modeSel ? modeSel.value : 'line';
-      const corrected = boardMode !== 'line';
+      const corrected = pickedMode() !== 'line';
       if (classWrap) classWrap.hidden = !corrected || classSel.options.length < 2;
       if (methodWrap) methodWrap.hidden = !corrected;
-      if (boardHeadEl) {
-        boardHeadEl.innerHTML = (corrected ? CORRECTED_HEAD : LINE_HEAD)
-          .map(h => `<th>${h}</th>`).join('');
-      }
-      if (!corrected && boardNoteEl) { boardNoteEl.textContent = ''; boardNoteEl.hidden = true; }
       refreshBoard(true);
     }
     [modeSel, classSel, methodSel].forEach(sel => {
@@ -1380,7 +1414,10 @@
           if (o.value === 'irc') o.hidden = !has('irc_factor');
           if (o.value === 'ytc') o.hidden = !has('ytc_factor');
         });
-        if (modeSel.selectedOptions[0] && modeSel.selectedOptions[0].hidden) modeSel.value = 'line';
+        // Opened on IRC and nobody has one: YTC if they have that, else the water.
+        if (modeSel.selectedOptions[0] && modeSel.selectedOptions[0].hidden) {
+          modeSel.value = ['irc', 'ytc'].find(key => has(key + '_factor')) || 'line';
+        }
       }
       if (classSel) {
         const classes = Array.from(new Set(boats.map(b => b.class_label).filter(Boolean))).sort();

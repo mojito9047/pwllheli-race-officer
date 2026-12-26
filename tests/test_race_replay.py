@@ -326,7 +326,8 @@ class TestTheChartTab:
         html = client.get(f"/public/race/{race_id}").get_data(as_text=True)
         pane = html.split('id="ptab-chart"', 1)[1].split('id="ptab-analysis"', 1)[0]
         assert "not corrected for handicap" not in pane
-        assert '<option value="line" selected>Line honours</option>' in pane
+        assert '<option value="irc" selected>IRC corrected</option>' in pane
+        assert '<option value="line">Line honours</option>' in pane
         assert '<p class="small muted replay-board-note" hidden></p>' in pane
         import pathlib
         js = pathlib.Path("static/race_replay.js").read_text(encoding="utf-8")

@@ -404,8 +404,10 @@
       <div class="replay-board-picker">
         <label>Leaderboard
           <select class="replay-board-mode">
-            <option value="line" selected>Line honours</option>
-            <option value="irc">IRC corrected</option>
+            {# IRC first (Peter, December 2026): it is what the race is won on. A
+               pursuit race is won on the water, so that is what it opens on. #}
+            <option value="line"{% if is_pursuit %} selected{% endif %}>Line honours</option>
+            <option value="irc"{% if not is_pursuit %} selected{% endif %}>IRC corrected</option>
             <option value="ytc">YTC corrected</option>
           </select>
         </label>
@@ -427,8 +429,8 @@
         </thead>
         <tbody></tbody>
       </table>
-      {# Empty while the board is the order on the water, which its picker says
-         ("Line honours"). A corrected order is an estimate, and says so here in
+      {# Empty while Line honours is picked, which says itself that the board is
+         the order on the water. A corrected order is an estimate, and says so here in
          one line: see boardNote() in static/race_replay.js. #}
       <p class="small muted replay-board-note" hidden></p>
         </div>

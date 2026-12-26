@@ -553,7 +553,9 @@ story.append(Paragraph(
 story.append(bullets([
     "<b>Line honours</b> — the order on the water, by how far round the course each boat is.",
     "<b>IRC corrected</b> and <b>YTC corrected</b> — the order on handicap, overall or for one class. Only the "
-    "systems your fleet is actually rated in are offered.",
+    "systems your fleet is actually rated in are offered. The board opens on IRC (or YTC if no boat has an IRC "
+    "rating; a pursuit race opens on line honours). For the first ten minutes there is no estimate to rank "
+    "by, so it shows the order on the water and says so.",
 ]))
 story.append(Paragraph(
     "For a boat that has already finished, the corrected board uses its real elapsed time. For one still racing "

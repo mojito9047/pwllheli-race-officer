@@ -23,6 +23,7 @@ adjustable by the RO. See core/power.py for the sibling patterns reused here.
 """
 from __future__ import annotations
 
+import bisect
 import copy
 import json
 import math
@@ -3742,6 +3743,11 @@ def race_leg_model(race: Any, twd: Optional[float], tws: Optional[float]) -> Lis
     *relative* difficulty of the legs right — that a run is quicker than a beat —
     because each boat's own elapsed time supplies its absolute pace. Returns []
     when there is no wind or no usable polar, and the caller falls back.
+
+    The legs are the course the race is sailed to, shortened if it was: the same
+    course the progress walk counts marks round. It used to look the course number
+    up in the fixed courses. A made-up course is stored under number 1, so it was
+    timed as fixed course 1, and a shortened course was timed at its full length.
     """
     try:
         from core.courses import course_leg_analysis
@@ -3750,8 +3756,9 @@ def race_leg_model(race: Any, twd: Optional[float], tws: Optional[float]) -> Lis
         return []
     if twd is None or tws is None:
         return []
-    course = appstate.COURSE_BY_NO.get(int(race["course_no"])) if race["course_no"] is not None else None
-    if not course:
+    sequence = course_rounding_sequence(race)
+    course = _effective_course(race)
+    if not course or not sequence:
         return []
     polar_path = None
     try:
@@ -3773,7 +3780,66 @@ def race_leg_model(race: Any, twd: Optional[float], tws: Optional[float]) -> Lis
               "minutes": l.get("leg_minutes")} for l in legs]
     if any(m["minutes"] is None for m in model) or not model:
         return []
-    return model
+    # The pace estimate finds a boat's leg by how many marks it has rounded, so
+    # legs that do not line up with the marks would give a wrong answer quietly.
+    return model if len(model) == len(sequence) else []
+
+
+class RaceWindSoFar:
+    """The hut's average wind from the gun up to any moment of a race.
+
+    What the polar estimate is made in. It used to be the wind now, whichever
+    moment was being shown, so an old race replayed today was estimated in
+    today's wind. The average so far uses nothing that had not happened yet, so
+    a replay shows what a viewer saw at the time.
+    """
+
+    def __init__(self, start_ts: Optional[float], end_ts: float) -> None:
+        self._times: List[float] = []
+        self._means: List[Tuple[float, float]] = []
+        self._now: Optional[Tuple[float, float]] = None
+        if start_ts is None:
+            return
+        samples: List[Dict[str, Any]] = []
+        try:
+            from core.weather_store import weather_samples_between
+            samples = weather_samples_between(float(start_ts), float(end_ts))
+        except Exception:
+            pass
+        east = north = speed = 0.0
+        count = 0
+        for sample in samples:
+            t, twd, tws = sample.get("t"), sample.get("twd"), sample.get("tws")
+            if t is None or twd is None or tws is None:
+                continue
+            east += math.sin(math.radians(float(twd)))
+            north += math.cos(math.radians(float(twd)))
+            speed += float(tws)
+            count += 1
+            self._times.append(float(t))
+            self._means.append((math.degrees(math.atan2(east, north)) % 360.0, speed / count))
+        # Nothing stored yet, on a race being sailed now: the wind now will do.
+        # Never for an old race, which was not sailed in it.
+        if not self._times and time.time() - float(end_ts) <= ESTIMATE_STALE_S:
+            try:
+                from core.weather_store import current_wind_sample
+                sample = current_wind_sample()
+                if sample and sample.get("twd") is not None and sample.get("tws") is not None:
+                    self._now = (float(sample["twd"]), float(sample["tws"]))
+            except Exception:
+                pass
+
+    def at(self, ts: float) -> Tuple[Optional[float], Optional[float]]:
+        """``(twd, tws)`` averaged up to ``ts``, or ``(None, None)``.
+
+        To the nearest 2 degrees and half knot: finer than the hut's wind stands
+        for the course, and it lets one leg model serve many snapshots.
+        """
+        i = bisect.bisect_right(self._times, float(ts)) - 1
+        mean = self._means[i] if i >= 0 else self._now
+        if mean is None:
+            return None, None
+        return (round(mean[0] / 2.0) * 2.0) % 360.0, round(mean[1] * 2.0) / 2.0
 
 
 def estimate_elapsed_by_pace(elapsed_s: float, idx: int, dist_next_nm: Optional[float],
@@ -4482,18 +4548,9 @@ def race_leaderboard_series(race_id: int, start_ts: float, end_ts: float,
     _cfg = track_config()
     radius, gate_reach = _cfg["rounding_radius_m"], _cfg["gate_reach_m"]
     course_ref = _course_ref_point(race)
-    # The wind the estimates are made in. The average over the race is the fairer
-    # yardstick once it is over; while it is on, the wind now is all there is.
-    twd = tws = None
-    try:
-        # The wind now, never a reading the station gave before it stopped.
-        from core.weather_store import current_wind_sample
-        sample = current_wind_sample()
-        if sample:
-            twd, tws = sample.get("twd"), sample.get("tws")
-    except Exception:
-        pass
-    model = race_leg_model(race, twd, tws)
+    # The legs' target times, in the average wind up to each snapshot.
+    wind_so_far = RaceWindSoFar(not_before, end_ts)
+    models: Dict[Tuple[Optional[float], Optional[float]], List[Dict[str, Any]]] = {}
     per_entry: Dict[int, List[Dict[str, Any]]] = {}
     meta: Dict[int, Dict[str, Any]] = {}
     for e in get_entries(race_id):
@@ -4526,6 +4583,12 @@ def race_leaderboard_series(race_id: int, start_ts: float, end_ts: float,
     rows: List[List[List[Any]]] = []
     for i, t in enumerate(times):
         board = []
+        model: List[Dict[str, Any]] = []
+        if not_before is not None and t - not_before >= ESTIMATE_AFTER_S:
+            wind = wind_so_far.at(t)
+            if wind not in models:
+                models[wind] = race_leg_model(race, *wind)
+            model = models[wind]
         for eid, series in per_entry.items():
             m = meta[eid]
             s = series[i] if i < len(series) else None
@@ -4572,12 +4635,15 @@ def race_leaderboard_series(race_id: int, start_ts: float, end_ts: float,
                       None if b["est_start"] is None else round(b["est_start"], 1),
                       None if b["est_recent"] is None else round(b["est_recent"], 1)]
                      for b in board])
+    # Before the first estimate is due no model has been built, so ask whether one
+    # could be: the viewer takes the method off its list when this is false.
+    polar_available = any(models.values()) if models else bool(race_leg_model(race, *wind_so_far.at(end_ts)))
     # Not rounded: rounding the last one to a tenth can push it past end_ts, and a
     # snapshot claiming to be beyond the window it covers is a small lie the
     # viewer would then have to reason about.
     return {"step": step_s, "total": len(seq), "times": times, "rows": rows,
             "estimate_after_s": ESTIMATE_AFTER_S, "vmc_window_s": VMC_WINDOW_S,
-            "polar_available": bool(model)}
+            "polar_available": polar_available}
 
 
 def entry_rating_factors(race: Any, entries: List[Any]) -> Dict[int, Dict[str, Any]]:

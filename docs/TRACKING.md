@@ -237,7 +237,10 @@ reading down it.
   target time per leg from the boat polar and sail chart. A boat's *pace* is its elapsed time
   divided by the target time for what it has sailed — including a pro-rata slice of the leg it is
   on — and the projected elapsed is the whole course's target time at that pace. The only method
-  that knows the legs ahead are a different point of sail from the legs behind.
+  that knows the legs ahead are a different point of sail from the legs behind. The legs are the
+  race's own course, made up or fixed and shortened if it was, timed in the hut's average wind from
+  the gun up to the moment shown (`RaceWindSoFar`). Up to v1.024 a made-up course was timed as
+  fixed course 1, a shortened one at its full length, and every moment in the wind now.
 
 **Why the simplest one is the default**, having been dismissed here for years as "biased by
 whatever the boat has just been doing". The bias is real and it does not matter. Measured over
@@ -254,6 +257,23 @@ so a wind *speed* error largely cancels between its numerator and denominator �
 8 to 26 knots on that course. A *direction* error does not, because it changes which legs are
 beats: 44% spread over all directions. Direction is precisely what a headland bends. For a short
 club course in sight of the hut it remains sound; for anything round Trwyn Cilan it is not.
+
+**One polar for the whole fleet.** Boats' polars differ in shape as well as in speed, and one pace
+factor only takes out the speed. Checked in December 2026 on 23 tracked races of that season, IRC,
+with the average wind so far. "Own polar" gave MOJITO the J/122's, the two J/70s theirs, ANDROMEDA
+the Archambault 35's and Erasmus the Farr 36's; the other boats kept the race's polar.
+
+| share of the first boat's time | average pace: winner, pairs | the race's polar for all: winner, pairs | own polars: winner, pairs |
+|---|---|---|---|
+| 35% | 16/21, 79% | 15/21, 79% | 16/21, 77% |
+| 50% | 20/22, 88% | 19/22, 88% | 19/22, 87% |
+| 65% | 19/22, 88% | 19/22, 88% | 20/22, 90% |
+| 80% | 21/22, 93% | 20/22, 91% | 20/22, 91% |
+
+"Pairs" is the share of pairs of boats put in the right order. The differences are a race or two
+either way, so own polars were not shown to help. Timing everybody on the J/70's polar ranked them
+as well as the J/122's did. The polar's finish times were closer than average pace's at half way
+(7% out against 10%).
 
 Guards keep a bad number off the page. Nothing is estimated in the first `ESTIMATE_AFTER_S` (ten
 minutes) of racing — the usual convention on race trackers, and sound, because before the first mark a
