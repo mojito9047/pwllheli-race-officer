@@ -1,0 +1,274 @@
+/* Copyright © 2026 CapeNet Ltd. MIT licence; see LICENSE. */
+/*
+ * The public race chart as an instrument: near black, edge to edge, the order
+ * always up, and colour only on the boats, the course and the weather.
+ *
+ * Everything is under .chart-bold, the competitor page's own chart panel, so the
+ * race office's charts and the clubhouse screen keep the look they had. Loaded
+ * after the theme, which it overrides here and nowhere else. The panel's layout
+ * (chart, controls, roll-up board, full screen) is style.css's; this is surface.
+ */
+.chart-bold {
+  --night: #07111d;
+  --night-2: #0e1c2c;
+  --edge: #24384d;
+  --lit: #eef4fa;
+  --dim: #93a7bb;
+  --hot: #ffc400;
+  --order-h: 0px;
+  background: var(--night);
+  color: var(--lit);
+  isolation: isolate;        /* its layers stay its own: none over the page's header */
+}
+.public-page .tab-pane#ptab-chart { padding: 0; }
+[data-replay].chart-bold { height: min(86vh, 960px); min-height: 460px; }
+
+/* --- The title bar --------------------------------------------------------- */
+.chart-bold .section-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 0; padding: 9px 14px; border: 0;
+  border-bottom: 3px solid var(--flag-red, #c8102e);
+}
+.chart-bold .section-head h3 {
+  margin: 0; color: var(--lit); min-width: 0;
+  font: 700 1.15rem/1.15 var(--narrow, sans-serif); letter-spacing: 0.04em; text-transform: uppercase;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chart-bold .replay-status { color: var(--dim); font-family: var(--narrow, sans-serif); text-align: right; }
+.chart-bold .replay-status.warn { color: var(--hot); }
+.chart-bold[data-at-live="1"] .replay-status::before {
+  content: "LIVE"; margin-right: 8px; padding: 2px 7px;
+  background: var(--flag-red, #c8102e); color: #fff; font-weight: 700; letter-spacing: 0.08em;
+}
+
+/* --- The map ---------------------------------------------------------------- */
+[data-replay].chart-bold .replay-map { margin: 0; overflow: hidden; }
+.chart-bold .course-map { border: 0; border-radius: 0; background: #0a1a2a; box-shadow: none; }
+.chart-bold .course-map[data-base="night"] .course-map-base {
+  filter: invert(1) hue-rotate(185deg) saturate(0.75) brightness(0.72) contrast(1.12);
+}
+.chart-bold .course-map[data-base="satellite"] .course-map-base { filter: brightness(1.45) saturate(1.15); }
+.chart-bold .course-map-message { position: absolute; left: 12px; bottom: 34px; z-index: 600; margin: 0; color: var(--hot); }
+.chart-bold .leaflet-control-zoom { border: 0; margin: 58px 0 0 12px; }
+.chart-bold .leaflet-control-zoom a {
+  background: var(--night-2); color: var(--lit); border: 1px solid var(--edge); border-radius: 0;
+}
+.chart-bold .leaflet-control-attribution { background: rgba(7, 17, 29, 0.62); color: var(--dim); font-size: 9.5px; }
+.chart-bold .leaflet-control-attribution a { color: var(--lit); }
+
+/* Course marks solid in the side they are left on; the others barely there. */
+.chart-bold .course-map-mark-background {
+  background: rgba(7, 17, 29, 0.35); color: rgba(238, 244, 250, 0.6);
+  border: 1px solid rgba(238, 244, 250, 0.32); box-shadow: none;
+}
+.chart-bold .course-map-mark-route {
+  color: #fff; font-size: 13px; font-weight: 700; line-height: 25px;
+  background: #334155; border: 2px solid #fff; box-shadow: 0 0 0 4px rgba(7, 17, 29, 0.45);
+}
+.chart-bold .course-map-mark-route.port { background: #d8152f; border-color: #fff; }
+.chart-bold .course-map-mark-route.starboard { background: #0b9a50; border-color: #fff; }
+.chart-bold .course-map-arrow { filter: drop-shadow(0 0 2px #07111d); }
+.chart-bold .course-map-line-label span,
+.chart-bold .course-map-bridge-marker span {
+  background: rgba(7, 17, 29, 0.78); color: var(--lit); border: 1px solid var(--edge); border-radius: 0;
+  font-family: var(--narrow, sans-serif); letter-spacing: 0.04em; text-transform: uppercase;
+}
+
+/* --- Boats ------------------------------------------------------------------ */
+.chart-bold .course-map-boat-hull { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.7)); }
+.chart-bold .course-map-boat-label.bold,
+.scene3d-tag.boat {
+  background: rgba(7, 17, 29, 0.86); color: #fff; border: 0; border-left: 4px solid var(--boat, #38bdf8); border-radius: 0;
+  padding: 3px 6px; font: 700 11.5px/1.1 var(--narrow, sans-serif); letter-spacing: 0.02em; white-space: nowrap;
+}
+.chart-bold .course-map-boat-label.bold { top: 35px; }
+.chart-bold .course-map-boat-label.bold.above { top: -20px; }
+.chart-bold .course-map-boat-label.bold.right { top: 8px; left: 37px; transform: none; }
+.chart-bold .course-map-boat-label.bold.left { top: 8px; left: auto; right: 37px; transform: none; }
+.chart-bold .course-map-boat-label.bold.none { display: none; }
+.course-map-boat-label.bold i,
+.scene3d-tag.boat i { margin-left: 6px; font: 600 11px/1 var(--mono, monospace); color: var(--hot); }
+.chart-bold .course-map-boat.selected::before { width: 46px; height: 46px; border-color: var(--hot); box-shadow: 0 0 0 2px rgba(7, 17, 29, 0.6); }
+.chart-bold .course-map-boat.selected .course-map-boat-label.bold,
+.scene3d-tag.boat.selected { background: var(--boat, #38bdf8); color: #07111d; }
+.course-map-boat.selected .course-map-boat-label.bold i,
+.scene3d-tag.boat.selected i { color: #07111d; }
+
+/* --- 3D ---------------------------------------------------------------------- */
+.scene3d { position: absolute; inset: 0; z-index: 450; background: #0b1c2e; }
+.scene3d[hidden] { display: none; }
+.scene3d-open .course-map { visibility: hidden; }
+.scene3d-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.scene3d-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.scene3d-tag { position: absolute; left: 0; top: 0; will-change: transform; }
+.scene3d-tag.boat { pointer-events: auto; cursor: pointer; z-index: 2; }
+.scene3d-tag.boat.selected { z-index: 3; }
+.scene3d-tag.stale { opacity: 0.55; }
+.scene3d-tag.mark {
+  min-width: 20px; padding: 3px 5px; text-align: center; color: #fff; background: #334155;
+  font: 700 12px/1 var(--mono, monospace);
+}
+.scene3d-tag.mark.port { background: #d8152f; }
+.scene3d-tag.mark.starboard { background: #0b9a50; }
+.scene3d-tag.line {
+  padding: 3px 6px; background: rgba(7, 17, 29, 0.72); color: var(--lit, #fff);
+  font: 700 10.5px/1 var(--narrow, sans-serif); letter-spacing: 0.06em; text-transform: uppercase;
+}
+.scene3d-credit {
+  position: absolute; right: 0; bottom: var(--order-h); max-width: 100%; padding: 1px 6px;
+  background: rgba(7, 17, 29, 0.55); color: #b7c6d5; font-size: 9.5px; line-height: 1.35;
+}
+.scene3d-credit a { color: #fff; }
+
+/* --- Tools over the chart ------------------------------------------------------ */
+.chart-tools { position: absolute; left: 12px; top: 12px; z-index: 1050; display: flex; gap: 6px; }
+.chart-bold .chart-tools button,
+.chart-bold .chart-tools select {
+  width: auto; min-width: 0; min-height: 0; height: 36px; margin: 0; padding: 0 10px;
+  background-color: rgba(7, 17, 29, 0.88); color: var(--lit); border: 1px solid var(--edge); border-radius: 0; box-shadow: none;
+  font: 600 13px/1 var(--narrow, sans-serif); letter-spacing: 0.02em; cursor: pointer;
+}
+.chart-bold .chart-tools select { padding-right: 24px; background-position: right 5px center; text-overflow: ellipsis; }
+.chart-bold .chart-tools option, .chart-bold .replay-controls option { background: #fff; color: #111; }
+.chart-bold .chart-tools .replay-3d { min-width: 46px; background: var(--hot); color: #07111d; border-color: var(--hot); font-weight: 700; font-size: 15px; }
+.chart-bold .chart-tools .replay-3d[aria-pressed="true"] { background: var(--lit); border-color: var(--lit); }
+.chart-bold .chart-tools .replay-3d.loading { opacity: 0.55; }
+.scene3d-open .chart-tools .replay-base { display: none; }
+
+.chart-weather {
+  position: absolute; left: 12px; bottom: 44px; z-index: 1040; max-width: min(330px, calc(100% - 24px));
+  padding: 7px 10px; background: rgba(7, 17, 29, 0.86); color: var(--lit);
+  display: flex; flex-direction: column; gap: 4px; font: 500 11px/1.25 var(--narrow, sans-serif);
+}
+.chart-weather[hidden] { display: none; }
+.chart-weather-facts { font: 600 12.5px/1.35 var(--mono, monospace); }
+.chart-weather-facts:empty { display: none; }
+.chart-weather-model { color: var(--dim); margin-right: 6px; }
+.chart-weather a { color: var(--dim); }
+/* The colours of chart_weather.js's SCALE, 0 to 35 knots. */
+.chart-weather-scale {
+  display: flex; justify-content: space-between; padding: 1px 4px; color: #fff; font: 600 9.5px/1.3 var(--mono, monospace);
+  text-shadow: 0 0 3px #000, 0 0 2px #000;
+  background: linear-gradient(90deg, rgb(30,58,110) 0%, rgb(33,113,160) 17%, rgb(28,160,158) 31%, rgb(92,190,110) 46%, rgb(240,200,80) 60%, rgb(240,125,50) 77%, rgb(214,40,70) 100%);
+}
+.chart-weather-scale b:last-child { margin-right: 6%; }
+.chart-weather.no-scale .chart-weather-scale, .chart-weather.no-scale a { display: none; }
+
+/* --- The order ------------------------------------------------------------------- */
+.chart-order {
+  position: absolute; right: 12px; top: 158px; z-index: 1030; width: 214px;
+  max-height: calc(100% - 200px); overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+}
+.chart-order[hidden] { display: none; }
+.chart-bold .chart-order button {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 0; margin: 0; padding: 0 8px 0 0; height: 29px; flex: 0 0 auto;
+  background: rgba(7, 17, 29, 0.86); color: var(--lit); border: 0; border-left: 5px solid var(--boat); border-radius: 0; box-shadow: none;
+  font: 600 13px/1 var(--narrow, sans-serif); letter-spacing: 0.02em; text-transform: none; text-align: left; cursor: pointer;
+}
+.chart-bold .chart-order button:hover { background: var(--night-2); color: #fff; transform: none; }
+.chart-bold .chart-order button.selected { background: var(--boat); color: #07111d; }
+.chart-order-place { flex: 0 0 24px; align-self: stretch; display: grid; place-items: center; background: rgba(238, 244, 250, 0.12); font: 700 13px/1 var(--mono, monospace); }
+.chart-order-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chart-order-gap { font: 500 11.5px/1 var(--mono, monospace); color: var(--dim); }
+.chart-order .selected .chart-order-gap { color: #07111d; }
+.replay-fullscreen .chart-order { top: 236px; max-height: calc(100% - 280px); }
+
+/* --- Controls, leaderboard and card, in the same dark ------------------------------- */
+.chart-bold .replay-controls { background: var(--night); border: 0; border-top: 1px solid var(--edge); border-radius: 0; padding: 9px 12px; }
+.chart-bold .replay-controls button,
+.chart-bold .replay-controls select {
+  background-color: var(--night-2); color: var(--lit); border: 1px solid var(--edge); border-radius: 0; box-shadow: none;
+}
+.chart-bold .replay-controls .replay-play { background: var(--hot); color: #07111d; border-color: var(--hot); font-weight: 700; }
+.chart-bold .replay-controls .replay-slider { accent-color: var(--hot); }
+.chart-bold .replay-clock { font: 600 20px/1 var(--mono, monospace); color: var(--lit); }
+.chart-bold .replay-elapsed { font-family: var(--mono, monospace); color: var(--hot); }
+[data-replay].chart-bold .replay-sheet-tab {
+  background: var(--night); color: var(--lit); border: 1px solid var(--edge); border-bottom: 0; border-radius: 0;
+  box-shadow: none; margin-left: 12px;
+}
+[data-replay].chart-bold .replay-sheet-body {
+  background: rgba(7, 17, 29, 0.92); color: var(--lit); border-top: 1px solid var(--edge);
+}
+.chart-bold .replay-board-picker label, .chart-bold .replay-board-at, .chart-bold .replay-board-note,
+.chart-bold .replay-sheet-body .muted { color: var(--dim); }
+.chart-bold .replay-board-picker select { background-color: var(--night-2); color: var(--lit); border: 1px solid var(--edge); border-radius: 0; }
+.chart-bold .replay-board-picker option { background: #fff; color: #111; }
+[data-replay].chart-bold .replay-board, [data-replay].chart-bold .replay-board td { color: var(--lit); border-color: var(--edge); }
+[data-replay].chart-bold .replay-sheet-body .replay-board thead,
+[data-replay].chart-bold .replay-sheet-body .replay-board thead tr,
+[data-replay].chart-bold .replay-sheet-body .replay-board thead th { color: var(--dim) !important; border-color: var(--edge); background: var(--night-2); }
+[data-replay].chart-bold .replay-sheet-body .replay-board tbody tr { background: rgba(238, 244, 250, 0.05); border-color: var(--edge); }
+[data-replay].chart-bold .replay-sheet-body .replay-board tbody tr:hover,
+[data-replay].chart-bold .replay-sheet-body .replay-board tbody tr:hover td { background: rgba(238, 244, 250, 0.1); }
+[data-replay].chart-bold .replay-sheet-body .replay-board tbody tr.selected { background: rgba(255, 196, 0, 0.22); }
+.chart-bold .replay-board td::before { color: var(--dim); }
+.chart-bold button.fav-star { color: var(--dim); }
+.chart-bold button.fav-star[aria-pressed="true"] { color: var(--hot); }
+
+[data-replay].chart-bold .boat-card {
+  top: 58px; left: 56px;
+  background: rgba(7, 17, 29, 0.94); color: var(--lit); border: 1px solid var(--edge); border-top: 4px solid var(--hot); box-shadow: none;
+}
+.chart-bold .boat-card .muted, .chart-bold .boat-card-sail, .chart-bold .boat-card-facts dt, .chart-bold .boat-card-near { color: var(--dim); }
+.chart-bold .boat-card-facts, .chart-bold .boat-card-near { border-color: var(--edge); }
+.chart-bold .boat-card .button, .chart-bold button.boat-card-close {
+  background: var(--night-2); color: var(--lit); border: 1px solid var(--edge); border-radius: 0; box-shadow: none;
+}
+.chart-bold .boat-card .button.boat-card-follow[aria-pressed="true"] { background: var(--hot); color: #07111d; border-color: var(--hot); }
+.chart-bold .boat-card button.link { color: #7cc7ff; background: none; }
+.chart-bold .chart-wind-gauge { top: 12px; right: 12px; opacity: 1; }
+.chart-bold .chart-wind-gauge .dial-outer { fill: rgba(247, 250, 253, 0.8); }
+.chart-bold .chart-wind-gauge .dial-face { fill: rgba(255, 255, 255, 0.92); }
+.chart-bold .chart-wind-caption { top: 130px; right: 12px; width: 116px; text-align: center; background: rgba(7, 17, 29, 0.8); color: var(--lit); border-radius: 0; }
+.replay-fullscreen.chart-bold { background: var(--night); }
+.replay-fullscreen.chart-bold .section-head { padding-right: 58px; }
+.replay-fullscreen.chart-bold .chart-wind-gauge { top: 58px; }
+.replay-fullscreen.chart-bold .chart-wind-caption { top: 208px; width: 148px; }
+.chart-bold .replay-exit { background: var(--night-2); color: var(--lit); border: 1px solid var(--edge); border-radius: 0; box-shadow: none; }
+
+/* --- A phone ------------------------------------------------------------------------
+   The order runs along the foot of the chart and scrolls sideways; pinching does
+   for the zoom buttons. The chart takes what the header and tabs leave. */
+@media (max-width: 700px) {
+  .chart-bold { --order-h: 40px; }
+  [data-replay].chart-bold { height: calc(100vh - 92px); height: calc(100dvh - 92px); min-height: 440px; }
+  .public-page #ptab-chart .section-head { margin: 0; padding: 7px 10px; }
+  .chart-bold .section-head h3 { font-size: 1rem; }
+  .chart-bold .replay-status { font-size: 0.74rem; }
+  .chart-bold .leaflet-control-zoom { display: none; }
+  .chart-tools { left: 8px; top: 8px; gap: 5px; max-width: calc(100% - 112px); }
+  .chart-bold .chart-tools button, .chart-bold .chart-tools select { height: 38px; padding-left: 7px; }
+  .chart-bold .chart-tools .replay-base { flex: 0 0 auto; }
+  /* One panel at a time over a small chart. */
+  .replay-map:has(.boat-card:not([hidden])) .chart-weather { display: none; }
+  .chart-bold .chart-tools .replay-weather { flex: 0 1 132px; }
+  .chart-bold .chart-wind-gauge { top: 8px; right: 8px; width: 88px; }
+  .chart-bold .chart-wind-caption { top: 98px; right: 8px; width: 88px; font-size: 0.66rem; }
+  .replay-fullscreen.chart-bold .chart-wind-gauge { top: 54px; width: 96px; }
+  .replay-fullscreen.chart-bold .chart-wind-caption { top: 152px; width: 96px; }
+  .chart-order, .replay-fullscreen .chart-order {
+    left: 0; right: 0; top: auto; bottom: 0; width: auto; height: var(--order-h); max-height: none;
+    flex-direction: row; gap: 1px; overflow-x: auto; overflow-y: hidden; background: var(--night);
+    scrollbar-width: none;
+  }
+  .chart-order::-webkit-scrollbar { display: none; }
+  .chart-bold .chart-order button { width: auto; height: 100%; gap: 6px; background: var(--night-2); }
+  .chart-order-name { flex: 0 0 auto; }
+  [data-replay].chart-bold .replay-sheet[data-rolled="1"] { bottom: calc(var(--replay-controls-h, 0px) + var(--order-h)); }
+  .replay-sheet-open .chart-order, .replay-sheet-open .chart-weather { display: none; }
+  .chart-bold .leaflet-bottom { bottom: var(--order-h); }
+  .chart-bold .leaflet-control-attribution, .scene3d-credit { max-width: calc(100vw - 150px); font-size: 8px; }
+  .chart-weather { left: 8px; top: 52px; bottom: auto; max-width: calc(100% - 112px); padding: 6px 8px; }
+  .chart-weather-facts { font-size: 11.5px; }
+  [data-replay].chart-bold .boat-card { top: auto; left: 8px; right: 8px; bottom: calc(var(--order-h) + 42px); }
+  /* Two rows: the timeline with its clocks, then everything there is to press. */
+  .chart-bold .replay-controls { padding: 8px; gap: 8px 6px; }
+  .chart-bold .replay-clock { font-size: 16px; order: 0; }
+  .chart-bold .replay-controls .replay-slider { flex: 1 1 130px; min-width: 0; order: 1; }
+  .chart-bold .replay-elapsed { display: inline; order: 2; }
+  .chart-bold .replay-controls > button, .chart-bold .replay-controls > select { order: 3; }
+  .chart-bold .replay-controls .replay-play { flex: 1 1 84px; min-width: 0; }
+  .chart-bold .replay-controls .replay-view { flex: 0 1 96px; }
+  .chart-bold .replay-controls .replay-full { width: 40px; padding: 0 0 0 11px; overflow: hidden; white-space: nowrap; text-align: left; font-size: 15px; letter-spacing: 12px; }
+}

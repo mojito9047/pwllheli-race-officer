@@ -17,6 +17,7 @@ competitor_race_state_signature = _app.competitor_race_state_signature
 public_render_signature = _app.public_render_signature
 from core import barreplay
 from core import lines
+from core import raceweather
 from core.races import race_is_postponed
 public_home_signature = _app.public_home_signature
 get_race = _app.get_race
@@ -97,6 +98,34 @@ def competitor_race_track(race_id: int):
                                  board_since=board, wind_since=wind)
     response = jsonify({"ok": True, "enabled": True, "server_now": time.time(), **history})
     response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.route("/public/race/<int:race_id>/weather")
+def competitor_race_weather(race_id: int):
+    """The weather over the course during a race, from one weather model.
+
+    Same gate as the track. 202 means it is being fetched for somebody else and
+    is worth asking for again in a moment; see core/raceweather.py.
+    """
+    race = get_race(race_id)
+    if not race:
+        return jsonify({"ok": False, "message": "Race not found."}), 404
+    if not public_access_allowed_for_race(race):
+        return jsonify({"ok": False, "message": "Public race link is not valid."}), 403
+    window = track.race_track_window(race)
+    if not window:
+        return jsonify({"ok": False, "message": "This race has no start time yet."})
+    try:
+        weather = raceweather.for_race(race_id, request.args.get("model", ""),
+                                       raceweather.course_points(race), window)
+    except raceweather.Pending:
+        return jsonify({"ok": False, "pending": True}), 202
+    except raceweather.WeatherUnavailable as exc:
+        return jsonify({"ok": False, "message": str(exc)})
+    response = jsonify({"ok": True, **weather})
+    response.headers["Cache-Control"] = ("public, max-age=86400" if weather["settled"]
+                                         else "public, max-age=300")
     return response
 
 

@@ -505,7 +505,7 @@ story.append(Paragraph(
     "appears.", styles["Body"]))
 story.append(bullets([
     "Each tracked boat is drawn as a <b>hull seen from above</b>, turned the way it is actually heading, in its "
-    "own colour, with its sail number beside it and a trail of where it has been for the last ten minutes. "
+    "own colour, with its name and speed beside it, a white line for the sail, and a trail of where it has been for the last ten minutes. "
     "Boats are drawn between their reported positions, so the line between two fixes is interpolated, not "
     "observed.",
     "The chart <b>opens at the latest positions</b> — during a race that is simply the live view. Drag the "
@@ -522,6 +522,17 @@ story.append(bullets([
     "boats</b> or <b>Favourites</b> and the chart stays with those boats as the race plays, until you drag or "
     "zoom the chart yourself.",
     "<b>Full screen</b> gives the chart your whole display, which is worth doing on a phone.",
+    "<b>The order</b> is always on the chart, down the side or along the foot of it on a phone. Tap a boat in "
+    "it for its card.",
+    "<b>3D</b> shows the same race over the real coast. Drag to turn the view and pinch to zoom; press 3D again "
+    "for the flat chart. The boats, marks and hills are drawn larger than life so that they can be seen, and how "
+    "far a boat heels and how its sails are set are the app's guess from the wind. Where it is and where it is "
+    "heading are not. The 3D scenery is downloaded when you press the button.",
+    "<b>Map style</b> is Night, Chart or Satellite.",
+    "<b>Weather off</b> is a list of weather models. Choose one and its wind is laid over the race and moves with "
+    "the timeline: colour for the strength, streaks for the direction, with gust, rain or cloud, temperature and "
+    "pressure in a box beside it. It is what the model had, not what anybody measured, and two models can "
+    "disagree about the same afternoon. The wind gauge is still the wind measured at the hut.",
     "The <b>Entries</b> table also gains columns for each boat: <b>Marks</b> (how many of the course marks it "
     "has rounded, e.g. 6/10), <b>Next</b> (the mark it is heading for), <b>To go</b> (how far it still has to "
     "sail), <b>SOG</b> (its speed over the ground) and <b>Fix</b> (how long ago its tracker last reported).",

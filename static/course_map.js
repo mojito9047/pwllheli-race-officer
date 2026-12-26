@@ -216,6 +216,12 @@
     return '#111827';
   }
 
+  // The same meanings, bright enough for a dark chart.
+  function boldColour(rounding) {
+    if (String(rounding || '').toLowerCase() === 'via') return '#94a3b8';
+    return {port: '#ff4d5e', starboard: '#2ed47a', finish: '#ffffff'}[segmentClass(rounding)];
+  }
+
   // Arrows and boats are drawn as inline SVG rather than CSS shapes inside a
   // flex box. Leaflet sets `display: block` on .leaflet-marker-icon at the same
   // specificity as our own class and later in the cascade, so the flex centring
@@ -251,6 +257,68 @@
     return `<svg width="22" height="22" viewBox="-11 -11 22 22" class="course-map-boat-hull"` +
            ` aria-hidden="true">${body}</svg>`;
   }
+
+  // The public race chart draws its boats larger, with a sail set for the wind,
+  // so a glance says which tack a boat is on as well as which way it points. The
+  // sail lies to leeward: `twd` is the direction the wind is coming from.
+  function sailedBoatSvg(cog, fill, twd) {
+    if (cog === null) return boatSvg(cog, fill);
+    let sail = '';
+    if (twd !== null && twd !== undefined) {
+      const twa = ((twd - cog) % 360 + 540) % 360 - 180;
+      const out = (Math.abs(twa) < 30 ? 4 : Math.min(80, (Math.abs(twa) - 30) * 0.62 + 6)) * Math.PI / 180;
+      const lee = twa >= 0 ? -1 : 1, x = lee * Math.sin(out), y = Math.cos(out);
+      const at = (along, belly) => `${(x * along + lee * y * belly).toFixed(1)} ${(-2.5 + y * along - lee * x * belly).toFixed(1)}`;
+      sail = `<path d="M 0 -2.5 Q ${at(4.6, 3)} ${at(10, 0)}" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>`;
+    }
+    return `<svg width="34" height="34" viewBox="-12 -12 24 24" class="course-map-boat-hull" aria-hidden="true">` +
+           `<g transform="rotate(${cog.toFixed(1)})"><path d="${BOAT_HULL}" fill="${fill}" stroke="#fff"` +
+           ` stroke-width="1.1" stroke-linejoin="round"/>${sail}</g></svg>`;
+  }
+
+  // Where each bold label goes, so that boats in company can still be read: below
+  // its boat, else above, right or left, whichever is clear of the labels already
+  // placed. A boat keeps the side it had while that is clear, or labels would hop
+  // about on every frame. With nowhere clear it goes unnamed; the hull and the
+  // order beside the chart are the same colour.
+  function placeLabels(state, boats) {
+    const taken = [], sides = {}, last = state.labelSides || {}, wide = state.map.getSize().x;
+    boats.slice().sort((a, b) => (b.selected ? 1 : 0) - (a.selected ? 1 : 0)).forEach(b => {
+      if (b.lat === null || b.lat === undefined || b.lon === null || b.lon === undefined) return;
+      const p = state.map.latLngToContainerPoint([b.lat, b.lon]);
+      const w = String(b.boat_name || b.sail_no || '').length * 7.4 + (b.favourite ? 14 : 0) + 42, h = 19;
+      const at = {below: [p.x - w / 2, p.y + 18], above: [p.x - w / 2, p.y - 37], right: [p.x + 20, p.y - 9], left: [p.x - 20 - w, p.y - 9]};
+      const clear = side => !taken.some(t => at[side][0] < t[0] + t[2] && at[side][0] + w > t[0] && at[side][1] < t[1] + h && at[side][1] + h > t[1]);
+      const whole = side => at[side][0] >= 0 && at[side][0] + w <= wide;      // not cut off by the edge of the chart
+      const order = [last[b.entry_id], 'below', 'above', 'right', 'left'].filter(s => s && s !== 'none' && clear(s));
+      const side = order.find(whole) || order[0];
+      sides[b.entry_id] = side || (b.selected ? 'below' : 'none');
+      if (side) taken.push([at[side][0], at[side][1], w]);
+    });
+    state.labelSides = sides;
+    return sides;
+  }
+
+  // Night, chart or satellite, for a page that offers the choice. "Night" is the
+  // club's own chart tiles turned dark by the stylesheet, so it needs no second
+  // map service and follows whatever tiles are set in Settings.
+  const SATELLITE_TILE_URL = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg';
+  function setBase(root, base) {
+    const container = (root || document).querySelector('.course-map');
+    if (!container) return;
+    container.dataset.base = base;
+    const state = container._courseMap;
+    if (!state || !state.baseLayer || state.baseShown === base) return;
+    const satellite = base === 'satellite';
+    if (satellite !== (state.baseShown === 'satellite')) {
+      state.baseLayer.setUrl(satellite ? SATELLITE_TILE_URL : (container.dataset.baseTileUrl || BASE_TILE_URL).trim());
+      state.baseLayer.options.maxNativeZoom = satellite ? 14 : undefined;
+      state.baseLayer.redraw();
+      state.map.attributionControl[satellite ? 'addAttribution' : 'removeAttribution'](SATELLITE_CREDIT);
+    }
+    state.baseShown = base;
+  }
+  const SATELLITE_CREDIT = '<a href="https://s2maps.eu">Sentinel-2 cloudless 2016</a> by EOX (contains modified Copernicus Sentinel data 2016)';
 
   function popupHtml(p, routeIndex) {
     const name = p.meta && p.meta.name ? p.meta.name : '';
@@ -314,9 +382,11 @@
         container._courseMap.map.remove();
       }
       const map = L.map(container, {scrollWheelZoom: false, preferCanvas: true});
+      let baseLayer = null;
       if (baseTileUrl) {
-        L.tileLayer(baseTileUrl, {
+        baseLayer = L.tileLayer(baseTileUrl, {
           maxZoom: 18,
+          className: 'course-map-base',
           attribution: '&copy; map contributors'
         }).addTo(map);
       }
@@ -329,7 +399,8 @@
       }
       // `sized` says whether the view below was worked out for a chart that
       // had a size. One built inside a tab that is not open has none: see settle().
-      container._courseMap = {map, layers: [], tileHash, sized: hasSize(container)};
+      container._courseMap = {map, baseLayer, layers: [], tileHash, sized: hasSize(container)};
+      setBase(container.parentElement, container.dataset.base || 'chart');
       watchSize(container);
       setTimeout(() => settle(container), 0);
     }
@@ -341,6 +412,9 @@
     const known = allKnownPoints(allMarks);
     const startFinish = startFinishPoints(container, allMarks);
     const separateFinish = finishLinePoints(container);
+    const bold = container.dataset.look === 'bold';
+    // The same course for a page that draws it another way (static/race_scene3d.js).
+    state.geometry = {route, start: startFinish, finish: separateFinish};
 
     known.forEach((p) => {
       const icon = L.divIcon({
@@ -434,8 +508,10 @@
 
     for (let i = 0; i < route.length - 1; i++) {
       const a = route[i], b = route[i + 1];
-      const colour = segmentColour(b.rounding);
-      const line = L.polyline([[a.lat, a.lon], [b.lat, b.lon]], {color: colour, weight: 2.2, opacity: 0.7}).addTo(state.map);
+      const colour = bold ? boldColour(b.rounding) : segmentColour(b.rounding);
+      // On its own dark edge the leg reads the same over night, chart and satellite.
+      if (bold) state.layers.push(L.polyline([[a.lat, a.lon], [b.lat, b.lon]], {color: '#07111d', weight: 5, opacity: 0.5, interactive: false}).addTo(state.map));
+      const line = L.polyline([[a.lat, a.lon], [b.lat, b.lon]], {color: colour, weight: bold ? 2.6 : 2.2, opacity: bold ? 0.95 : 0.7}).addTo(state.map);
       state.layers.push(line);
       const pos = pointAlong(a, b, 0.56);
       const bearing = bearingDegrees(a, b);
@@ -460,7 +536,8 @@
       const last = route[route.length - 1];
       // The centre of the race's finish line, which is not always the start line.
       const target = finishCentre || pointAlong(startFinish.shore, startFinish.seaward, 0.5);
-      const line = L.polyline([[last.lat, last.lon], [target.lat, target.lon]], {color: '#111827', weight: 2.2, opacity: 0.7, dashArray: '7 5'}).addTo(state.map);
+      const finishColour = bold ? '#ffffff' : '#111827';
+      const line = L.polyline([[last.lat, last.lon], [target.lat, target.lon]], {color: finishColour, weight: 2.2, opacity: 0.7, dashArray: '7 5'}).addTo(state.map);
       state.layers.push(line);
       const pos = pointAlong(last, target, 0.56);
       const bearing = bearingDegrees(last, target);
@@ -468,7 +545,7 @@
         interactive: false,
         icon: L.divIcon({
           className: 'course-map-arrow',
-          html: legArrowSvg(bearing, '#111827'),
+          html: legArrowSvg(bearing, finishColour),
           iconSize: [20, 20],
           iconAnchor: [10, 10]
         })
@@ -713,6 +790,7 @@
       }
       state.boatHits = [];
       const points = [];
+      const sides = options.bold ? placeLabels(state, boats || []) : {};
       (boats || []).forEach(b => {
         if (b.lat === null || b.lon === null || b.lat === undefined || b.lon === undefined) return;
         const cog = (b.cog === null || b.cog === undefined) ? null : norm360(b.cog);
@@ -728,9 +806,12 @@
           className: cls,
           // The label is outlined in the boat's own colour, so the sail number
           // and the hull read as one object at a glance on a crowded start.
-          html: boatSvg(cog, fill)
-                + `<span class="course-map-boat-label" style="border-color:${fill}">${label}</span>`,
-          iconSize: [22, 22], iconAnchor: [11, 11]
+          html: (options.bold ? sailedBoatSvg(cog, fill, options.twd) : boatSvg(cog, fill))
+                + (options.bold
+                  ? `<span class="course-map-boat-label bold ${sides[b.entry_id]}" style="--boat:${fill}">${escapeHtml((b.favourite ? '★ ' : '') + (b.boat_name || b.sail_no || ''))}`
+                    + `${b.sog === null || b.sog === undefined ? '' : `<i>${Number(b.sog).toFixed(1)}</i>`}</span>`
+                  : `<span class="course-map-boat-label" style="border-color:${fill}">${label}</span>`),
+          iconSize: options.bold ? [34, 34] : [22, 22], iconAnchor: options.bold ? [17, 17] : [11, 11]
         });
         const sog = (b.sog === null || b.sog === undefined) ? '' : ` · ${Number(b.sog).toFixed(1)} kn`;
         const marker = window.L.marker([b.lat, b.lon], {
@@ -770,6 +851,7 @@
       state.trailLayers = [];
       (trails || []).forEach(t => {
         if (!t || !t.points || t.points.length < 2) return;
+        if (container.dataset.look === 'bold') { boldTrail(state, t); return; }
         const line = window.L.polyline(t.points, {
           color: t.colour || '#0f314e',
           weight: t.dim ? 1.5 : 2.5,
@@ -780,6 +862,23 @@
         state.trailLayers.push(line);
       });
     });
+  }
+
+  // A trail that fades with age, over a soft glow of itself: the bright end is
+  // where the boat is, so the way it is going needs no arrow.
+  const TRAIL_PIECES = 7;
+  function boldTrail(state, t) {
+    const n = t.points.length, strength = t.dim ? 0.3 : 1;
+    const add = (pts, style) => {
+      const line = window.L.polyline(pts, {color: t.colour || '#38bdf8', interactive: false, ...style});
+      line.addTo(state.map); state.trailLayers.push(line);
+    };
+    add(t.points.slice(Math.floor(n * 0.45)), {weight: 5, opacity: 0.3 * strength});
+    for (let i = 0; i < TRAIL_PIECES; i++) {
+      const pts = t.points.slice(Math.floor(n * i / TRAIL_PIECES), Math.floor(n * (i + 1) / TRAIL_PIECES) + 1);
+      const age = (i + 1) / TRAIL_PIECES;
+      if (pts.length > 1) add(pts, {weight: 1.2 + 2.6 * age, opacity: (0.12 + 0.88 * age * age) * strength, lineCap: 'butt'});
+    }
   }
 
   // The chart is capped by viewport height as well as width, so resizing the
@@ -881,7 +980,13 @@
     return (container && container._courseMap && container._courseMap.views) || null;
   }
 
-  window.RaceCourseMap = {initAll, render, setWind, updateAllWind, updateBoats,
+  // {route, start, finish}: what the chart drew, for a page that draws it again.
+  function geometry(root) {
+    const container = (root || document).querySelector('.course-map');
+    return (container && container._courseMap && container._courseMap.geometry) || null;
+  }
+
+  window.RaceCourseMap = {setBase, geometry, initAll, render, setWind, updateAllWind, updateBoats,
                           updateTrails, invalidate, fitTo, mapOf, views};
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => initAll(document));
   else initAll(document);

@@ -47,8 +47,11 @@
   // so the fleet lives in blues, violets and pinks, where nothing on the chart
   // competes with it. Distinguishing boats from each other is the sail number's
   // job; distinguishing a boat from the course is the colour's.
-  const COLOURS = ['#2563eb', '#db2777', '#0891b2', '#7c3aed', '#c026d3',
-                   '#1e3a8a', '#9d174d', '#155e75', '#4338ca', '#6b21a8'];
+  // Bright, because the chart they are drawn on opens dark.
+  const COLOURS = ['#38bdf8', '#f472b6', '#a78bfa', '#fb923c', '#e879f9',
+                   '#22d3ee', '#6d83ff', '#f0abfc', '#c4b5fd', '#0ea5e9'];
+  const WEATHER_RETRY_MS = 1500;      // somebody else's request for it is out: ask again
+  const WEATHER_TRIES = 12;
 
   function pad(n) { return String(n).padStart(2, '0'); }
 
@@ -204,6 +207,10 @@
     })();
     const STATE_KEY = 'roChart:' + (panel.dataset.raceId || '');
     let stateRestored = false;
+    // The 3D view, while it is up. It is handed the same boats and trails as the
+    // flat chart, which stands still underneath it. (static/race_scene3d.js)
+    let scene3d = null;
+    let sceneLoading = false;
     let colourOf = {};
     let boardMode = 'line';     // 'line' | 'irc' | 'ytc'
 
@@ -256,8 +263,17 @@
         trails.push({points: trailPoints(b.fixes, clock, TRAIL_SECONDS),
                      colour: colourOf[b.entry_id], dim});
       });
-      window.RaceCourseMap.updateTrails(mapRoot, trails);
-      window.RaceCourseMap.updateBoats(mapRoot, boats, {onBoatClick: id => selectBoat(id)});
+      const hutWind = windAt(data.wind, clock);
+      if (scene3d) {
+        scene3d.hold(following && selectedAt ? [selectedAt] : (groupView ? groupNow(groupView) : null));
+        scene3d.update({boats, trails, clock, twd: hutWind ? hutWind[1] : null, tws: hutWind ? hutWind[2] : null,
+                        cloud: weatherNow ? weatherNow.cloud : null});
+      } else {
+        window.RaceCourseMap.updateTrails(mapRoot, trails);
+        window.RaceCourseMap.updateBoats(mapRoot, boats,
+          {bold: true, twd: hutWind ? hutWind[1] : null, onBoatClick: id => selectBoat(id)});
+      }
+      refreshWeather(false);
       if (following && selectedAt) keepInView(selectedAt, false);
       if (groupView) holdGroupView(false);
       // Every frame while somebody is scrubbing, twice a second during playback:
@@ -266,7 +282,7 @@
       if (clockEl) clockEl.textContent = clockText(clock);
       if (elapsedEl) elapsedEl.textContent = raceElapsedText(clock);
       if (windGauge) {
-        const w = windAt(data.wind, clock);
+        const w = hutWind;
         // Nothing rather than a stale reading dressed as current, which is how the
         // board already treats a boat whose tracker has gone quiet.
         windGaugeEl.hidden = !w;
@@ -306,6 +322,7 @@
       if (ix === shownBoardIx && !force) return;      // same snapshot: nothing to redo
       shownBoardIx = ix;
       renderBoard(data.boards.rows[ix], data.boards.times[ix]);
+      renderOrder(data.boards.rows[ix], data.boards.times[ix]);
       if (boardAtEl) {
         boardAtEl.textContent = `order at ${clockText(data.boards.times[ix])}`;
       }
@@ -403,6 +420,68 @@
           `<td data-label="VMC">${knotsText(vmcAt(entryId, ix))}</td>` +
           `<td data-label="Sailed">${milesText(sailedNm(boat, at))}</td>`;
         boardEl.appendChild(tr);
+      });
+    }
+
+    // --- The order, always on the chart -----------------------------------
+    // Place, boat and gap, down the side of the chart on a wide screen and along
+    // the foot of it on a phone. The same rows as the leaderboard, in whichever
+    // order that is showing; the leaderboard is where the detail is. A place won
+    // or lost slides, so it is seen to happen.
+    const orderEl = panel.querySelector('.chart-order');
+    const orderRows = {};
+    function renderOrder(rows, at) {
+      if (!orderEl) return;
+      const corrected = boardMode !== 'line';
+      const items = corrected ? correctedRows(rows, at).rows : (rows || []).map(r => ({row: r}));
+      const leader = items.length ? items[0] : null;
+      const before = {};
+      Object.keys(orderRows).forEach(id => {
+        before[id] = [orderRows[id].offsetLeft, orderRows[id].offsetTop];
+      });
+      const shown = new Set();
+      items.forEach((item, i) => {
+        const id = item.row[0], boat = boatById[id] || {};
+        shown.add(String(id));
+        let el = orderRows[id];
+        if (!el) {
+          el = orderRows[id] = document.createElement('button');
+          el.type = 'button';
+          el.dataset.entryId = String(id);
+          el.innerHTML = '<span class="chart-order-place"></span><span class="chart-order-name"></span><span class="chart-order-gap"></span>';
+          el.querySelector('.chart-order-name').textContent = boat.boat_name || boat.sail_no || '';
+        }
+        el.style.setProperty('--boat', colourOf[id] || '#94a3b8');
+        el.className = (id === selected ? 'selected' : '') + (item.row[5] ? ' finished' : '');
+        const unknown = !item.row[5] && (item.row[4] === null || item.row[4] === undefined);   // no tracker aboard
+        let gap = '—', place = unknown ? '—' : String(corrected ? i + 1 : item.row[1]);
+        if (corrected) {
+          if (item.corrected === null) place = '—';
+          else gap = i ? `+${elapsedText(item.corrected - leader.corrected)}` : elapsedText(item.corrected);
+        } else if (item.row[5]) {
+          const done = finishTime(id), gun = data.first_start;
+          gap = done && gun ? elapsedText(done - gun) : 'Fin';
+        } else if (item.row[4] !== null && item.row[4] !== undefined) {
+          const lead = leader.row[5] ? 0 : Number(leader.row[4]) || 0;
+          gap = i ? `+${(Number(item.row[4]) - lead).toFixed(2)}` : `${Number(item.row[4]).toFixed(2)} nm`;
+        }
+        el.querySelector('.chart-order-place').textContent = place;
+        el.querySelector('.chart-order-gap').textContent = gap;
+        orderEl.appendChild(el);
+      });
+      Object.keys(orderRows).forEach(id => { if (!shown.has(id)) { orderRows[id].remove(); delete orderRows[id]; } });
+      orderEl.hidden = !items.length;
+      Object.keys(before).forEach(id => {
+        const el = orderRows[id];
+        if (!el || !el.animate) return;
+        const dx = before[id][0] - el.offsetLeft, dy = before[id][1] - el.offsetTop;
+        if (dx || dy) el.animate([{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}], {duration: 350, easing: 'ease-out'});
+      });
+    }
+    if (orderEl) {
+      orderEl.addEventListener('click', ev => {
+        const el = ev.target.closest('button');
+        if (el) selectBoat(Number(el.dataset.entryId), {toggle: true});
       });
     }
 
@@ -650,6 +729,7 @@
     // read -- and never fights the viewer: dragging the chart stops following.
     let followHoldUntil = 0;
     function keepInView(p, force) {
+      if (scene3d) { if (force && p) scene3d.goTo([p], {span: 420, tilt: 17}); return; }
       const map = window.RaceCourseMap.mapOf(mapRoot);
       if (!map || !p) return;
       const nowMs = window.performance.now();
@@ -809,6 +889,7 @@
     let groupHoldUntil = 0;
     function holdGroupView(force) {
       if (!groupView || !data) return;
+      if (scene3d) { if (force) scene3d.goTo(groupNow(groupView), {span: 700}); return; }
       const map = window.RaceCourseMap.mapOf(mapRoot);
       const L = window.L;
       if (!map || !L) return;
@@ -852,6 +933,7 @@
       else if (which === 'finish') { points = views.finish; minSpanM = 500; }
       else if (which === 'course') { points = views.course; }
       if (!points || !points.length) return;
+      if (scene3d) { scene3d.goTo(points.map(p => ({lat: p[0], lon: p[1]})), {span: minSpanM || 900}); return; }
       window.RaceCourseMap.fitTo(mapRoot, points,
         {minSpanM: minSpanM, slack: 1.02, padding: [VIEW_PAD_PX, VIEW_PAD_PX], maxZoom: VIEW_MAX_ZOOM, duration: 0.8});
     }
@@ -873,6 +955,164 @@
       }
       viewSel.value = groupView || '';
     }
+
+    // --- How the chart looks -------------------------------------------------
+    // Map style, weather model and 3D. The first two are the viewer's taste and
+    // are kept on the device; 3D lasts as long as the tab, so that a page which
+    // reloads itself comes back as it was but nobody opens a race into 3D cold.
+    const LOOK_KEY = 'roChartLook', SCENE_KEY = 'roChart3d';
+    const look = (function () {
+      try { return JSON.parse(window.localStorage.getItem(LOOK_KEY) || 'null') || {}; } catch (err) { return {}; }
+    })();
+    function saveLook() {
+      try { window.localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch (err) { /* not kept */ }
+    }
+    const baseSel = panel.querySelector('.replay-base');
+    const weatherSel = panel.querySelector('.replay-weather');
+    const sceneBtn = panel.querySelector('.replay-3d');
+    const sceneEl = panel.querySelector('.scene3d');
+
+    function setBase(base) {
+      if (!['night', 'chart', 'satellite'].includes(base)) base = 'night';
+      look.base = base;
+      if (baseSel) baseSel.value = base;
+      window.RaceCourseMap.setBase(mapRoot, base);
+    }
+    if (baseSel) baseSel.addEventListener('change', () => { setBase(baseSel.value); saveLook(); });
+
+    // The model's weather at the moment on the clock, and what it says where the
+    // boats are. Asked for once per model: the replay is then a local lookup.
+    const readout = panel.querySelector('.chart-weather');
+    let weatherField = null, weatherLayer = null, weatherNow = null, weatherAsk = 0, weatherDrawn = null;
+    const weatherKept = {};
+
+    function weatherNote(text) {
+      if (!readout) return;
+      readout.hidden = !text;
+      readout.querySelector('.chart-weather-model').textContent = text || '';
+      readout.querySelector('.chart-weather-facts').textContent = '';
+      readout.classList.toggle('no-scale', true);
+    }
+
+    async function setWeather(model) {
+      const ask = ++weatherAsk;
+      look.weather = model || '';
+      if (weatherSel) weatherSel.value = look.weather;
+      weatherField = null; weatherNow = null; weatherDrawn = null;
+      if (!look.weather) { weatherNote(''); showWeather(); if (data) drawFrame(); return; }
+      weatherNote('Loading weather…');
+      let reply = weatherKept[model];
+      for (let i = 0; !reply && i < WEATHER_TRIES; i++) {
+        let payload = null;
+        try {
+          const res = await fetch(`${panel.dataset.weatherUrl}?model=${encodeURIComponent(model)}`,
+                                  {headers: {'Accept': 'application/json'}});
+          payload = await res.json();
+        } catch (err) { payload = {message: 'The weather could not be loaded.'}; }
+        if (ask !== weatherAsk) return;                       // another choice was made meanwhile
+        if (payload.pending) { await new Promise(r => window.setTimeout(r, WEATHER_RETRY_MS)); continue; }
+        if (!payload.ok) { weatherNote(payload.message || 'The weather could not be loaded.'); showWeather(); return; }
+        reply = payload;
+        if (payload.settled) weatherKept[model] = payload;
+      }
+      if (ask !== weatherAsk) return;
+      if (!reply) { weatherNote('The weather could not be loaded.'); showWeather(); return; }
+      weatherField = window.ChartWeather.field(reply);
+      refreshWeather(true);
+      if (data) drawFrame();
+    }
+
+    function showWeather() {
+      const map = window.RaceCourseMap.mapOf(mapRoot);
+      if (weatherField && !scene3d && map) {
+        if (!weatherLayer) weatherLayer = window.ChartWeather.layer(map);
+        weatherLayer.show(weatherField);
+      } else if (weatherLayer) weatherLayer.hide();
+      if (scene3d) scene3d.setWeather(weatherField, weatherNow ? weatherNow.rain : 0);
+    }
+
+    // Once for every minute of the race the clock passes, which is finer than an
+    // hourly model has anything to say.
+    function refreshWeather(force) {
+      if (!weatherField || !data) return;
+      const minute = Math.floor(clock / 60);
+      if (!force && minute === weatherDrawn) return;
+      weatherDrawn = minute;
+      weatherField.setTime(clock);
+      const at = groupNow('fleet');
+      const geo = window.RaceCourseMap.geometry(mapRoot);
+      const about = at.length ? at : ((geo && geo.route) || []);
+      if (!about.length) return;
+      const mean = key => about.reduce((n, p) => n + p[key], 0) / about.length;
+      weatherNow = weatherField.at(mean('lat'), mean('lon'));
+      showWeather();
+      if (!readout) return;
+      const w = weatherNow, facts = [`${String(Math.round(w.twd) % 360).padStart(3, '0')}° ${w.tws.toFixed(0)} kn`];
+      if (w.gust !== null) facts.push(`gust ${w.gust.toFixed(0)}`);
+      if (w.temp !== null) facts.push(`${w.temp.toFixed(0)}°C`);
+      if (w.rain !== null && w.rain >= 0.05) facts.push(`rain ${w.rain.toFixed(1)} mm/h`);
+      else if (w.cloud !== null) facts.push(`cloud ${w.cloud.toFixed(0)}%`);
+      if (w.pressure !== null) facts.push(`${w.pressure.toFixed(0)} hPa`);
+      readout.hidden = false;
+      readout.classList.remove('no-scale');
+      readout.querySelector('.chart-weather-model').textContent = `${weatherField.name} model, ${weatherField.grid}`;
+      readout.querySelector('.chart-weather-facts').textContent = facts.join(' · ');
+    }
+    if (weatherSel) weatherSel.addEventListener('change', () => { setWeather(weatherSel.value); saveLook(); });
+
+    async function setScene(on) {
+      if (sceneLoading || !!scene3d === !!on || !sceneBtn) return;
+      try { window.sessionStorage.setItem(SCENE_KEY, on ? '1' : ''); } catch (err) { /* not kept */ }
+      if (!on) {
+        scene3d.dispose(); scene3d = null;
+        sceneEl.hidden = true;
+      } else {
+        sceneLoading = true;
+        sceneBtn.classList.add('loading');
+        let made = null;
+        try {
+          const lib = await import(panel.dataset.sceneUrl);
+          sceneEl.hidden = false;
+          made = lib.create(sceneEl, window.RaceCourseMap.geometry(mapRoot) || {route: []},
+                            {around: groupNow('fleet'), onPick: id => selectBoat(id),
+                             // how much of the foot of the chart a boat's card is over
+                             covered: () => (card && !card.hidden ? sceneEl.clientHeight - card.offsetTop : 0)});
+        } catch (err) {
+          sceneEl.hidden = true;
+          try { window.sessionStorage.setItem(SCENE_KEY, ''); } catch (e2) { /* not kept */ }
+          setStatus('3D is not available on this device.', 'warn');
+        }
+        sceneLoading = false;
+        sceneBtn.classList.remove('loading');
+        if (!made) return;
+        scene3d = made;
+      }
+      sceneBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      panel.classList.toggle('scene3d-open', on);
+      showWeather();
+      if (!data) return;
+      drawFrame();
+      if (following) {
+        const boat = boatById[selected], p = boat ? positionAt(boat.fixes || [], clock) : null;
+        if (p) keepInView(p, true);
+      } else if (groupView) holdGroupView(true);
+      else if (on) {
+        const near = groupNow('fleet');
+        if (near.length) scene3d.goTo(near, {span: 1100, tilt: 15});
+      }
+    }
+    if (sceneBtn) sceneBtn.addEventListener('click', () => setScene(!scene3d));
+
+    let lookApplied = false;
+    function applyLook() {
+      if (lookApplied) return;
+      lookApplied = true;
+      if (look.weather && weatherSel && weatherSel.querySelector(`option[value="${look.weather}"]`)) setWeather(look.weather);
+      let was = '';
+      try { was = window.sessionStorage.getItem(SCENE_KEY); } catch (err) { /* not kept */ }
+      if (was) setScene(true);
+    }
+    setBase(look.base);
 
     if (viewSel) {
       viewSel.addEventListener('change', () => {
@@ -1265,6 +1505,7 @@
       drawFrame();
       fitBoardPicker();      // ends in refreshBoard()
       describe();
+      applyLook();
     }
 
     // Which boat to open on. What the viewer had chosen before a reload comes

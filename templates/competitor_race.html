@@ -10,8 +10,14 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v={{ app_version }}">
   {% include 'partials/theme_links.html' %}
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  {% if race and gps_tracking_enabled %}<link rel="stylesheet" href="{{ url_for('static', filename='chart_bold.css') }}?v={{ app_version }}">{% endif %}
   {% include 'partials/public_app_head.html' %}
   <script src="{{ url_for('static', filename='countdown.js') }}?v={{ app_version }}"></script>
+  {% if race and gps_tracking_enabled %}
+  {# Where the 3D view finds three.js. Naming it downloads nothing: that happens
+     when somebody presses 3D (static/race_scene3d.js). #}
+  <script type="importmap">{"imports": {"three": "https://unpkg.com/three@0.180.0/build/three.module.min.js", "three/addons/": "https://unpkg.com/three@0.180.0/examples/jsm/"}}</script>
+  {% endif %}
 </head>
 <body class="public-page competitor-race-page{% if mobile_view %} public-mobile{% endif %}">
 <header>
@@ -299,12 +305,14 @@
      tracking off it is the plain course chart it has always been. #}
   <div class="tab-pane active" id="ptab-chart">
   {% if gps_tracking_enabled %}
-    <div data-replay data-track-url="{{ public_urls.track }}"
+    <div data-replay class="chart-bold" data-track-url="{{ public_urls.track }}"
+         data-weather-url="{{ public_urls.weather }}"
+         data-scene-url="{{ url_for('static', filename='race_scene3d.js') }}?v={{ app_version }}"
          data-race-id="{{ race.id }}"
          data-share-url="{{ url_for('competitor_race', race_id=race.id) }}"
          data-race-finished="{{ 1 if race_finished else 0 }}">
       <div class="section-head">
-        <h3>Chart</h3>
+        <h3>{{ race.name }}</h3>
         <span class="replay-status small"></span>
       </div>
       <button type="button" class="replay-exit" hidden aria-label="Leave full screen">✕</button>
@@ -313,7 +321,28 @@
           {% include 'partials/wind_gauge.html' %}
         {% endwith %}
         <p class="chart-wind-caption small" hidden>Wind at the hut</p>
-        <div class="course-map" data-base-tile-url="{{ course_chart.course_chart_tile_url }}" data-overlay-tile-url="{{ course_chart.course_chart_overlay_url }}" data-all-marks='{{ marks_data|tojson }}' data-course-marks='{{ (course.marks if course_shown else [])|tojson }}' data-wind-direction="{{ analysis_twd if analysis_twd is not none else '' }}" data-start-finish-mark="{{ course_chart.start_finish_mark }}" data-route-ends='{{ (course_chart.route_ends or {})|tojson }}' data-bridge-lat="{{ course_chart.bridge_window_lat }}" data-bridge-lon="{{ course_chart.bridge_window_lon }}" data-start-shore-label="{{ course_chart.start_shore_label }}" data-start-shore-short-label="{{ course_chart.start_shore_short_label }}" data-line-seaward-lat="{{ course_chart.line_seaward_lat }}" data-line-seaward-lon="{{ course_chart.line_seaward_lon }}" data-line-shore-lat="{{ course_chart.line_shore_lat }}" data-line-shore-lon="{{ course_chart.line_shore_lon }}" data-line-seaward-label="{{ course_chart.line_seaward_label }}" data-line-shore-label="{{ course_chart.line_shore_label }}" data-shortened="{{ 1 if course_shortened else 0 }}"></div>
+        <div class="course-map" data-look="bold" data-base="night" data-base-tile-url="{{ course_chart.course_chart_tile_url }}" data-overlay-tile-url="{{ course_chart.course_chart_overlay_url }}" data-all-marks='{{ marks_data|tojson }}' data-course-marks='{{ (course.marks if course_shown else [])|tojson }}' data-wind-direction="{{ analysis_twd if analysis_twd is not none else '' }}" data-start-finish-mark="{{ course_chart.start_finish_mark }}" data-route-ends='{{ (course_chart.route_ends or {})|tojson }}' data-bridge-lat="{{ course_chart.bridge_window_lat }}" data-bridge-lon="{{ course_chart.bridge_window_lon }}" data-start-shore-label="{{ course_chart.start_shore_label }}" data-start-shore-short-label="{{ course_chart.start_shore_short_label }}" data-line-seaward-lat="{{ course_chart.line_seaward_lat }}" data-line-seaward-lon="{{ course_chart.line_seaward_lon }}" data-line-shore-lat="{{ course_chart.line_shore_lat }}" data-line-shore-lon="{{ course_chart.line_shore_lon }}" data-line-seaward-label="{{ course_chart.line_seaward_label }}" data-line-shore-label="{{ course_chart.line_shore_label }}" data-shortened="{{ 1 if course_shortened else 0 }}"></div>
+        <div class="scene3d" hidden></div>
+        <div class="chart-tools">
+          <button type="button" class="replay-3d" aria-pressed="false" title="See the race in 3D">3D</button>
+          <select class="replay-base" title="Map style" aria-label="Map style">
+            <option value="night" selected>Night</option>
+            <option value="chart">Chart</option>
+            <option value="satellite">Satellite</option>
+          </select>
+          {# Which weather model to lay over the race; the list is core/raceweather.py's. #}
+          <select class="replay-weather" title="Weather during the race" aria-label="Weather during the race">
+            <option value="" selected>Weather off</option>
+            {% for m in weather_models %}<option value="{{ m.key }}">{{ m.name }} ({{ m.grid }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="chart-weather" hidden aria-live="off">
+          <strong class="chart-weather-facts"></strong>
+          <span class="chart-weather-scale" aria-hidden="true"><b>0</b><b>10</b><b>20</b><b>30 kn</b></span>
+          <span><span class="chart-weather-model"></span><a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a></span>
+        </div>
+        <div class="chart-order" hidden aria-label="Order"></div>
         <p class="small muted course-map-message"></p>
         {# One boat, at the moment the chart is showing. Filled in and kept up to
            date by static/race_replay.js; what it may say about a boat comes from
@@ -762,6 +791,7 @@ document.addEventListener('click', (ev) => {
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="{{ url_for('static', filename='course_map.js') }}?v={{ app_version }}"></script>
 {% if gps_tracking_enabled %}<script src="{{ url_for('static', filename='wind_gauge.js') }}?v={{ app_version }}" defer></script>
+<script src="{{ url_for('static', filename='chart_weather.js') }}?v={{ app_version }}" defer></script>
 <script src="{{ url_for('static', filename='race_replay.js') }}?v={{ app_version }}" defer></script>{% endif %}
 {% endif %}
 {% if gps_tracking_enabled and not race_finished %}

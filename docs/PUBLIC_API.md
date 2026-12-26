@@ -226,7 +226,8 @@ Race 619, a fixed course shortened at mark 4 after the second rounding. Arrays a
       "mobile": "/public/mobile/race/619",
       "state": "/public/race/619/state",
       "positions": "/public/race/619/positions",
-      "track": "/public/race/619/track"
+      "track": "/public/race/619/track",
+      "weather": "/public/race/619/weather"
     }
   },
   "course": {

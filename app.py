@@ -98,6 +98,7 @@ from core.ratings import (
 from core import marks as core_marks
 from core import notify
 from core import publicapp
+from core import raceweather
 from core import replay3d
 from core import resultspublish
 from core.courses import course_leg_analysis  # noqa: F401 — re-exported for routes/templates
@@ -2435,6 +2436,7 @@ def public_context_urls(race: sqlite3.Row, selected_polar: Optional[str] = None,
                   else url_for("competitor_current_race_state")),
         "positions": url_for("competitor_race_positions", race_id=int(race["id"])),
         "track": url_for("competitor_race_track", race_id=int(race["id"])),
+        "weather": url_for("competitor_race_weather", race_id=int(race["id"])),
     }
 
 
@@ -2657,6 +2659,9 @@ def public_endpoint() -> bool:
         "competitor_race_state",
         "competitor_race_positions",
         "competitor_race_track",
+        # What a weather model had over the course: a choice from a fixed list,
+        # one request per race and model whoever asks (core/raceweather.py).
+        "competitor_race_weather",
         "bar_display",
         "bar_display_state",
         # The television reporting that a replay has reached the end. Same
@@ -3873,6 +3878,7 @@ def competitor_race_context(race: sqlite3.Row, mobile_view: bool = False,
         "public_state_signature": public_state_signature,
         "public_render_signature": public_render_signature(race),
         "public_urls": public_context_urls(race, polar_path.name, pinned=pinned),
+        "weather_models": raceweather.model_choices(),
         "pinned_race": pinned,
         # Only asked on a pinned page, and only so it can offer the way out: a
         # link shared last month, or a bookmark, leaves somebody on a race that

@@ -25,11 +25,13 @@ what the browser tests of individual pages are for.
 from __future__ import annotations
 
 import pathlib
+import re
 
 import pytest
 
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 JS_FILES = sorted((_ROOT / "static").glob("*.js"))
+IS_MODULE = re.compile(r"^import\s", re.M)
 
 
 @pytest.fixture(scope="module")
@@ -54,6 +56,17 @@ def compile_js():
 
             def compile_source(source: str) -> str | None:
                 """Returns the error message, or None if it compiled."""
+                if IS_MODULE.search(source):
+                    # `new Function` cannot hold an import. A module is parsed whole
+                    # before its imports are looked up, and "three" cannot be found
+                    # from this blank page, so it is parsed and never run.
+                    return page.evaluate(
+                        "async src => {"
+                        "  const url = URL.createObjectURL(new Blob([src], {type: 'text/javascript'}));"
+                        "  try { await import(url); return null; }"
+                        "  catch (e) { return e instanceof SyntaxError ? String(e) : null; } }",
+                        source,
+                    )
                 return page.evaluate(
                     "src => { try { new Function(src); return null; }"
                     "        catch (e) { return String(e); } }",
@@ -77,3 +90,10 @@ def test_there_are_files_to_check():
 def test_it_compiles(path, compile_js):
     error = compile_js(path.read_text(encoding="utf-8"))
     assert error is None, f"{path.name} is not valid JavaScript: {error}"
+
+
+def test_a_broken_module_is_noticed(compile_js):
+    """The module check has to be able to fail, or it is no check."""
+    good = "import * as THREE from 'three';\nexport const a = 1;\n"
+    assert compile_js(good) is None
+    assert "SyntaxError" in compile_js(good + "say('it at the club's address');\n")
