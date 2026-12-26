@@ -170,13 +170,15 @@
 .public-page .tab-pane .section-head h3 { border-bottom: 0; padding-bottom: 0; }
 
 /* The years with races, as tabs standing on the red rule. */
-.public-page .race-years-head { flex-wrap: nowrap; justify-content: flex-start; align-items: flex-end; gap: 14px; padding-bottom: 0; }
-.public-page .race-years-head h3 { flex: none; padding-bottom: 8px; }
-.public-page .race-years { display: flex; gap: 2px; min-width: 0; overflow-x: auto; }
+.public-page .race-years-head { flex-wrap: nowrap; justify-content: flex-start; align-items: flex-end; gap: 12px; padding-bottom: 0; }
+.public-page .tab-pane .race-years-head h3 { flex: none; margin: 0; padding: 4px 0; line-height: 24px; }
+/* As tall as the heading. The room above belongs to the links, so a thumb has 44px. */
+.public-page .race-years { display: flex; gap: 2px; min-width: 0; overflow-x: auto; padding-top: 12px; margin-top: -12px; }
 .public-page .race-years a {
-  flex: none; padding: 10px 16px; color: var(--night); background: #eef2f7;
-  font-family: var(--narrow); font-weight: 700; font-size: 1.05rem; text-decoration: none;
+  position: relative; flex: none; padding: 4px 12px; line-height: 24px; color: var(--night); background: #eef2f7;
+  font-family: var(--narrow); font-weight: 700; font-size: 1.25rem; text-decoration: none;
 }
+.public-page .race-years a::before { content: ''; position: absolute; inset: -12px 0 0; }
 .public-page .race-years a:hover { background: #dbe3ed; }
 .public-page .race-years a.active { background: var(--flag-red); color: #fff; }
 .public-page .race-years a:focus-visible { outline: 2px solid var(--night); outline-offset: -4px; }
