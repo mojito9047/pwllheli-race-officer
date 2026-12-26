@@ -153,12 +153,37 @@ class TestThePickerIsOnThePage:
         race_id, _ids, _gun = _seed_race(client)
         html = client.get(f"/public/race/{race_id}").get_data(as_text=True)
         assert 'class="replay-board-mode"' in html
-        assert '<option value="irc">' in html and '<option value="ytc">' in html
+        assert '<option value="irc" selected>' in html and '<option value="ytc">' in html
         # And the choice of estimating method. Average-pace-since-the-start is the
         # default: it needs no wind, and its errors are common-mode across the
         # fleet, so a shared bias cancels when the board ranks the differences.
         assert 'value="start" selected' in html
         assert 'value="recent"' in html and 'value="pace"' in html
+
+
+class TestThePageOpensOnIrc:
+    """Asked for by the club, December 2026: the corrected order is who is winning."""
+
+    def _options(self, client, monkeypatch, race_type):
+        import app as app_mod
+        from tests.test_race_replay import _seed_race
+        cfg = {**track.track_config(), "enabled": True}
+        monkeypatch.setattr(track, "track_config", lambda: cfg)
+        monkeypatch.setattr(app_mod, "track_config", lambda: cfg)
+        race_id, _ids, _gun = _seed_race(client)
+        with app_mod.get_db() as db:
+            db.execute("UPDATE races SET race_type = ? WHERE id = ?", (race_type, race_id))
+            db.commit()
+        return client.get(f"/public/race/{race_id}").get_data(as_text=True)
+
+    def test_a_race_opens_on_irc(self, client, monkeypatch):
+        html = self._options(client, monkeypatch, "standard")
+        assert '<option value="irc" selected>' in html and '<option value="line">' in html
+
+    def test_a_pursuit_race_opens_on_the_order_on_the_water(self, client, monkeypatch):
+        """First home wins a pursuit: the handicap went into the start times."""
+        html = self._options(client, monkeypatch, "pursuit")
+        assert '<option value="line" selected>' in html and '<option value="irc">' in html
 
 
 class TestThePhoneCardHasRoomForTheBoatName:
