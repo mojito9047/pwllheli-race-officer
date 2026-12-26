@@ -75,3 +75,35 @@ class TestThreeD:
     def test_a_page_with_tracking_off_has_none_of_it(self, client, monkeypatch):
         page = _page(client, monkeypatch, on=False)
         assert "importmap" not in page and "chart_bold.css" not in page and "replay-3d" not in page
+
+
+class TestWhereTheClockOpens:
+    """Peter, 26 December 2026: a finished race opens at its warning signal, a live one live."""
+
+    ADOPT = REPLAY[REPLAY.index("function adopt(payload)"):REPLAY.index("function restoreChoices()")]
+
+    def test_finished_at_the_warning_signal_and_live_at_the_latest(self):
+        assert "const replay = over && !wasLive();" in self.ADOPT
+        assert "clock = replay ? data.start : data.end;" in self.ADOPT
+        assert "atLive = !replay;" in self.ADOPT
+
+    def test_the_window_it_opens_on_starts_at_the_warning_signal(self, client):
+        race_id, _ids, gun = _seed_race(client)
+        with ro.get_db() as db:
+            start, _end = track.race_track_window(db.execute("SELECT * FROM races WHERE id=?", (race_id,)).fetchone())
+        assert abs(start - (gun - 300)) < 1
+
+    def test_the_boats_are_there_when_it_opens(self):
+        """The first report after the warning signal is seconds later, never on it."""
+        assert "t < fixes[0][0] - FIRST_FIX_LEAD_S" in REPLAY
+
+
+class TestTheOpenLeaderboard:
+    """Peter, 26 December 2026: it covered the width of the chart with nothing in most of it."""
+
+    def test_on_a_wide_screen_it_is_the_size_of_its_contents(self):
+        assert re.search(r"\.replay-sheet \{ right: auto;", BOLD)
+
+    def test_the_boats_are_kept_clear_of_it_in_both_views(self):
+        assert REPLAY.count("const over = coveredPart();") == 2 and "covered: coveredPart" in REPLAY
+        assert "over.left + over.right" in SCENE and "(over.right - over.left) / 2" in SCENE

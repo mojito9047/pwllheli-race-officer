@@ -257,9 +257,9 @@ class TestTheEndpoints:
 class TestTheChartTab:
     """One chart tab, not two.
 
-    With tracking on it carries the fleet, a timeline and the order: it opens at
-    the latest positions — so during a race it is simply the live chart — and
-    winds back through everything recorded. With tracking off it is the plain
+    With tracking on it carries the fleet, a timeline and the order: it opens
+    live during a race, at the warning signal once the race is over, and winds
+    through everything recorded. With tracking off it is the plain
     course chart it has always been.
     """
 

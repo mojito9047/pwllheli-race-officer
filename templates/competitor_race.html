@@ -302,7 +302,7 @@
   {% endif %}
 
   {# One chart tab, not two. With tracking on it carries the fleet and a timeline:
-     it opens at the latest positions (live) and winds back through the race. With
+     it opens live, or at the warning signal once the race is over, and winds through the race. With
      tracking off it is the plain course chart it has always been. #}
   <div class="tab-pane active" id="ptab-chart">
   {% if gps_tracking_enabled %}

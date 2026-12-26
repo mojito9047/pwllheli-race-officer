@@ -1,7 +1,7 @@
 /* The race chart: live while the race is on, and a replay of it at any time.
  *
- * One view, not two. It opens at the latest positions — so during a race it is
- * simply the live chart — and winds back through everything recorded so far.
+ * One view, not two. It opens live during a race, and at the warning signal once
+ * the race is over, and winds through everything recorded so far.
  * While you are at the live edge it keeps up as new fixes arrive; the moment you
  * scrub back or play from earlier it stops dragging you forward, and the Live
  * button returns you.
@@ -32,6 +32,10 @@
   const SAILED_MIN_STEP_M = 10;       // a move smaller than this is GPS jitter, not sailing
   const VMC_WINDOW_S = 1200;          // VMC's window when the server names none: its own twenty minutes
   const CARD_REFRESH_MS = 500;        // how often the boat card is redrawn during playback
+  // A boat stands at its first position for this long before it. The replay opens at
+  // the warning signal, and a tracker's first report after it is up to a minute and
+  // a half later: without this a finished race opened on an empty chart.
+  const FIRST_FIX_LEAD_S = 90;
   const FOLLOW_EDGE = 0.22;           // share of the chart, each side, a followed boat is kept out of
   const FOLLOW_SETTLE_MS = 900;       // let one pan finish before judging whether to pan again
   const VIEW_PAD_PX = 36;             // room left round a group of boats the chart is holding in view
@@ -71,14 +75,20 @@
   // What the wind was doing at a moment -- the rule lives with the gauge, so
   // this page and the bar television cannot disagree about it.
   function windAt(series, t) {
+    const first = series && series.length ? series[0][0] : t;     // as for a boat's first position
+    if (t < first && t >= first - FIRST_FIX_LEAD_S) t = first;
     return window.WindGauge ? window.WindGauge.readingAt(series, t) : null;
   }
 
   // Where a boat was at time t: the fix before, nudged towards the fix after.
   // Returns null before its first fix so a boat does not appear until it has
-  // actually reported — better than parking it on its first known position.
+  // actually reported, but for the moments just before it (FIRST_FIX_LEAD_S).
   function positionAt(fixes, t) {
-    if (!fixes || !fixes.length || t < fixes[0][0]) return null;
+    if (!fixes || !fixes.length || t < fixes[0][0] - FIRST_FIX_LEAD_S) return null;
+    if (t < fixes[0][0]) {
+      const f = fixes[0];
+      return {lat: f[1], lon: f[2], sog: f[3], cog: f[4], age: f[0] - t};
+    }
     let lo = 0, hi = fixes.length - 1;
     if (t >= fixes[hi][0]) {
       const f = fixes[hi];
@@ -528,6 +538,21 @@
       } catch (err) { /* no storage: the choices last until the next reload */ }
     }
 
+    // Whether this tab was on the live chart of this race, asked once.
+    const LIVE_KEY = STATE_KEY + ':live';
+    function wasLive() {
+      try {
+        const was = window.sessionStorage.getItem(LIVE_KEY) === '1';
+        window.sessionStorage.removeItem(LIVE_KEY);
+        return was;
+      } catch (err) { return false; }
+    }
+    function noteLive(on) {
+      try {
+        if (on) window.sessionStorage.setItem(LIVE_KEY, '1'); else window.sessionStorage.removeItem(LIVE_KEY);
+      } catch (err) { /* no storage: a race that finishes opens at its warning signal */ }
+    }
+
     function selectBoat(id, opts) {
       const o = opts || {};
       const want = (id === null || id === undefined) ? null : Number(id);
@@ -730,6 +755,35 @@
     // boat nears an edge -- a chart that re-centres on every frame cannot be
     // read -- and never fights the viewer: dragging the chart stops following.
     let followHoldUntil = 0;
+
+    // How much of the chart is under something, in from each side: the order (down
+    // the right, or along the foot on a phone), a boat's card on a phone, and the
+    // leaderboard while it is open. On a wide screen that stands in the corner, so
+    // the boats go beside it or above it, whichever leaves them more room.
+    function coveredPart() {
+      const el = panel.querySelector('.replay-map') || mapRoot;
+      const box = el.getBoundingClientRect();
+      const phone = window.matchMedia('(max-width: 700px)').matches;
+      const out = {left: 0, right: 0, bottom: 0};
+      if (!box.width || !box.height) return out;
+      const shown = item => (item && !item.hidden && item.offsetWidth ? item.getBoundingClientRect() : null);
+      const order = shown(orderEl), open = shown(panel.querySelector('.replay-sheet-body'));
+      if (order) { if (phone) out.bottom = box.bottom - order.top; else out.right = box.right - order.left; }
+      const over = phone ? shown(card) : null;
+      if (over) out.bottom = Math.max(out.bottom, box.bottom - over.top);
+      if (open) {
+        const high = box.bottom - open.top, wide = open.right - box.left, clear = box.width - out.right;
+        if (phone || clear * (box.height - high) >= (clear - wide) * box.height) out.bottom = Math.max(out.bottom, high);
+        else out.left = wide;
+      }
+      out.bottom = Math.min(out.bottom, box.height * 0.6);
+      return out;
+    }
+    // The leaderboard has opened or closed: bring what is being kept to into the clear.
+    function clearOfSheet() {
+      if (groupView) holdGroupView(true);
+      else if (following && selected !== null) revealSelected();
+    }
     function keepInView(p, force) {
       if (scene3d) { if (force && p) scene3d.goTo([p], {span: 420, tilt: 17}); return; }
       const map = window.RaceCourseMap.mapOf(mapRoot);
@@ -740,16 +794,14 @@
       if (!size.x || !size.y) return;          // the Chart tab is not open: nothing to move
       const at = map.latLngToContainerPoint([p.lat, p.lon]);
       const mx = size.x * FOLLOW_EDGE, my = size.y * FOLLOW_EDGE;
-      // On a phone the card lies across the bottom of the chart, so the boat
-      // has to be kept above it, not merely on the map.
-      const covered = (card && !card.hidden && window.matchMedia('(max-width: 700px)').matches)
-        ? card.offsetHeight + 40 : 0;
-      const bottom = Math.max(my, covered + my / 2);
-      if (force || at.x < mx || at.x > size.x - mx || at.y < my || at.y > size.y - bottom) {
+      // The boat has to be kept clear of what lies over the chart, not merely on it.
+      const over = coveredPart();
+      const inFrom = (side, edge) => (side ? Math.max(edge, side + edge / 3) : edge);
+      const bottom = inFrom(over.bottom, my);
+      if (force || at.x < inFrom(over.left, mx) || at.x > size.x - inFrom(over.right, mx) || at.y < my || at.y > size.y - bottom) {
         followHoldUntil = nowMs + FOLLOW_SETTLE_MS;
-        // Centred in the part of the chart that can be seen, which on a phone
-        // is the part above the card.
-        const target = covered ? map.containerPointToLatLng(at.add([0, covered / 2])) : [p.lat, p.lon];
+        // Centred in the part of the chart that can be seen.
+        const target = map.containerPointToLatLng(at.add([(over.right - over.left) / 2, over.bottom / 2]));
         map.panTo(target, {animate: true, duration: 0.6});
       }
     }
@@ -907,20 +959,18 @@
       const dLat = groupSpanM(groupView) / 2 / 111320;
       const dLon = dLat / Math.max(0.2, Math.cos(c.lat * Math.PI / 180));
       target.extend([c.lat - dLat, c.lng - dLon]).extend([c.lat + dLat, c.lng + dLon]);
-      // On a phone an open boat card lies across the bottom of the chart.
-      const covered = (card && !card.hidden && window.matchMedia('(max-width: 700px)').matches)
-        ? card.offsetHeight + 40 : 0;
-      const seen = L.bounds([VIEW_EDGE_PX, VIEW_EDGE_PX],
-                            [size.x - VIEW_EDGE_PX, size.y - VIEW_EDGE_PX - covered]);
+      const over = coveredPart();
+      const seen = L.bounds([VIEW_EDGE_PX + over.left, VIEW_EDGE_PX],
+                            [size.x - VIEW_EDGE_PX - over.right, size.y - VIEW_EDGE_PX - over.bottom]);
       const strayed = points.some(p => !seen.contains(map.latLngToContainerPoint(p)));
       const nearest = Math.min(VIEW_MAX_ZOOM, map.getBoundsZoom(
-        target, false, L.point(2 * VIEW_PAD_PX, 2 * VIEW_PAD_PX + covered)));
+        target, false, L.point(2 * VIEW_PAD_PX + over.left + over.right, 2 * VIEW_PAD_PX + over.bottom)));
       const bunched = nearest >= map.getZoom() + 1;
       if (!force && !strayed && !bunched) return;
       groupHoldUntil = nowMs + FOLLOW_SETTLE_MS + VIEW_CHECK_MS;
       map.flyToBounds(target, {
-        paddingTopLeft: [VIEW_PAD_PX, VIEW_PAD_PX],
-        paddingBottomRight: [VIEW_PAD_PX, VIEW_PAD_PX + covered],
+        paddingTopLeft: [VIEW_PAD_PX + over.left, VIEW_PAD_PX],
+        paddingBottomRight: [VIEW_PAD_PX + over.right, VIEW_PAD_PX + over.bottom],
         maxZoom: VIEW_MAX_ZOOM, duration: 0.8,
       });
     }
@@ -1081,8 +1131,8 @@
                              onMoved: panned => { if (groupView) setGroupView(null); else if (panned && following) setFollowing(false); },
                              // where there must be water, whatever the map of heights says
                              sailed: ((data && data.boats) || []).flatMap(b => (b.fixes || []).map(f => ({lat: f[1], lon: f[2]}))),
-                             // how much of the foot of the chart a boat's card is over
-                             covered: () => (card && !card.hidden ? sceneEl.clientHeight - card.offsetTop : 0)});
+                             // what lies over the view, so the middle of it is the middle of the rest
+                             covered: coveredPart});
         } catch (err) {
           sceneEl.hidden = true;
           try { window.sessionStorage.setItem(SCENE_KEY, ''); } catch (e2) { /* not kept */ }
@@ -1190,6 +1240,10 @@
         describe();
       });
     }
+    if (liveBtn && panel.dataset.raceFinished === '1') {      // nothing is live once it is over
+      liveBtn.textContent = 'Finish';
+      liveBtn.title = 'Jump to the finish';
+    }
     if (liveBtn) liveBtn.addEventListener('click', () => { if (data) goLive(); });
 
     // --- Full screen -----------------------------------------------------
@@ -1268,6 +1322,7 @@
         sheet.dataset.rolled = rolled ? '0' : '1';
         sheetTab.setAttribute('aria-expanded', rolled ? 'true' : 'false');
         panel.classList.toggle('replay-sheet-open', rolled);
+        clearOfSheet();
       });
     }
     // The control bar rewraps as the window changes, moving the sheet's anchor.
@@ -1443,12 +1498,13 @@
       // the first of these is written: a finished race used to open saying "live".
       const over = raceOver || panel.dataset.raceFinished === '1';
       const where = atLive && !over ? 'live — ' : '';
+      if (!over) noteLive(atLive);
       // Published for the page around us. A reload throws away where somebody had
       // scrubbed to, so the competitor page holds one back while the chart is open —
       // but only wound back into the past is worth protecting. Sitting at the live
       // edge, a reload costs nothing, and refusing it is how a race officer's start
       // time or shortened course failed to reach the very people watching the race.
-      panel.dataset.atLive = (atLive && !raceOver) ? '1' : '0';
+      panel.dataset.atLive = (atLive && !over) ? '1' : '0';
       setStatus(`${where}${tracked.length} boat${tracked.length === 1 ? '' : 's'}, `
                 + `${fixCount.toLocaleString()} fixes over ${elapsedText(data.end - data.start)}.`);
     }
@@ -1502,11 +1558,14 @@
       fitViewPicker();
       bindMap();
       applyWindow();
-      // Open at the latest positions: during a race that is simply the live
-      // chart, and afterwards it is the finish — either way the moment people
-      // most want to see first. Winding back is one drag away.
-      clock = data.end;
-      atLive = true;
+      // A race in progress opens live. A finished one opens at its warning signal,
+      // ready to be played from the beginning (Peter, December 2026) -- except for
+      // somebody who was watching it live when the page reloaded at the last
+      // finish: they stay where they were instead of being sent back to the start.
+      const over = panel.dataset.raceFinished === '1';
+      const replay = over && !wasLive();
+      clock = replay ? data.start : data.end;
+      atLive = !replay;
       shownBoardIx = -1;
       drawFrame();
       fitBoardPicker();      // ends in refreshBoard()

@@ -508,9 +508,9 @@ story.append(bullets([
     "own colour, with its name and speed beside it, a white line for the sail, and a trail of where it has been for the last ten minutes. "
     "Boats are drawn between their reported positions, so the line between two fixes is interpolated, not "
     "observed.",
-    "The chart <b>opens at the latest positions</b> — during a race that is simply the live view. Drag the "
+    "During a race the chart <b>opens live</b>; once the race is over it opens at the warning signal, ready to play. Drag the "
     "timeline underneath it, or press play, to wind back through the race so far and watch it again at up to "
-    "60x. <b>Live</b> returns you to the front.",
+    "60x. <b>Live</b> returns you to the front; after the race the button reads <b>Finish</b>.",
     "<b>Tap a boat</b>, or its row in the leaderboard, and a card opens for it: its place, next mark, "
     "distance to go, speed, the distance it has sailed and its estimated times, all at the moment the chart "
     "is showing. <b>Follow</b> keeps that boat in view as it moves, and <b>Share</b> sends somebody a link "

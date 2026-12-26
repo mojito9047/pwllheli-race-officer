@@ -515,13 +515,16 @@ export function create(host, course, options) {
 
   // --- The camera ---------------------------------------------------------------
   let flight = null, hold = null, held = null, width = 0, height = 0;
+  let over = {left: 0, right: 0, bottom: 0};       // how far in from each side something lies over the view
+  const clearPart = (hidden, all) => (all ? Math.max(0.35, 1 - hidden / all) : 1);
   function frameOf(points, minSpan) {
     const at = points.map(xz), xs = at.map(a => a[0]), zs = at.map(a => a[1]);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
     const across = Math.max(x1 - x0, minSpan), deep = Math.max(z1 - z0, minSpan * 0.6);
     const half = Math.tan(camera.fov * RAD / 2);
     return {mid: new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2),
-            dist: clamp(Math.max(across / (2 * half * camera.aspect * (width > 700 ? 1 - 250 / width : 1)), deep / (2 * half) * 0.75) * 1.3, 140, reach * 1.2)};
+            dist: clamp(Math.max(across / (2 * half * camera.aspect * clearPart(over.left + over.right + (width > 700 ? 24 : 0), width)),
+                                 deep / (2 * half * clearPart(over.bottom, height)) * 0.75) * 1.3, 140, reach * 1.2)};
   }
   // From seaward, looking in over the course at the land behind it.
   function goTo(points, o) {
@@ -586,17 +589,18 @@ export function create(host, course, options) {
   }
 
   // --- Every frame ----------------------------------------------------------------
-  let covered = 0, latest = null, last = 0, raf = null;
+  let latest = null, last = 0, raf = null;
   function measure() {
-    const wide = host.clientWidth, tall = host.clientHeight, foot = width <= 700 && opts.covered ? opts.covered() : 0;
-    if (!wide || !tall || (wide === width && tall === height && foot === covered)) return;
+    const wide = host.clientWidth, tall = host.clientHeight, part = opts.covered ? opts.covered() : over;
+    const same = Math.abs(part.left - over.left) + Math.abs(part.right - over.right) + Math.abs(part.bottom - over.bottom) < 1;
+    if (!wide || !tall || (wide === width && tall === height && same)) return;
     if (wide !== width || tall !== height) renderer.setSize(wide, tall, false);
-    width = wide; height = tall; covered = foot;
+    width = wide; height = tall; over = part;
     camera.aspect = width / height;
     // The middle of the view is the middle of what is left clear: of the order down the
     // right of a wide screen, and of the tools
     // across the top of a tall one, or of a boat's card over the foot of it.
-    camera.setViewOffset(width, height, width > 700 ? 110 : 0, width > 700 ? 0 : (covered ? covered / 2 - 45 : -height * 0.07), width, height);
+    camera.setViewOffset(width, height, (over.right - over.left) / 2, width > 700 ? over.bottom / 2 : (over.bottom > 60 ? over.bottom / 2 - 45 : -height * 0.07), width, height);
   }
   const sized = new ResizeObserver(measure);
   sized.observe(host);
