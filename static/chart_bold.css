@@ -265,7 +265,7 @@
   /* Two rows: the timeline with its clocks, then everything there is to press. */
   .chart-bold .replay-controls { padding: 8px; gap: 8px 6px; }
   .chart-bold .replay-clock { font-size: 16px; order: 0; }
-  .chart-bold .replay-controls .replay-slider { flex: 1 1 130px; min-width: 0; order: 1; }
+  .chart-bold .replay-controls .replay-slider { flex: 1 1 calc(100% - 175px); min-width: 0; order: 1; }
   .chart-bold .replay-elapsed { display: inline; order: 2; }
   .chart-bold .replay-controls > button, .chart-bold .replay-controls > select { order: 3; }
   .chart-bold .replay-controls .replay-play { flex: 1 1 84px; min-width: 0; }
