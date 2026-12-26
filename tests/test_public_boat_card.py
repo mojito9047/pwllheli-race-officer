@@ -224,6 +224,14 @@ class TestAViewOfBoatsStaysWithThem:
         assert "if (following && groupView) { groupView = null;" in follow
         assert js.split("function showView(which)")[1].lstrip().startswith("{\n      if (following) setFollowing(false);")
 
+    def test_it_opens_on_all_the_boats(self):
+        """Peter, 26 December 2026. What the viewer had chosen still comes first."""
+        restore = self._js().split("function restoreChoices()")[1].split("\n    }\n")[0]
+        assert restore.index("groupView = 'fleet';") < restore.index("const saved = loadState();")
+
+    def test_a_hand_on_the_3d_view_lets_go_too(self):
+        assert "onMoved: panned => { if (groupView) setGroupView(null);" in self._js()
+
     def test_it_comes_back_after_the_page_reloads_itself(self):
         js = self._js()
         assert "view: groupView" in js

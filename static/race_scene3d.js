@@ -535,9 +535,25 @@ export function create(host, course, options) {
     if (o && o.now) { controls.target.copy(f.mid); camera.position.copy(to); flight = null; return; }
     flight = {t: 0, eye0: camera.position.clone(), aim0: controls.target.clone(), eye1: to, aim1: f.mid};
   }
-  controls.addEventListener('start', () => { flight = null; });
+  let touched = false;
+  controls.addEventListener('start', () => { flight = null; touched = true; });
+
+  // What changes between frames, and in update(), is what the viewer's hand did.
+  // Turning the view leaves it on the boats; sliding or zooming it is looking
+  // somewhere else.
+  const aim = new THREE.Vector3();
+  let arm = 0;
+  function settled() { aim.copy(controls.target); arm = camera.position.distanceTo(aim); }
+  function handMoved() {
+    if (!touched || !arm || !opts.onMoved) return;
+    const panned = controls.target.distanceTo(aim) > arm * 0.002;
+    if (!panned && Math.abs(camera.position.distanceTo(controls.target) / arm - 1) < 0.004) return;
+    touched = false;
+    opts.onMoved(panned);
+  }
 
   function moveCamera(dt) {
+    handMoved();
     if (hold && hold.length) {
       // Whatever is being held stays in the middle: the camera is carried along
       // with it, and the viewer can still turn and zoom round it.
@@ -549,7 +565,9 @@ export function create(host, course, options) {
           controls.target.add(shift); camera.position.add(shift);
           if (hold.length > 1) {
             const arm = camera.position.clone().sub(controls.target);
-            if (arm.length() < f.dist * 0.8) camera.position.copy(controls.target).add(arm.multiplyScalar(1 + dt * 0.7));
+            // Out as they spread; in again once they are well bunched, and not before.
+            const pace = arm.length() < f.dist * 0.8 ? 1 + dt * 0.7 : (arm.length() > f.dist * 1.9 ? 1 - dt * 0.35 : 1);
+            if (pace !== 1) camera.position.copy(controls.target).add(arm.multiplyScalar(pace));
           }
         }
       }
@@ -562,7 +580,7 @@ export function create(host, course, options) {
       if (flight.t >= 1) flight = null;
     }
     controls.target.y = 0;
-    controls.update();
+    settled(); controls.update(); handMoved(); settled();
     camera.near = Math.max(2, camera.position.distanceTo(controls.target) * 0.02);
     camera.updateProjectionMatrix();
   }

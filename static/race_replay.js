@@ -889,7 +889,7 @@
     let groupHoldUntil = 0;
     function holdGroupView(force) {
       if (!groupView || !data) return;
-      if (scene3d) { if (force) scene3d.goTo(groupNow(groupView), {span: 700}); return; }
+      if (scene3d) { if (force) scene3d.goTo(groupNow(groupView), {span: 900, tilt: 17}); return; }
       const map = window.RaceCourseMap.mapOf(mapRoot);
       const L = window.L;
       if (!map || !L) return;
@@ -1075,6 +1075,8 @@
           sceneEl.hidden = false;
           made = lib.create(sceneEl, window.RaceCourseMap.geometry(mapRoot) || {route: []},
                             {around: groupNow('fleet'), onPick: id => selectBoat(id),
+                             // a hand on the view lets go of whatever it was keeping to
+                             onMoved: panned => { if (groupView) setGroupView(null); else if (panned && following) setFollowing(false); },
                              // where there must be water, whatever the map of heights says
                              sailed: ((data && data.boats) || []).flatMap(b => (b.fixes || []).map(f => ({lat: f[1], lon: f[2]}))),
                              // how much of the foot of the chart a boat's card is over
@@ -1525,6 +1527,7 @@
       if (selected === null) cardOpen = false;
       if (stateRestored) return;
       stateRestored = true;
+      groupView = 'fleet';       // everybody, until the viewer looks somewhere else
       const saved = loadState();
       if ('sel' in saved) {
         selected = (saved.sel !== null && boatById[saved.sel]) ? Number(saved.sel) : null;
