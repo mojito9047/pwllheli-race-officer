@@ -3028,24 +3028,51 @@ def public_race_card(race: sqlite3.Row, current_race_id: Optional[int] = None,
     }
 
 
-def public_year_race_groups(current_race: Optional[sqlite3.Row], current_series_id: Optional[int]) -> List[Dict[str, Any]]:
-    """Group this calendar year's races by series for the public Races tab.
+# The year a race counts in: the year it starts, or was made if it has no start yet.
+RACE_YEAR_SQL = "substr(COALESCE(NULLIF(start_time, ''), created_at), 1, 4)"
+
+
+def public_race_years(wanted: Any = None) -> Tuple[List[int], int]:
+    """The years with races, newest first, and the one the Races tab shows.
+
+    That is the year asked for, else this year. On 1 January there may be no race in
+    the new year yet, so then it is the last year that had one: the page is not empty
+    until somebody adds a race.
+    """
+    init_db()
+    with get_db() as db:
+        rows = db.execute(f"SELECT DISTINCT {RACE_YEAR_SQL} FROM races").fetchall()
+    years = sorted({int(r[0]) for r in rows if str(r[0] or "").isdigit()}, reverse=True)
+    now = datetime.now().year
+    if wanted and str(wanted) in map(str, years):
+        return years, int(wanted)
+    if now in years or not years:
+        return years, now
+    return years, next((y for y in years if y < now), years[-1])
+
+
+def public_year_race_groups(current_race: Optional[sqlite3.Row], current_series_id: Optional[int],
+                            year: Optional[int] = None) -> List[Dict[str, Any]]:
+    """Group one calendar year's races by series for the public Races tab.
+
+    A series sailed over New Year is shown whole under both years.
 
     Every series is rolled up (a closed <details>) except the current one, so a
     season's worth of racing stays scannable on a phone. Races with no series
     are collected into a final group. Groups run most-recent-first, matching
     what a competitor arriving on race day wants at the top.
     """
-    year = str(datetime.now().year)
+    year = str(year or datetime.now().year)
     init_db()
     with get_db() as db:
         races = db.execute(
-            """
+            f"""
             SELECT * FROM races
-            WHERE substr(COALESCE(NULLIF(start_time, ''), created_at), 1, 4) = ?
+            WHERE {RACE_YEAR_SQL} = ?
+               OR series_id IN (SELECT series_id FROM races WHERE {RACE_YEAR_SQL} = ? AND series_id IS NOT NULL)
             ORDER BY id
             """,
-            (year,),
+            (year, year),
         ).fetchall()
     races = races_in_order(races)
     current_race_id = int(current_race["id"]) if current_race else None
@@ -3085,7 +3112,7 @@ def public_year_race_groups(current_race: Optional[sqlite3.Row], current_series_
     return ordered
 
 
-def public_competitor_home_context(mobile_view: bool = False) -> Dict[str, Any]:
+def public_competitor_home_context(mobile_view: bool = False, year: Any = None) -> Dict[str, Any]:
     """Build the public landing page for competitors.
 
     The landing page is deliberately read-only and is intended as the default
@@ -3109,13 +3136,15 @@ def public_competitor_home_context(mobile_view: bool = False) -> Dict[str, Any]:
     video_status = video_runtime_status()
     race_cards = [public_race_card(r, int(current_race["id"]) if current_race else None) for r in races]
     current_card = next((card for card in race_cards if card.get("is_current")), None)
+    race_years, race_year = public_race_years(year)
     return {
         "current_race": current_race,
         "current_series": current_series,
         "race_list_title": race_list_title,
         "race_cards": race_cards,
-        "race_year": datetime.now().year,
-        "race_groups": public_year_race_groups(current_race, int(current_series["id"]) if current_series else None),
+        "race_years": race_years,
+        "race_year": race_year,
+        "race_groups": public_year_race_groups(current_race, int(current_series["id"]) if current_series else None, race_year),
         "current_race_card": current_card,
         "weather_status": weather_status,
         "latest_wind": latest_wind,

@@ -134,7 +134,7 @@ def competitor_current_race():
     """Render the default public competitor landing page."""
     return render_template("competitors_home.html",
                            home_signature=public_home_signature(),
-                           **public_competitor_home_context(mobile_view=False))
+                           **public_competitor_home_context(mobile_view=False, year=request.args.get("year")))
 
 
 @app.route("/public/current/state")

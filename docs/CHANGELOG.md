@@ -1,5 +1,15 @@
 # Change log
 
+## v1.027
+
+**Earlier years' races stay on the public home page.** It listed only the current calendar
+year, so on 1 January every race would have disappeared from it.
+
+- **A tab for each year that has races**, newest first, beside *Races in*. It opens on this
+  year. Until the new year has a race, it opens on the last year that had one.
+- **A series sailed over New Year is shown whole** under both years.
+- With only one year of racing there are no tabs, just the heading as before.
+
 ## v1.026
 
 **The guides and their pictures, checked against the app.** Nothing in how the app runs races has changed.

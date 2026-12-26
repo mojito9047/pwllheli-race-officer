@@ -101,8 +101,16 @@
 
   <div class="tab-pane active" id="htab-races">
     <div id="competitorRacesPanel">
-    <div class="section-head">
+    <div class="section-head race-years-head">
+      {% if race_years|length > 1 %}
+      <h3 id="raceYearsLabel">Races in</h3>
+      {# Links, so a year can be shared and works without the script below. #}
+      <nav class="race-years" aria-labelledby="raceYearsLabel">
+        {% for y in race_years %}<a href="{{ url_for('competitor_current_race', year=y) }}#competitorHomeTabs"{% if y == race_year %} class="active" aria-current="page"{% endif %}>{{ y }}</a>{% endfor %}
+      </nav>
+      {% else %}
       <h3>Races in {{ race_year }}</h3>
+      {% endif %}
     </div>
     {% if race_groups %}
       {% for group in race_groups %}
@@ -288,6 +296,31 @@
     sessionStorage.removeItem('roHomeOpen');
     document.querySelectorAll('#competitorRacesPanel details').forEach(d => { if (open.includes(d.dataset.series)) d.open = true; });
   } catch (err) { /* they start rolled up */ }
+})();
+
+/* A year's tab swaps the list where it is, rather than loading the page again. */
+(function () {
+  const panel = document.getElementById('competitorRacesPanel');
+  let asked = 0;
+  if (panel) panel.addEventListener('click', async ev => {
+    const link = ev.target.closest('.race-years a');
+    if (!link || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return;
+    ev.preventDefault();
+    const turn = ++asked;
+    const strip = panel.querySelector('.race-years').scrollLeft;
+    try {
+      const res = await fetch(link.href);
+      if (!res.ok) throw new Error(res.status);
+      const next = new DOMParser().parseFromString(await res.text(), 'text/html').getElementById('competitorRacesPanel');
+      if (turn !== asked) return;
+      // A shorter year must not pull the page, and the tabs, out from under the finger.
+      panel.style.minHeight = panel.offsetHeight + 'px';
+      panel.replaceChildren(...next.childNodes);
+      panel.querySelector('.race-years').scrollLeft = strip;
+      panel.querySelector('.race-years a.active').focus({preventScroll: true});
+      history.replaceState(null, '', link.href.split('#')[0]);
+    } catch (err) { if (turn === asked) window.location.href = link.href; }
+  });
 })();
 
 (function () {

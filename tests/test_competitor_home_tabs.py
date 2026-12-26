@@ -113,7 +113,7 @@ class TestYearRaceGroups:
     def test_other_years_are_left_out(self, client):
         series = _series("This Year")
         _race("This year race", series_id=series)
-        _race("Last year race", series_id=series, when=datetime.now() - timedelta(days=30),
+        _race("Last year race", series_id=_series("Last Year"), when=datetime.now() - timedelta(days=30),
               racing=False, year=datetime.now().year - 1)
         groups = _groups(series)
         names = [card["race"]["name"] for group in groups for card in group["cards"]]
@@ -127,6 +127,79 @@ class TestYearRaceGroups:
         assert "highlight-row" in html
         assert "Current race" in html
         assert f"/public/race/{race_id}" in html
+
+
+def _years(html):
+    """The year tabs in order, and the one that is open (all None when there are no tabs)."""
+    strip = re.search(r'<nav class="race-years".*?</nav>', html, re.S)
+    if not strip:
+        return None, None
+    tabs = re.findall(r"<a ([^>]*)>(\d{4})</a>", strip.group(0))
+    return [int(y) for _, y in tabs], [int(y) for attrs, y in tabs if 'aria-current="page"' in attrs]
+
+
+class _NewYear(datetime):
+    """One minute into 2027."""
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2027, 1, 1, 0, 1)
+
+
+class TestYearTabs:
+    """Peter, 26 December: on 1 January every race would have vanished from the page."""
+
+    def _season(self):
+        winter = _series("Winter Series 2026")
+        _race("Old race", series_id=_series("Autumn Series 2025"), when=datetime(2025, 9, 13, 10, 30), racing=False)
+        _race("Boxing Day race", series_id=winter, when=datetime(2026, 12, 26, 11, 0), racing=False)
+        return winter
+
+    def test_one_year_of_racing_is_a_plain_heading(self, client):
+        _race("Only race")
+        html = client.get("/public/current").get_data(as_text=True)
+        assert _years(html) == (None, None) and f"Races in {datetime.now().year}</h3>" in html
+
+    def test_on_new_years_day_the_last_year_is_still_there(self, client, monkeypatch):
+        self._season()
+        monkeypatch.setattr(ro, "datetime", _NewYear)
+        html = client.get("/public/current").get_data(as_text=True)
+        assert _years(html) == ([2026, 2025], [2026])
+        assert "Boxing Day race" in html and "Old race" not in html
+
+    def test_the_new_year_opens_once_it_has_a_race_with_the_whole_winter_series(self, client, monkeypatch):
+        winter = self._season()
+        _race("January race", series_id=winter, when=datetime(2027, 1, 9, 11, 0))
+        monkeypatch.setattr(ro, "datetime", _NewYear)
+        for query, open_year in (("", 2027), ("?year=2026", 2026)):
+            html = client.get("/public/current" + query).get_data(as_text=True)
+            assert _years(html) == ([2027, 2026, 2025], [open_year])
+            assert "Boxing Day race" in html and "January race" in html and "Old race" not in html
+
+    def test_an_older_year_can_be_opened(self, client):
+        self._season()
+        html = client.get("/public/current?year=2025").get_data(as_text=True)
+        assert _years(html)[1] == [2025]
+        # The list only: the header still describes the current race.
+        listed = html[html.index('id="competitorRacesPanel"'):html.index('id="htab-wind"')]
+        assert "Old race" in listed and "Boxing Day race" not in listed
+
+    def test_a_year_with_no_races_or_no_sense_opens_the_usual_one(self, client, monkeypatch):
+        self._season()
+        monkeypatch.setattr(ro, "datetime", _NewYear)
+        for wrong in ("1999", "abc", "", "-1", "\u00b2", "9" * 5000):
+            page = client.get("/public/current", query_string={"year": wrong})
+            assert page.status_code == 200 and _years(page.get_data(as_text=True))[1] == [2026], wrong[:9]
+
+    def test_a_next_year_race_made_early_does_not_take_over(self, client, monkeypatch):
+        self._season()
+        _race("Spring race", when=datetime(2027, 4, 3, 11, 0))
+
+        class Today(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(2026, 12, 26, 15, 0)
+        monkeypatch.setattr(ro, "datetime", Today)
+        assert _years(client.get("/public/current").get_data(as_text=True)) == ([2027, 2026, 2025], [2026])
 
 
 class TestHomeHeaderInstruments:

@@ -1,4 +1,4 @@
-# Pwllheli Race Officer v1.026
+# Pwllheli Race Officer v1.027
 
 A human-supervised race-management app for Pwllheli Sailing Club racing. It helps the race officer prepare races, recommend or build courses, manage entries, run configurable RRS 26-style start sequences, log horn events, record finish times, calculate IRC/YTC race results, score race series, publish competitor information pages and keep video evidence of starts and finishes.
 
@@ -28,6 +28,10 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 
 ## Recent releases
 
+### v1.027 update
+- **Earlier years' races stay on the public home page**, with a tab for each year that has races. A series
+  sailed over New Year is shown whole under both years.
+
 ### v1.026 update
 - **The guides checked against the app**: about sixty corrections, and every race-office picture in the PDF
   guides retaken from a demonstration copy with example settings.
@@ -50,14 +54,6 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 - **A race's time limit** (or its series') sets how long the trackers stay at race rates; after a race they
   stay at race rates for an hour, ready for the next.
 - **Monogoto SIMs** beside Hologram ones on the Trackers page, each tracker matched to its SIM by IMEI.
-
-### v1.022 update
-- **Marks & lines**: marks and the start and finish lines edited on a map, and the line each camera and
-  weather station is at. Fixed courses come with their lines; a made-up course chooses them in the builder.
-- **Every course runs from the centre of its start line to the centre of its finish line**, so a passage
-  race to a finish with no buoy is measured in full. The leg tables measure on the race's own lines.
-- **Old wind is no longer shown as the wind now**: five minutes after the station stops answering, the wind
-  reads "—" and nothing is worked out from it.
 
 ## Main features
 

@@ -270,7 +270,7 @@ story.append(bullets([
     "<b>Wind dial and countdown</b> - at the top of the page, beside the race details: an analog dial showing "
     "the wind direction and speed at the start hut (the same instrument the race officer uses), and a countdown "
     "to the current race's first start. Both update themselves, so the page can be left open on a phone.",
-    "<b>Races tab</b> - every race this year, grouped into its series. Each series is a folded-up section you "
+    "<b>Races tab</b> - the races, grouped into their series, with a tab for <b>each year</b> that has any. It opens on this year; until the new year has a race, it opens on the last one. Each series is a folded-up section you "
     "can tap to open; the <b>current series is first</b>, with the <b>current race highlighted</b> inside it. Each "
     "row gives the first start, status, number of entries and an <b>Open</b> link to that race's page.",
     "<b>Published results</b> - where the race office has published a series' standings, the series shows a "
@@ -289,7 +289,7 @@ story.append(bullets([
 ]))
 story.append(figure("01_landing_desktop.png",
                      "The competitor home page on the Races tab: this year's series, the current one "
-                     "first. Tap one to see its races."))
+                     "first. Tap one to see its races, or an earlier year to see that year's."))
 story.append(PageBreak())
 story.append(figure("01b_landing_wind_desktop.png",
                      "The Wind tab: hut wind now, and the history plot behind it.", max_h=14 * cm))

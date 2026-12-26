@@ -168,6 +168,19 @@
 }
 .public-page .tab-pane .section-head { border-bottom: 3px solid var(--flag-red); }
 .public-page .tab-pane .section-head h3 { border-bottom: 0; padding-bottom: 0; }
+
+/* The years with races, as tabs standing on the red rule. */
+.public-page .race-years-head { flex-wrap: nowrap; justify-content: flex-start; align-items: flex-end; gap: 14px; padding-bottom: 0; }
+.public-page .race-years-head h3 { flex: none; padding-bottom: 8px; }
+.public-page .race-years { display: flex; gap: 2px; min-width: 0; overflow-x: auto; }
+.public-page .race-years a {
+  flex: none; padding: 10px 16px; color: var(--night); background: #eef2f7;
+  font-family: var(--narrow); font-weight: 700; font-size: 1.05rem; text-decoration: none;
+}
+.public-page .race-years a:hover { background: #dbe3ed; }
+.public-page .race-years a.active { background: var(--flag-red); color: #fff; }
+.public-page .race-years a:focus-visible { outline: 2px solid var(--night); outline-offset: -4px; }
+.public-page #competitorHomeTabs { scroll-margin-top: 110px; }
 .public-page .tab-pane .empty-state h3,
 .public-page .card > .empty-state h3 { border-bottom-color: var(--flag-red); }
 
