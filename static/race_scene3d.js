@@ -25,6 +25,7 @@ const RAD = Math.PI / 180;
 const M_LAT = 111320;
 const HEIGHT_URL = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
 const IMAGE_URL = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg';
+const LOW_M = 14;               // below this, the heights alone do not say what is land
 const UPRIGHT = 1.8;            // how much taller than life the land is drawn
 const BOAT_M = 12;              // the length the boat model is built at
 const BOAT_PX = 46;             // ...and the smallest it is drawn, in screen pixels
@@ -340,6 +341,27 @@ export function create(host, course, options) {
     const metres = (x, y) => { const k = (clamp(y, 0, hh - 1) * hw + clamp(x, 0, hw - 1)) * 4;
       return raw[k + 3] ? raw[k] * 256 + raw[k + 1] + raw[k + 2] / 256 - 32768 : -10; };
     const cells = phone ? 220 : 380, pos = [], uv = [], idx = [], dry = [];
+    // The heights carry the beach on under the water: hundreds of metres of sea off
+    // Pwllheli stand 1 to 3 m "above" it, and up to 10 m further east, and drawn as land they covered the tracks.
+    // So low ground is sea where the picture shows water, and wherever a boat sailed.
+    const pw = photo.canvas.width, ph = photo.canvas.height;
+    const seen = photo.got ? photo.ctx.getImageData(0, 0, pw, ph).data : null;
+    const looksWet = (qx, qy) => {
+      if (!seen) return false;
+      let r = 0, g = 0, b = 0;
+      for (let y = -1; y <= 1; y++) {
+        for (let x = -1; x <= 1; x++) {
+          const k = (clamp(Math.floor(qy) + y, 0, ph - 1) * pw + clamp(Math.floor(qx) + x, 0, pw - 1)) * 4;
+          r += seen[k]; g += seen[k + 1]; b += seen[k + 2];
+        }
+      }
+      return b > 0 && b >= g * 0.98 && r < b * 0.62;
+    };
+    const sailed = new Set(), room = Math.max(1, Math.ceil(90 / (reach * 2 / cells)));
+    (opts.sailed || []).forEach(p => {
+      const i0 = Math.round((p.lon - box.w) / (box.e - box.w) * cells), j0 = Math.round((box.n - p.lat) / (box.n - box.s) * cells);
+      for (let j = j0 - room; j <= j0 + room; j++) for (let i = Math.max(0, i0 - room); i <= Math.min(cells, i0 + room); i++) sailed.add(j * (cells + 1) + i);
+    });
     for (let j = 0; j <= cells; j++) {
       const lat = mix(box.n, box.s, j / cells);
       for (let i = 0; i <= cells; i++) {
@@ -348,8 +370,9 @@ export function create(host, course, options) {
         const fx = px - 0.5 - x, fy = py - 0.5 - y;
         const h = mix(mix(metres(x, y), metres(x + 1, y), fx), mix(metres(x, y + 1), metres(x + 1, y + 1), fx), fy);
         const at = xz({lat, lon}), q = photo.px(lat, lon);
-        dry.push(h > 0.7);
-        pos.push(at[0], h > 0.7 ? 1.5 + h * UPRIGHT : -6, at[1]);
+        const land = h > 0.7 && !(h < LOW_M && (sailed.has(j * (cells + 1) + i) || looksWet(q[0], q[1])));
+        dry.push(land);
+        pos.push(at[0], land ? 1.5 + h * UPRIGHT : -6, at[1]);
         uv.push(q[0] / photo.canvas.width, 1 - q[1] / photo.canvas.height);
         if (i && j) {
           const d = j * (cells + 1) + i, c = d - 1, b = d - cells - 1, a = b - 1;

@@ -62,6 +62,12 @@ class TestThreeD:
         body = REPLAY[REPLAY.index("async function setScene"):REPLAY.index("sceneBtn.addEventListener")]
         assert "catch" in body and "sceneEl.hidden = true" in body
 
+    def test_the_sea_off_the_beach_is_not_drawn_as_land(self):
+        """Peter, 26 December: the tracks vanished in a strip along the shore. The
+        heights put that water 1 to 3 m above the sea, so it was drawn over them."""
+        assert "sailed: " in REPLAY and "looksWet(" in SCENE
+        assert re.search(r"const land = h > 0\.7 && !\(h < LOW_M && \(sailed\.has", SCENE)
+
     def test_the_imagery_and_the_heights_are_credited(self):
         for source in ("Sentinel-2 cloudless", "EOX", "Copernicus", "Tilezen"):
             assert source in SCENE

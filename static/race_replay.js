@@ -1075,6 +1075,8 @@
           sceneEl.hidden = false;
           made = lib.create(sceneEl, window.RaceCourseMap.geometry(mapRoot) || {route: []},
                             {around: groupNow('fleet'), onPick: id => selectBoat(id),
+                             // where there must be water, whatever the map of heights says
+                             sailed: ((data && data.boats) || []).flatMap(b => (b.fixes || []).map(f => ({lat: f[1], lon: f[2]}))),
                              // how much of the foot of the chart a boat's card is over
                              covered: () => (card && !card.hidden ? sceneEl.clientHeight - card.offsetTop : 0)});
         } catch (err) {
