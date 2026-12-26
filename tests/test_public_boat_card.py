@@ -193,7 +193,7 @@ class TestAViewOfBoatsStaysWithThem:
         hold = js.split("function holdGroupView(force)")[1].split("\n    }\n")[0]
         assert "if (!force && !strayed && !bunched) return;" in hold
         assert "const bunched = nearest >= map.getZoom() + 1;" in hold, "whole zoom levels stop it hunting"
-        assert "if (!force && nowMs < groupHoldUntil) return;" in hold
+        assert "if (!force && nowMs < groupHoldUntil) {" in hold
 
     def test_played_fast_it_keeps_more_sea_round_them(self):
         """At 60x a boat doing six knots covers 180 m of chart a second. Held

@@ -1,5 +1,34 @@
 # Change log
 
+## v1.025
+
+**The public pages have a bolder look, and the race chart has a 3D view and the weather.**
+
+- **The look.** The public pages and the clubhouse screen are in black, white and signal
+  yellow, with one dark header carrying the burgee and the club's name. Another club's
+  name and logo, set in Settings, take their place there.
+- **The home page's Races list opens with every series rolled up**, the newest at the top.
+  A series somebody has opened stays open when the page refreshes itself.
+- **3D on the race chart**: the boats, marks and tracks over the real coast, turned and
+  zoomed by hand. The scenery is downloaded by the viewer's own browser when they press
+  the button, so it costs the hut nothing.
+- **Weather over the race**, from a choice of six models (Met Office, Météo-France, DMI,
+  DWD, ECMWF and NOAA), moving with the timeline. It comes from Open-Meteo and is what the model
+  had, not a measurement; the hut's own wind stays on the gauge. The hut asks once for
+  each race and model and keeps the answer.
+- **The chart opens on all the boats and stays with them** as the race plays, until the
+  viewer moves it. Map style is Night, Chart or Satellite, and the order is always on the
+  chart.
+- **A finished race opens at its warning signal**, ready to play; a race being sailed
+  opens live.
+- **The leaderboard opens on IRC corrected** (YTC if no boat has an IRC rating, line
+  honours for a pursuit race). For the first ten minutes there is no estimate to rank by,
+  so it shows the order on the water and says so. Opened over the chart, it is the size of
+  its contents and the boats are kept clear of it.
+- **The polar estimate times the race's own course in the race's own wind.** A made-up
+  course was timed as fixed course 1, a shortened one at its full length, and an old race
+  in the wind now.
+
 ## v1.024
 
 **The Trackers page, tidied and filled in.**

@@ -214,6 +214,23 @@ with sync_playwright() as p:
     tabs_to_top(pub_m)
     shot(pub_m, "04b_race_chart_mobile.png", full_page=False)
 
+    # The same race in 3D, full screen on a computer. This one needs a graphics
+    # card: the headless shell the rest are taken with draws 3D in software.
+    gpu = p.chromium.launch(channel="chromium", args=["--enable-gpu", "--ignore-gpu-blocklist"])
+    deep_ctx = gpu.new_context(viewport={"width": 1200, "height": 760})
+    deep_ctx.add_init_script(QUIET)
+    deep = deep_ctx.new_page()
+    deep.goto(f"{BASE}/public/race/{CHART_RACE}", wait_until="load")
+    deep.wait_for_timeout(3500)
+    deep.click(".replay-full")
+    deep.evaluate("""() => { const s = document.querySelector('.replay-slider');
+        s.value = String(Number(s.min) + (Number(s.max) - Number(s.min)) * 0.12);
+        s.dispatchEvent(new Event('input', {bubbles: true})); }""")
+    deep.click(".replay-3d")
+    deep.wait_for_timeout(9000)
+    shot(deep, "04c_race_3d_desktop.png", full_page=False)
+    gpu.close()
+
     # Specific race page - "after racing": the Provisional results tab of a
     # finished race.
     pub.goto(f"{BASE}/public/race/{RESULTS_RACE}", wait_until="load")

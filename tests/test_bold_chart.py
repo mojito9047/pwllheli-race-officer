@@ -106,6 +106,16 @@ class TestWhereTheClockOpens:
         assert "t < fixes[0][0] - FIRST_FIX_LEAD_S" in REPLAY
 
 
+class TestAPausedJump:
+    def test_the_chart_looks_again_after_a_jump_it_was_too_soon_to_follow(self):
+        """Paused, a jump along the timeline draws once. Within a second of the last
+        move it was passed over, and the boats stayed off the chart."""
+        assert "{ lookAgain(followHoldUntil - nowMs); return; }" in REPLAY
+        assert "{ lookAgain(groupHoldUntil - nowMs); return; }" in REPLAY
+        again = REPLAY[REPLAY.index("function lookAgain("):]
+        assert "if (data && !playing) drawFrame();" in again[:300]
+
+
 class TestTheOpenLeaderboard:
     """Peter, 26 December 2026: it covered the width of the chart with nothing in most of it."""
 

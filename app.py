@@ -3082,9 +3082,6 @@ def public_year_race_groups(current_race: Optional[sqlite3.Row], current_series_
     ordered = sorted(groups.values(), key=lambda g: (g["is_current_series"] or g["has_current_race"], g["last_date"]), reverse=True)
     for group in ordered:
         group["race_count"] = len(group["cards"])
-        # The current series (or whichever group holds the current race) opens
-        # expanded; everything else stays rolled up.
-        group["open"] = bool(group["is_current_series"] or group["has_current_race"])
     return ordered
 
 

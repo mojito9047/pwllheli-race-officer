@@ -1318,7 +1318,7 @@ story.append(Paragraph(
     "The <b>competitor home page</b> carries the analog wind dial (the same instrument and script as the "
     "dashboard, from <b>templates/partials/wind_gauge.html</b>) and a countdown to the current race in its "
     "header, then three tabs — <b>Races</b> (the whole year grouped into rolled-up "
-    "series, current series open and current race highlighted), <b>Wind</b> and <b>Live camera</b> (which starts "
+    "series, the current one first and its current race highlighted), <b>Wind</b> and <b>Live camera</b> (which starts "
     "on opening the tab, with no checkbox). A <b>race page</b> is four tabs — <b>Entries</b> (or <b>Start "
     "times</b> for a pursuit), <b>Chart</b>, <b>Course analysis</b> and <b>Start photo</b> (the camera's "
     "still at each start signal, with the start line, up a few seconds after the gun) — and opens on the Chart. "
@@ -1326,6 +1326,12 @@ story.append(Paragraph(
     "analysis tabs switch to the <b>average wind over the race</b> (warning signal to last finish, TWD "
     "vector-averaged) as a record of the conditions. The older <b>/public/mobile/...</b> addresses still work "
     "and redirect to the responsive page, so links already shared with competitors keep working.", styles["Body"]))
+story.append(Paragraph(
+    "The Chart has a <b>3D</b> view and a list of <b>weather models</b> to lay over the race. The 3D scenery "
+    "(satellite imagery, heights and the chart's coastline) goes straight from public map servers to the "
+    "viewer's browser, and only when 3D is pressed. The weather comes through the hut, from <b>Open-Meteo</b>: "
+    "one request for each race and model, kept in <b>runtime/cache/race_weather</b> however many people are "
+    "watching. If either cannot be reached, the tracks and the leaderboard carry on without it.", styles["Body"]))
 
 story.append(Paragraph("Cloudflare R2 (public video and live image)", styles["H2"]))
 story.append(Paragraph(

@@ -272,7 +272,7 @@ story.append(bullets([
     "the wind direction and speed at the start hut (the same instrument the race officer uses), and a countdown "
     "to the current race's first start. Both update themselves, so the page can be left open on a phone.",
     "<b>Races tab</b> - every race this year, grouped into its series. Each series is a folded-up section you "
-    "can tap to open; the <b>current series is already open</b> and the <b>current race is highlighted</b>. Each "
+    "can tap to open; the <b>current series is first</b>, with the <b>current race highlighted</b> inside it. Each "
     "row gives the first start, status, number of entries and an <b>Open</b> link to that race's page.",
     "<b>Published results</b> - where the race office has published a series' standings, the series shows a "
     "link to them. It is the same document the club website carries, and it is updated each time the race "
@@ -289,8 +289,8 @@ story.append(bullets([
     "tab; if you don't see it, the club isn't streaming live right now.",
 ]))
 story.append(figure("01_landing_desktop.png",
-                     "The competitor home page on the Races tab: this year's racing, with the current series "
-                     "open and the current race highlighted."))
+                     "The competitor home page on the Races tab: this year's series, the current one "
+                     "first. Tap one to see its races."))
 story.append(PageBreak())
 story.append(figure("01b_landing_wind_desktop.png",
                      "The Wind tab: hut wind now, and the history plot behind it.", max_h=14 * cm))
@@ -544,6 +544,9 @@ story.append(bullets([
 story.append(figure("04b_race_chart_mobile.png",
                      "The Chart tab on a phone: the fleet on the course, the timeline to wind back through the "
                      "race, and the Leaderboard tab that rolls up over the chart.", max_h=17 * cm))
+story.append(PageBreak())
+story.append(figure("04c_race_3d_desktop.png",
+                     "The same race in 3D, full screen on a computer.", max_h=11 * cm))
 story.append(PageBreak())
 
 story.append(Paragraph("<b>Who is actually winning</b>", styles["H2"]))

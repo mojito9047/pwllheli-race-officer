@@ -106,7 +106,7 @@
     </div>
     {% if race_groups %}
       {% for group in race_groups %}
-      <details class="subsection"{% if group.open %} open{% endif %}>
+      <details class="subsection" data-series="{{ group.series_id or 'none' }}">
         <summary>{{ group.title }} <span class="small muted">· {{ group.race_count }} race{{ '' if group.race_count == 1 else 's' }}{% if group.is_current_series %} · current series{% endif %}</span></summary>
         {# The standings the race office last put out. A link rather than the
            results themselves: this is the published document, the same one the
@@ -283,6 +283,14 @@
    first warning signal left every open copy reading "Not set" with a dead clock.
    Five seconds rather than the race page's two: nothing here is to the second. #}
 (function () {
+  try {
+    const open = JSON.parse(sessionStorage.getItem('roHomeOpen') || '[]');
+    sessionStorage.removeItem('roHomeOpen');
+    document.querySelectorAll('#competitorRacesPanel details').forEach(d => { if (open.includes(d.dataset.series)) d.open = true; });
+  } catch (err) { /* they start rolled up */ }
+})();
+
+(function () {
   const initial = {{ home_signature|tojson if home_signature is defined else 'null'|safe }};
   if (!initial) return;
   let reloading = false;
@@ -295,6 +303,12 @@
       const data = await res.json();
       if (!data.ok || !data.signature || data.signature === initial) return;
       reloading = true;
+      // A series somebody has opened stays open through this; a fresh visit
+      // starts with them all rolled up.
+      try {
+        sessionStorage.setItem('roHomeOpen', JSON.stringify(
+          Array.from(document.querySelectorAll('#competitorRacesPanel details[open]'), d => d.dataset.series)));
+      } catch (err) { /* private browsing: they close */ }
       const next = new URL(window.location.href);
       next.searchParams.set('_', String(Date.now()));
       window.location.replace(next.toString());

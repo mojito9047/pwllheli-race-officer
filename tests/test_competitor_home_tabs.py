@@ -1,11 +1,12 @@
 """The public competitor home page: Races / Wind / Live camera tabs.
 
-The races tab lists the whole current year grouped into series, rolled up except
-for the current series, so a season stays scannable. The camera starts when its
+The races tab lists the whole current year grouped into series, all rolled up,
+the current one first, so a season stays scannable. The camera starts when its
 tab is opened rather than behind a checkbox.
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 
 import app as ro
@@ -84,17 +85,24 @@ class TestYearRaceGroups:
         assert "Spring Series" in html and "Summer Series" in html
         assert f"Races in {datetime.now().year}" in html
 
-    def test_current_series_is_open_and_the_others_are_rolled_up(self, client):
+    def test_every_series_is_rolled_up_and_the_current_one_is_first(self, client):
+        """Peter, 26 December: the page opens with all the races rolled up, newest at the top."""
+        oldest = _series("Spring Series")
+        _race("Spring 1", series_id=oldest, when=datetime.now() - timedelta(days=90), racing=False)
         old = _series("Winter Series")
         current = _series("Autumn Series")
         _race("Winter 1", series_id=old, when=datetime.now() - timedelta(days=60), racing=False)
         _race("Autumn 1", series_id=current, when=datetime.now() + timedelta(minutes=20))
-        groups = _groups(current)
-        by_title = {g["title"]: g for g in groups}
-        assert by_title["Autumn Series"]["open"] is True
-        assert by_title["Winter Series"]["open"] is False
-        # The open group is listed first.
-        assert groups[0]["title"] == "Autumn Series"
+        assert [g["title"] for g in _groups(current)] == ["Autumn Series", "Winter Series", "Spring Series"]
+        html = client.get("/public/current").get_data(as_text=True)
+        folds = re.findall(r"<details class=\"subsection\"[^>]*>", html)
+        assert len(folds) == 3 and not any(" open" in tag for tag in folds)
+
+    def test_a_series_somebody_opened_survives_the_pages_own_reload(self, client):
+        html = client.get("/public/current").get_data(as_text=True)
+        kept = html.index("sessionStorage.setItem('roHomeOpen'")
+        assert kept < html.index("window.location.replace(next.toString())")
+        assert "sessionStorage.removeItem('roHomeOpen')" in html, "a fresh visit starts rolled up"
 
     def test_races_without_a_series_get_their_own_group(self, client):
         _race("One-off race", series_id=None)

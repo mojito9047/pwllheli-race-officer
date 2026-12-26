@@ -824,12 +824,20 @@
       if (groupView) holdGroupView(true);
       else if (following && selected !== null) revealSelected();
     }
+    // Moves of the chart are spaced out. Playing, the next frame looks again; paused,
+    // a jump along the timeline is one frame, so it has to be looked at again.
+    let lookAgainTimer = 0;
+    function lookAgain(waitMs) {
+      clearTimeout(lookAgainTimer);
+      if (!playing) lookAgainTimer = setTimeout(() => { if (data && !playing) drawFrame(); }, waitMs + 20);
+    }
+
     function keepInView(p, force) {
       if (scene3d) { if (force && p) scene3d.goTo([p], {span: 420, tilt: 17}); return; }
       const map = window.RaceCourseMap.mapOf(mapRoot);
       if (!map || !p) return;
       const nowMs = window.performance.now();
-      if (!force && nowMs < followHoldUntil) return;
+      if (!force && nowMs < followHoldUntil) { lookAgain(followHoldUntil - nowMs); return; }
       const size = map.getSize();
       if (!size.x || !size.y) return;          // the Chart tab is not open: nothing to move
       const at = map.latLngToContainerPoint([p.lat, p.lon]);
@@ -988,7 +996,7 @@
       const L = window.L;
       if (!map || !L) return;
       const nowMs = window.performance.now();
-      if (!force && nowMs < groupHoldUntil) return;
+      if (!force && nowMs < groupHoldUntil) { lookAgain(groupHoldUntil - nowMs); return; }
       groupHoldUntil = nowMs + VIEW_CHECK_MS;
       const size = map.getSize();
       if (!size.x || !size.y) return;          // the Chart tab is not open: nothing to move

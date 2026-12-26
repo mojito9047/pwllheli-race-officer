@@ -1,4 +1,4 @@
-# Pwllheli Race Officer v1.024
+# Pwllheli Race Officer v1.025
 
 A human-supervised race-management app for Pwllheli Sailing Club racing. It helps the race officer prepare races, recommend or build courses, manage entries, run configurable RRS 26-style start sequences, log horn events, record finish times, calculate IRC/YTC race results, score race series, publish competitor information pages and keep video evidence of starts and finishes.
 
@@ -28,6 +28,13 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 
 ## Recent releases
 
+### v1.025 update
+- **The public pages have a bolder look**, on phones, computers and the clubhouse screen, under one dark
+  header with the burgee and the club's name. The home page opens with every series rolled up.
+- **The race chart in 3D**, over the real coast, with a choice of six weather models laid over the race. It
+  opens on all the boats and stays with them; a finished race opens at its warning signal.
+- **The leaderboard opens on IRC corrected**, and the polar estimate times the course the race really sailed.
+
 ### v1.024 update
 - **Each club tracker's IMEI comes from its gateway**, shown read-only; its SIM is found without typing.
 - **SIM costs and balance has a tab per provider**: Monogoto's SIMs, fees, network and satellite data
@@ -56,14 +63,6 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
   starred boat finishing. A new `data/push.db`; tick it under Off-site backup if you make those.
 - **A passage race across the Irish Sea can be followed end to end**: saved fixes are kept, the chart runs
   to 48 hours. The Windows guide covers setting up the hut PC to come back after a power cut. MIT licence.
-
-### v1.020 update
-- **Restore an off-site backup straight from the bucket**, with a progress bar: one restore form, choose an
-  off-site backup or a ZIP from this computer.
-- **Software versions on the dashboard**: the app, the relay and the render machine beside the latest
-  release on GitHub. The relay needs a script and a Caddyfile block added by hand (see the relay guide).
-- **The activity log lives in `data/logs`**, keeps sixty days and is backed up; upgrading from v1.019, copy
-  the old `runtime\logs` across once. One Windows install guide; 3D films without a Mapbox token.
 
 ## Main features
 

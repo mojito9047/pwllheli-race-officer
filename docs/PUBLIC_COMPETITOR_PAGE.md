@@ -87,7 +87,7 @@ Every public view is rendered once and then keeps itself up to date, so anything
 
 Below the header the page is **three tabs**:
 
-- **Races** — every race in the current calendar year, grouped into its series. Each series is a rolled-up section showing its name and race count; the **current series is open** and the **current race is highlighted**. Races that are not in a series are collected into a final group. Each row gives the first start, status, entry count and a link to the race page.
+- **Races** — every race in the current calendar year, grouped into its series. Each series is a rolled-up section showing its name and race count; they all start rolled up, the **current series first**, and the **current race is highlighted** inside it. One that has been opened stays open when the page refreshes itself. Races that are not in a series are collected into a final group. Each row gives the first start, status, entry count and a link to the race page.
 - **Wind** — current start-hut TWD, TWS and gust, plus a **tall wind-history plot** (the tab gives it the height that the old stacked layout could not). The plot uses seven labelled vertical scale positions for TWD and TWS, and shows TWS as horizontal bars starting from 0 kt. History length is selectable from 5 to 60 minutes.
 - **Live camera** — the hut camera view. It **starts when the tab is opened** (there is no longer a *Show live camera* checkbox) and stops when the viewer leaves the tab or backgrounds the page, so an idle viewer costs the hut no camera traffic. The card deliberately avoids showing detailed recorder/source messages to competitors.
 
