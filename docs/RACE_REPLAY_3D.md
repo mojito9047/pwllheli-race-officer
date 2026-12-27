@@ -96,7 +96,8 @@ put a large download through the hut's 4G connection.
 
 ## What is in the film
 
-- **The boats**, each in its own colour, heeling and trimmed to the wind of that moment and
+- **The boats**, each in its own colour and at its own hull length (10.5 m where the boat's
+  record has none), drawn four times life size, heeling and trimmed to the wind of that moment and
   setting a spinnaker when the angle calls for one. The wind is the race's own log, sampled
   through the race rather than averaged — on a day that went from 122° to 196°, an average
   would have shown a fleet trimmed to a wind that was only briefly true.

@@ -4867,6 +4867,7 @@ def _race_track_history_computed(race_id: int, since_ts: Optional[float] = None,
     from_ts = float(since_ts) if incremental else start_ts
     ratings = entry_rating_factors(race, get_entries(race_id))
     entries = get_entries(race_id)
+    boat_rows = {} if incremental else get_boats_by_id([e["boat_id"] for e in entries])
     tracked = sum(1 for e in entries if effective_tracker_for_entry(e))
     # The budget is shared out over the boats that actually have a track, so a
     # fleet of two is not held to a nine-boat share.
@@ -4895,6 +4896,8 @@ def _race_track_history_computed(race_id: int, since_ts: Optional[float] = None,
             "recorded_fixes": recorded,
             **ratings.get(int(e["id"]), {}),
         })
+        if not incremental:                      # the hull, in metres, for the 3D view
+            boats[-1]["length"] = row_get(boat_rows.get(e["boat_id"]), "hull_length_m", None)
     # The order on the water at every step, so the viewer never has to ask again.
     step = replay_board_step(end_ts - start_ts)
     if incremental:

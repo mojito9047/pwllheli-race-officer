@@ -140,7 +140,8 @@ same account and keys with a second, private bucket. Both are covered in
 - **Settings → Rating lookup sources**: the IRC listing is the RORC's national one;
   the YTC listing is a Google Sheet. Check the club's boats are in them, or point
   them at the club's own.
-- **Boats**: import from those listings, or add boats by hand.
+- **Boats**: import from those listings, or add boats by hand. The 3D views draw each boat
+  at its *Hull length*, which the listings fill in; 10.5 m where there is none.
 - **Settings → Polars**: the speed files course recommendation and leg analysis use.
   The bundled set covers common designs; add the club's own.
 

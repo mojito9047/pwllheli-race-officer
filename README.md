@@ -1,4 +1,4 @@
-# Pwllheli Race Officer v1.027
+# Pwllheli Race Officer v1.028
 
 A human-supervised race-management app for Pwllheli Sailing Club racing. It helps the race officer prepare races, recommend or build courses, manage entries, run configurable RRS 26-style start sequences, log horn events, record finish times, calculate IRC/YTC race results, score race series, publish competitor information pages and keep video evidence of starts and finishes.
 
@@ -27,6 +27,10 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 
 
 ## Recent releases
+
+### v1.028 update
+- **Boats drawn at their own length** in the 3D race view and the 3D replay films, from the hull lengths in
+  the IRC and YTC lists. A boat with no length is drawn at 10.5 m.
 
 ### v1.027 update
 - **Earlier years' races stay on the public home page**, with a tab for each year that has races. A series

@@ -1,5 +1,18 @@
 # Change log
 
+## v1.028
+
+**Boats are drawn at their own length in the 3D race view and the 3D replay films**, mast and
+sails in proportion, so a 7 m boat beside a 12 m one looks it. Every boat used to be the same.
+
+- **The length comes from the IRC and YTC lists** the ratings already come from. Opening the
+  Boats page fills it in for every boat that has none and whose name and sail number are both
+  in a list. The IRC length is used first, and a length already there is not changed.
+- **Hull length (m)** is a new box on the boat form, for a boat in neither list. Looking a boat
+  up and importing a rating fill it in too.
+- A boat with no length is drawn at 10.5 m in both. The 3D race view used 12 m for every boat.
+- Films already made stay as they are, and the render machine needs this version too.
+
 ## v1.027
 
 **Earlier years' races stay on the public home page.** It listed only the current calendar

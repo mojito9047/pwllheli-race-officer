@@ -268,6 +268,12 @@ def boat_rating_for_rule(boat, rating_rule: str, rating_source: str = "AUTO") ->
     return float(rating), label
 
 
+def hull_length(value: Any) -> Optional[float]:
+    """A hull length in metres, or None for anything that is not a yacht's."""
+    metres = parse_float(value)
+    return round(metres, 2) if metres is not None and 3 <= metres <= 40 else None
+
+
 def upsert_boat_from_irc_row(row: Dict[str, str]) -> int:
     """Create or update a boat record from an IRC listing row."""
     name = (row.get("Boat Name") or row.get("Boat") or row.get("Name") or "").strip()
@@ -279,6 +285,7 @@ def upsert_boat_from_irc_row(row: Dict[str, str]) -> int:
     cert_no = (row.get("Cert No") or "").strip()
     issue_date = (row.get("Issue Date") or "").strip()
     cert_year = (row.get("Cert Year") or "").strip()
+    length = hull_length(row.get("LH"))
     now = datetime.now().isoformat(timespec="seconds")
     with get_db() as db:
         existing = None
@@ -292,20 +299,20 @@ def upsert_boat_from_irc_row(row: Dict[str, str]) -> int:
                 UPDATE boats
                 SET boat_name = COALESCE(NULLIF(?, ''), boat_name), sail_no = COALESCE(NULLIF(?, ''), sail_no),
                     irc_rating = ?, irc_non_spinnaker_tcc = ?, irc_cert_no = ?, irc_issue_date = ?, irc_cert_year = ?,
-                    status = 'ACTIVE', source = 'RORC IRC listing', source_updated_at = ?, updated_at = ?
+                    hull_length_m = COALESCE(?, hull_length_m), status = 'ACTIVE', source = 'RORC IRC listing', source_updated_at = ?, updated_at = ?
                 WHERE id = ?
                 """,
-                (name, sail, tcc, ns_tcc, cert_no, issue_date, cert_year, now, now, existing["id"]),
+                (name, sail, tcc, ns_tcc, cert_no, issue_date, cert_year, length, now, now, existing["id"]),
             )
             boat_id = int(existing["id"])
         else:
             cur = db.execute(
                 """
                 INSERT INTO boats (boat_name, sail_no, irc_rating, irc_non_spinnaker_tcc, irc_cert_no, irc_issue_date,
-                                   irc_cert_year, status, source, source_updated_at, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 'RORC IRC listing', ?, ?, ?)
+                                   irc_cert_year, hull_length_m, status, source, source_updated_at, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 'RORC IRC listing', ?, ?, ?)
                 """,
-                (name or sail, sail, tcc, ns_tcc, cert_no, issue_date, cert_year, now, now, now),
+                (name or sail, sail, tcc, ns_tcc, cert_no, issue_date, cert_year, length, now, now, now),
             )
             boat_id = int(cur.lastrowid)
         db.commit()
@@ -342,6 +349,7 @@ YTC_RATING_ALIASES = ["YTC", "YTC Rating", "YTC TCF", "TCF", "Rating", "Handicap
 YTC_OWNER_ALIASES = ["Owner", "Owner / Skipper", "Skipper", "Helm"]
 YTC_DESIGN_ALIASES = ["Design", "Boat Type", "Type", "Class", "Model"]
 YTC_CLUB_ALIASES = ["Club", "Club Name", "Sailing Club", "Yacht Club"]
+YTC_LENGTH_ALIASES = ["Length - m", "Length", "LOA", "LH"]
 YTC_DATE_ALIASES = ["Date", "Issue Date", "Updated", "Last Updated", "Certificate Date"]
 
 
@@ -355,6 +363,7 @@ def normalise_ytc_row(row: Dict[str, str]) -> Dict[str, str]:
         "design": first_present(row, YTC_DESIGN_ALIASES),
         "club": first_present(row, YTC_CLUB_ALIASES),
         "issue_date": first_present(row, YTC_DATE_ALIASES),
+        "length": first_present(row, YTC_LENGTH_ALIASES),
         "raw": json.dumps(row, ensure_ascii=False),
     }
 
@@ -411,6 +420,61 @@ def warm_rating_listings(irc_url: str = "", ytc_url: str = "") -> None:
         threading.Thread(target=warm, name="rating-listing-warm", daemon=True).start()
 
 
+def fill_hull_lengths(irc_url: str = "", ytc_url: str = "") -> int:
+    """Give each boat with no hull length the one in the rating listings; returns how many.
+
+    Only where both the name and the sail number agree: sail numbers are not unique
+    across the two lists. The IRC length is a measured one, so it is preferred. A
+    length already on the boat is never changed, and neither is anything else.
+    """
+    init_db()
+    with get_db() as db:
+        boats = db.execute("SELECT id, boat_name, sail_no FROM boats WHERE hull_length_m IS NULL "
+                           "AND COALESCE(sail_no, '') <> ''").fetchall()
+    if not boats:
+        return 0
+
+    def key(name: Any, sail: Any) -> Tuple[str, str]:
+        return re.sub(r"[^A-Z0-9]", "", str(name or "").upper()), clean_sail_no(str(sail or ""))
+
+    lengths: Dict[Tuple[str, str], float] = {}
+    for read in (lambda: [(r.get("Boat Name"), r.get("Sail No"), r.get("LH")) for r in read_irc_listing(irc_url)],
+                 lambda: [(r["boat_name"], r["sail_no"], r["length"])
+                          for r in map(normalise_ytc_row, read_ytc_listing(ytc_url))]):
+        try:
+            rows = read()
+        except Exception:                        # one list out of reach leaves the other
+            continue
+        for name, sail, length in rows:
+            metres = hull_length(length)
+            if metres:
+                lengths.setdefault(key(name, sail), metres)
+    found = [(lengths[k], b["id"]) for b in boats if (k := key(b["boat_name"], b["sail_no"])) in lengths]
+    if found:
+        with get_db() as db:
+            db.executemany("UPDATE boats SET hull_length_m = ? WHERE id = ? AND hull_length_m IS NULL", found)
+            db.commit()
+    return len(found)
+
+
+_lengths_tried = 0.0
+
+
+def fill_hull_lengths_soon(irc_url: str = "", ytc_url: str = "") -> None:
+    """The same in the background, at most once an hour."""
+    global _lengths_tried
+    if time.time() - _lengths_tried < LISTING_CACHE_SECONDS:
+        return
+    _lengths_tried = time.time()
+
+    def fill() -> None:
+        try:
+            fill_hull_lengths(irc_url, ytc_url)
+        except Exception:
+            pass
+    threading.Thread(target=fill, name="hull-lengths", daemon=True).start()
+
+
 def filter_ytc_rows(rows: List[Dict[str, str]], q: str, limit: int = 75) -> List[Dict[str, str]]:
     """Filter YTC listing rows by boat name or sail number."""
     q_norm = q.strip().lower()
@@ -443,6 +507,7 @@ def upsert_boat_from_ytc_row(row: Dict[str, str]) -> int:
     design = (row.get("design") or "").strip()
     club = (row.get("club") or "").strip()
     issue_date = (row.get("issue_date") or "").strip()
+    length = hull_length(row.get("length"))
     now = datetime.now().isoformat(timespec="seconds")
     with get_db() as db:
         existing = None
@@ -459,7 +524,7 @@ def upsert_boat_from_ytc_row(row: Dict[str, str]) -> int:
                     owner = COALESCE(NULLIF(?, ''), owner),
                     design = COALESCE(NULLIF(?, ''), design),
                     club = COALESCE(NULLIF(?, ''), club),
-                    ytc_rating = ?,
+                    ytc_rating = ?, hull_length_m = COALESCE(hull_length_m, ?),
                     status = 'ACTIVE',
                     source = CASE
                         WHEN source IS NULL OR source = '' THEN 'YTC sheet'
@@ -470,16 +535,16 @@ def upsert_boat_from_ytc_row(row: Dict[str, str]) -> int:
                     updated_at = ?
                 WHERE id = ?
                 """,
-                (name, sail, owner, design, club, rating, issue_date, now, now, existing["id"]),
+                (name, sail, owner, design, club, rating, length, issue_date, now, now, existing["id"]),
             )
             boat_id = int(existing["id"])
         else:
             cur = db.execute(
                 """
-                INSERT INTO boats (boat_name, sail_no, owner, design, club, ytc_rating, status, source, source_updated_at, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', 'YTC sheet', ?, ?, ?)
+                INSERT INTO boats (boat_name, sail_no, owner, design, club, ytc_rating, hull_length_m, status, source, source_updated_at, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 'YTC sheet', ?, ?, ?)
                 """,
-                (name or sail, sail, owner, design, club, rating, issue_date or now, now, now),
+                (name or sail, sail, owner, design, club, rating, length, issue_date or now, now, now),
             )
             boat_id = int(cur.lastrowid)
         db.commit()
@@ -502,6 +567,7 @@ def irc_row_to_prefill(row: Dict[str, str]) -> Dict[str, Any]:
         "irc_issue_date": row.get("Issue Date", ""),
         "irc_cert_year": row.get("Cert Year", ""),
         "ytc_rating": "",
+        "hull_length_m": hull_length(row.get("LH")) or "",
     }
 
 
@@ -522,6 +588,7 @@ def ytc_row_to_prefill(row: Dict[str, str]) -> Dict[str, Any]:
         "irc_cert_year": "",
         "ytc_rating": row.get("rating", ""),
         "ytc_issue_date": row.get("issue_date", ""),
+        "hull_length_m": hull_length(row.get("length")) or "",
     }
 
 
@@ -619,8 +686,8 @@ def insert_boat_from_listings(name: str, sail_no: str = "", irc: Optional[Dict[s
             """
             INSERT INTO boats (boat_name, sail_no, owner, design, club, irc_rating,
                                irc_non_spinnaker_tcc, irc_cert_no, irc_issue_date, irc_cert_year,
-                               ytc_rating, status, source, source_updated_at, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?)
+                               ytc_rating, hull_length_m, status, source, source_updated_at, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?)
             """,
             (name or sail, sail, irc.get("owner") or ytc.get("owner") or "",
              irc.get("design") or ytc.get("design") or "",
@@ -628,6 +695,7 @@ def insert_boat_from_listings(name: str, sail_no: str = "", irc: Optional[Dict[s
              parse_float(irc.get("irc_rating")), parse_float(irc.get("irc_non_spinnaker_tcc")),
              irc.get("irc_cert_no") or "", irc.get("irc_issue_date") or "",
              irc.get("irc_cert_year") or "", parse_float(ytc.get("ytc_rating")),
+             hull_length(irc.get("hull_length_m")) or hull_length(ytc.get("hull_length_m")),
              "RORC IRC listing" if irc else ("YTC sheet" if ytc else "added from the water"),
              now, now, now),
         )

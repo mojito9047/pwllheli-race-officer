@@ -33,6 +33,8 @@ rating_listings_are_warm = _app.rating_listings_are_warm
 read_irc_listing = _app.read_irc_listing
 read_ytc_listing = _app.read_ytc_listing
 warm_rating_listings = _app.warm_rating_listings
+fill_hull_lengths_soon = _app.fill_hull_lengths_soon
+hull_length = _app.hull_length
 redirect = _app.redirect
 render_template = _app.render_template
 request = _app.request
@@ -50,6 +52,9 @@ def boats_page():
     q = request.args.get("q", "").strip()
     include_inactive = request.args.get("include_inactive") == "1"
     boats = search_boats(q, include_inactive=include_inactive, limit=300)
+    if not app.testing and any(b["hull_length_m"] is None for b in boats):
+        urls = listing_config()
+        fill_hull_lengths_soon(urls["irc_listing_url"], urls["ytc_listing_url"])
     return render_template("boats.html", boats=boats, q=q, include_inactive=include_inactive,
                            # Records that predate the check on adding. Flagged so
                            # they can be found, not merged automatically: which
@@ -114,6 +119,7 @@ def save_boat_from_form(boat_id: Optional[int]):
         "irc_issue_date": request.form.get("irc_issue_date", "").strip(),
         "irc_cert_year": request.form.get("irc_cert_year", "").strip(),
         "ytc_rating": parse_float(request.form.get("ytc_rating")),
+        "hull_length_m": hull_length(request.form.get("hull_length_m")),
         "status": request.form.get("status", "ACTIVE").strip() or "ACTIVE",
         "notes": request.form.get("notes", "").strip(),
     }
@@ -158,12 +164,12 @@ def save_boat_from_form(boat_id: Optional[int]):
             db.execute(
                 """
                 INSERT INTO boats (boat_name, sail_no, owner, design, club, irc_rating, irc_non_spinnaker_tcc,
-                                   irc_cert_no, irc_issue_date, irc_cert_year, ytc_rating, status, notes, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                   irc_cert_no, irc_issue_date, irc_cert_year, ytc_rating, hull_length_m, status, notes, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (fields["boat_name"], fields["sail_no"], fields["owner"], fields["design"], fields["club"],
                  fields["irc_rating"], fields["irc_non_spinnaker_tcc"], fields["irc_cert_no"], fields["irc_issue_date"], fields["irc_cert_year"],
-                 fields["ytc_rating"], fields["status"], fields["notes"], now, now),
+                 fields["ytc_rating"], fields["hull_length_m"], fields["status"], fields["notes"], now, now),
             )
             flash("Boat added.", "success")
             audit("boat created", f"'{fields['boat_name']}' {fields['sail_no'] or ''}".strip())
@@ -172,12 +178,12 @@ def save_boat_from_form(boat_id: Optional[int]):
                 """
                 UPDATE boats
                 SET boat_name=?, sail_no=?, owner=?, design=?, club=?, irc_rating=?, irc_non_spinnaker_tcc=?,
-                    irc_cert_no=?, irc_issue_date=?, irc_cert_year=?, ytc_rating=?, status=?, notes=?, updated_at=?
+                    irc_cert_no=?, irc_issue_date=?, irc_cert_year=?, ytc_rating=?, hull_length_m=?, status=?, notes=?, updated_at=?
                 WHERE id=?
                 """,
                 (fields["boat_name"], fields["sail_no"], fields["owner"], fields["design"], fields["club"],
                  fields["irc_rating"], fields["irc_non_spinnaker_tcc"], fields["irc_cert_no"], fields["irc_issue_date"], fields["irc_cert_year"],
-                 fields["ytc_rating"], fields["status"], fields["notes"], now, boat_id),
+                 fields["ytc_rating"], fields["hull_length_m"], fields["status"], fields["notes"], now, boat_id),
             )
             if existing is None:            # a re-link has already said what happened
                 flash("Boat updated.", "success")
@@ -222,6 +228,7 @@ def boats_import_irc():
             "Cert Year": request.form.get("cert_year", ""),
             "TCC": request.form.get("tcc", ""),
             "Non Spi TCC": request.form.get("non_spi_tcc", ""),
+            "LH": request.form.get("lh", ""),
         }
         try:
             imported_id = upsert_boat_from_irc_row(row)
@@ -257,6 +264,7 @@ def boats_import_ytc():
             "design": request.form.get("design", ""),
             "club": request.form.get("club", ""),
             "issue_date": request.form.get("issue_date", ""),
+            "length": request.form.get("length", ""),
         }
         try:
             imported_id = upsert_boat_from_ytc_row(row)

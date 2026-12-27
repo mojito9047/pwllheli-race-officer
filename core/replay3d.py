@@ -39,7 +39,7 @@ from core.settings import club_config
 from core.courses import (apply_course_shortening, course_for_race,
                           custom_course_from_race, expand_course_points)
 from core.db import get_db, row_get
-from core.races import get_entries, get_race, race_first_start_dt
+from core.races import get_boats_by_id, get_entries, get_race, race_first_start_dt
 from core.track import (
     _project,
     default_finish_line_key,
@@ -711,6 +711,7 @@ def build_scene(race_id: int, *, step_s: float = DEFAULT_STEP_S, lead_s: float =
     t_first_start, t_win0, t_win1 = _race_window(race, entries, lead_s, tail_s)
 
     boats_out = []
+    boat_rows = get_boats_by_id([e["boat_id"] for e in entries])
     for e in entries:
         fixes = positions_for_entry_since(e, t_win0, t_win1)
         samples = resample_track(fixes, t_win0, t_win1, step_s, lat0, lon0)
@@ -724,6 +725,8 @@ def build_scene(race_id: int, *, step_s: float = DEFAULT_STEP_S, lead_s: float =
             "sail_no": row_get(e, "sail_no", "") or "",
             "class_name": row_get(e, "class_name", "") or "",
             "status": row_get(e, "status", "") or "",
+            # The hull, in metres; None is a boat of the usual size (scripts/replay3d).
+            "length_m": row_get(boat_rows.get(e["boat_id"]), "hull_length_m", None),
             "finish_t": round(finish_dt.timestamp() - t_win0, 1) if finish_dt else None,
             "fix_count": len(fixes),
             "samples": samples,

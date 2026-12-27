@@ -12,7 +12,7 @@
  *                height so low hills read as hills, with satellite imagery on them
  *   the sea      flat, at sea level: there is no tide or wave height in it
  *   the light    the sun where it stood at that date, time and place
- *   the boats    one hull and rig for every boat, drawn larger than life so they
+ *   the boats    one hull and rig, to each boat's own length, drawn larger than life so they
  *                can be seen, sails set for the hut's wind and the boat's course.
  *                Heel and trim are illustration; position and heading are data.
  *
@@ -28,6 +28,7 @@ const IMAGE_URL = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default
 const LOW_M = 14;               // below this, the heights alone do not say what is land
 const UPRIGHT = 1.8;            // how much taller than life the land is drawn
 const BOAT_M = 12;              // the length the boat model is built at
+const USUAL_M = 10.5;           // the length of a boat whose own is not known
 const BOAT_PX = 46;             // ...and how long it is drawn at the middle of the view, in screen pixels
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -838,7 +839,8 @@ export function create(host, course, options) {
         const it = boatFor(b), at = xz(b);
         shown.add(b.entry_id);
         const far = Math.hypot(at[0] - eye.x, eye.y, at[1] - eye.z);
-        const size = enlarged(far) * (b.selected ? 1.3 : 1);
+        // One boat drawn to each hull's own length, the rig in proportion to it.
+        const size = enlarged(far) * (b.length || USUAL_M) / BOAT_M * (b.selected ? 1.3 : 1);
         const cog = b.cog === null || b.cog === undefined ? (it.cog || 0) : b.cog;
         it.cog = it.cog === null ? cog : it.cog + turn(it.cog, cog) * Math.min(1, dt * 4);
         const twa = turn(it.cog, twd), wide = Math.abs(twa);

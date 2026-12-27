@@ -69,7 +69,7 @@ FPS = 24
 DEFAULT_SPEED = 30.0
 # Model enlargement for legibility. Positions stay true.
 BOAT_SCALE = 4.0
-LOA_M = 10.5            # hull length before BOAT_SCALE
+LOA_M = 10.5            # hull length before BOAT_SCALE, of a boat whose own is not known
 BEAM_M = 3.4
 DRAFT_M = 1.9
 MAST_M = 15.0
@@ -1098,8 +1098,8 @@ def build_yacht(scene: bpy.types.Scene, coll: bpy.types.Collection, name: str,
                 color: Tuple[float, float, float], sail_mat: bpy.types.Material,
                 label_mat: bpy.types.Material, eye: bpy.types.Object,
                 model_template: Optional[List[bpy.types.Object]] = None, label_lift: float = 0.0,
-                with_label: bool = True) -> Dict[str, bpy.types.Object]:
-    """A yacht. Returns (root, rig): keyframe the root; rotate the rig for trim.
+                with_label: bool = True, size: float = 1.0) -> Dict[str, bpy.types.Object]:
+    """A yacht, ``size`` times LOA_M long and its rig with it. Returns (root, rig): keyframe the root; rotate the rig for trim.
 
     Bow points +Y, starboard is +X, the mast foot is 30% of the length aft of the bow.
     With ``model_template`` (objects prepared by ``prepare_boat_model``) the hull is a
@@ -1111,6 +1111,7 @@ def build_yacht(scene: bpy.types.Scene, coll: bpy.types.Collection, name: str,
     spar_mat = _material(f"Spar {name}", (0.75, 0.76, 0.78), metallic=0.8, roughness=0.3)
 
     root = _link(scene, coll, _empty(f"Boat {name}"))
+    root.scale = (size, size, size)
     if model_template:
         copies: Dict[bpy.types.Object, bpy.types.Object] = {}
         for src in model_template:
@@ -1193,6 +1194,7 @@ def build_yacht(scene: bpy.types.Scene, coll: bpy.types.Collection, name: str,
     # wake's own long axis, so a wake parented to the hull would roll its edges
     # ten metres clear of the water every time the boat leaned.
     wake_pivot = _link(scene, coll, _empty(f"Wake pivot {name}"))
+    wake_pivot.scale = (size, size, size)
     wcon = wake_pivot.constraints.new("COPY_LOCATION")
     wcon.target = root
     wrot = wake_pivot.constraints.new("COPY_ROTATION")
@@ -1212,7 +1214,7 @@ def build_yacht(scene: bpy.types.Scene, coll: bpy.types.Collection, name: str,
         label.constraints.move(len(label.constraints) - 1, 0)  # position first, then face the eye
         # Each boat's name is lifted a little further than the last, so a fleet
         # bunched at the start does not stack its labels on top of one another.
-        label.location = (0.0, 0.0, (MAST_M + 3.0) * s + label_lift)
+        label.location = (0.0, 0.0, (MAST_M * size + 3.0) * s + label_lift)
         _link(scene, coll, label)
     return {"root": root, "rig": rig, "jib": jib, "kite": kite, "kite_pivot": kite_pivot,
             "pole": pole, "wake": wake, "wake_speed": wake_speed, "label": label}
@@ -2700,7 +2702,7 @@ def build(json_path: str, *, overlays_3d: bool = False,
         colour = to_linear(tuple(b["colour"])) if b.get("colour") else PALETTE[i % len(PALETTE)]
         parts = build_yacht(scene, c_boats, b["name"] or f"Boat {i + 1}", colour,
                             sail_mat, label_mat, eye, template, label_lift=i * 7.0 * BOAT_SCALE,
-                            with_label=overlays_3d)
+                            with_label=overlays_3d, size=(b.get("length_m") or LOA_M) / LOA_M)
         build_trail(scene, c_boats, b, colour, frame_of, float(data["time"]["step_s"]))
         root = parts["root"]
         if template:

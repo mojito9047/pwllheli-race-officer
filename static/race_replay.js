@@ -264,7 +264,7 @@
         boats.push({
           entry_id: b.entry_id,
           lat: p.lat, lon: p.lon, cog: p.cog, sog: p.sog,
-          sail_no: b.sail_no, boat_name: b.boat_name,
+          sail_no: b.sail_no, boat_name: b.boat_name, length: b.length,
           colour: colourOf[b.entry_id],     // same colour as this boat's trail
           stale: p.age > 120,
           selected: b.entry_id === selected,

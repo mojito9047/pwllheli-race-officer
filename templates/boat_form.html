@@ -92,6 +92,9 @@
       <label>Design / type
         <input name="design" value="{{ boat.design if boat else '' }}">
       </label>
+      <label>Hull length (m)
+        <input type="number" step="0.01" min="3" max="40" name="hull_length_m" placeholder="for the 3D view" value="{{ '' if not boat or boat.hull_length_m is none else '%.2f'|format(boat.hull_length_m) }}">
+      </label>
     </div>
     <div class="three-col">
       <label>IRC TCC
@@ -141,7 +144,7 @@
 (function () {
   const form = document.getElementById('boatForm');
   if (!form) return;
-  const fields = ['boat_name', 'sail_no', 'owner', 'design', 'club', 'irc_rating', 'irc_cert_no', 'irc_issue_date', 'irc_cert_year', 'ytc_rating'];
+  const fields = ['boat_name', 'sail_no', 'owner', 'design', 'club', 'irc_rating', 'irc_cert_no', 'irc_issue_date', 'irc_cert_year', 'ytc_rating', 'hull_length_m'];
   function setField(name, value) {
     if (value === undefined || value === null || value === '') return;
     const el = form.elements[name];

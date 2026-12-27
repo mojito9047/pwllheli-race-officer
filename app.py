@@ -164,6 +164,8 @@ from core.boats import (
     read_ytc_listing,
     require_http_url,
     warm_rating_listings,
+    fill_hull_lengths_soon,
+    hull_length,
     safe_rating_listing_url,
     upsert_boat_from_irc_row,
     upsert_boat_from_ytc_row,
@@ -863,6 +865,7 @@ def _init_db_uncached() -> None:
                 irc_issue_date TEXT,
                 irc_cert_year TEXT,
                 ytc_rating REAL,
+                hull_length_m REAL,
                 status TEXT NOT NULL DEFAULT 'ACTIVE',
                 source TEXT,
                 source_updated_at TEXT,
@@ -874,6 +877,8 @@ def _init_db_uncached() -> None:
         )
         db.execute("CREATE INDEX IF NOT EXISTS idx_boats_name ON boats(boat_name)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_boats_sail ON boats(sail_no)")
+        # What the 3D race view and the 3D films draw the boat at; blank is the usual size.
+        ensure_column(db, "boats", "hull_length_m", "REAL")
         ensure_column(db, "entries", "boat_id", "INTEGER")
         ensure_column(db, "entries", "rating_source", "TEXT")
         ensure_column(db, "entries", "manual_irc_rating", "REAL")

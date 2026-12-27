@@ -574,11 +574,15 @@ story.append(bullets([
     "<b>Search IRC + YTC</b> — type a boat name or sail number and the app queries both configured rating "
     "sources at once (Chapter 18), showing matching rows from each list side by side. Selecting a row copies "
     "its fields into the form below.",
-    "<b>Manual entry</b> — type the details directly: boat name, sail number, owner, design, "
+    "<b>Manual entry</b> — type the details directly: boat name, sail number, owner, design, hull length, "
     "IRC TCC, YTC rating, IRC certificate number/issue date/year, club and notes.",
 ]))
 story.append(figure("boat_form.png", "Add / lookup boat: search both rating sources, or fill in the form "
                                      "manually.", max_h=15.5 * cm))
+story.append(Paragraph(
+    "<b>Hull length</b> is what the 3D race view and the 3D replay films draw the boat at. Opening the Boats page "
+    "fills it in from the rating lists for boats that have none. A boat with no length is drawn at 10.5 m.",
+    styles["Body"]))
 story.append(Paragraph(
     "Two further pages support <b>bulk</b> import: importing a page of matches from the configured IRC CSV "
     "listing, and importing from the configured YTC Google Sheet/CSV listing — useful for loading a whole "
