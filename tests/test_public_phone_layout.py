@@ -25,6 +25,7 @@ from tests.test_public_responsive import _race
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STATIC = ROOT / "static"
 TEMPLATES = ROOT / "templates"
+NO = ro.appstate.COURSES[0]["course_no"]       # the fixed course _race() is on
 
 
 def _read(path):
@@ -233,8 +234,18 @@ class TestTheRacePagesTimesAreBesideItsName:
         return " ".join(re.sub(r"<[^>]+>", "", row.split('class="race-facts">')[1].split("</p>")[0]).split())
 
     def test_the_first_start_and_no_empty_seconds(self, client):
-        assert self._facts(client, "2026-11-28T11:40:00") == "First start: 28 Nov 2026 11:45"
-        assert self._facts(client, "2026-11-28T11:40:30") == "First start: 28 Nov 2026 11:45:30"
+        assert self._facts(client, "2026-11-28T11:40:00") == f"First start: 28 Nov 2026 11:45 · Course: {NO}"
+        assert self._facts(client, "2026-11-28T11:40:30") == f"First start: 28 Nov 2026 11:45:30 · Course: {NO}"
+
+    def test_only_a_fixed_course_is_given_a_number(self, client):
+        rid = _race()
+        page = lambda: client.get(f"/public/race/{rid}").get_data(as_text=True)
+        assert "<strong>Course:</strong>" in page()
+        for change in ("course_set=0", "course_set=1, custom_course_json='{\"marks\": [{\"mark\": \"1\", \"rounding\": \"port\"}], \"laps\": 1}'"):
+            with ro.get_db() as db:
+                db.execute(f"UPDATE races SET {change} WHERE id=?", (rid,))
+                db.commit()
+            assert "<strong>Course:</strong>" not in page()
 
     def test_a_pursuit_ends_on_the_same_day_or_says_which(self, client):
         rid = _race()
@@ -242,10 +253,10 @@ class TestTheRacePagesTimesAreBesideItsName:
             db.execute("UPDATE races SET race_type='pursuit', pursuit_duration_min=90, start_time='2026-07-18T10:30:00' WHERE id=?", (rid,))
             db.commit()
             page = lambda: " ".join(client.get(f"/public/race/{rid}").get_data(as_text=True).split())
-            assert "<strong>Finish signal:</strong> 12:05</p>" in page()
+            assert "<strong>Finish signal:</strong> 12:05 · <strong>Course:</strong>" in page()
             db.execute("UPDATE races SET start_time='2026-07-18T23:30:00' WHERE id=?", (rid,))
             db.commit()
-            assert "<strong>Finish signal:</strong> 19 Jul 2026 01:05</p>" in page()
+            assert "<strong>Finish signal:</strong> 19 Jul 2026 01:05 · <strong>Course:</strong>" in page()
 
     def test_the_series_is_small_beside_the_name_and_never_a_line_more(self, client):
         rid = _race()
@@ -259,7 +270,7 @@ class TestTheRacePagesTimesAreBesideItsName:
         assert "white-space: nowrap" in _phone_css()[0].split(".race-series {")[1].split("}")[0]
 
     def test_with_no_time_set(self, client):
-        assert self._facts(client, "") == "First start: Not set"
+        assert self._facts(client, "") == f"First start: Not set · Course: {NO}"
 
 
 class TestTheDocumentationNamesNoOtherTracker:

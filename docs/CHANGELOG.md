@@ -19,8 +19,8 @@ dial is a small direction arrow with the direction and speed in figures beside i
 
 **So does the top of a race's page**, under half its height on a computer, so the chart starts higher.
 
-- **The first start is beside the race's name**, with the series in small text. The warning time,
-  the course number and *Made up course* are gone: the course is on the board below.
+- **The first start is beside the race's name**, with the series in small text, and the number of
+  a fixed course. The warning time and *Made up course* are gone: the marks are on the board below.
 - **The race is named once.** The bar above the chart is gone, and the boats and fixes are in the
   chart's corner. Full screen keeps the bar, because it covers the page's heading.
 - The course board, the counts and the link to the current race share a line where they fit.

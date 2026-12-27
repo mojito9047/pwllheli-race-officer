@@ -74,7 +74,7 @@
     {% endif %}
     {# The first start alone: the warning is the usual five minutes before it. A pursuit
        ends at a time as well, on the same day unless it says otherwise. #}
-    <p class="race-facts"><strong>First start:</strong> {{ dt_brief_display(first_start_time) or 'Not set' }}{% if is_pursuit %} · <strong>Finish signal:</strong> {% if pursuit_finish_time and (pursuit_finish_time|string)[:10] == (first_start_time|string)[:10] %}{{ dt_brief_display(pursuit_finish_time).split(' ')[-1] }}{% else %}{{ dt_brief_display(pursuit_finish_time) or 'Not set' }}{% endif %}{% endif %}</p>
+    <p class="race-facts"><strong>First start:</strong> {{ dt_brief_display(first_start_time) or 'Not set' }}{% if is_pursuit %} · <strong>Finish signal:</strong> {% if pursuit_finish_time and (pursuit_finish_time|string)[:10] == (first_start_time|string)[:10] %}{{ dt_brief_display(pursuit_finish_time).split(' ')[-1] }}{% else %}{{ dt_brief_display(pursuit_finish_time) or 'Not set' }}{% endif %}{% endif %}{% if course_set and not is_custom_course %} · <strong>Course:</strong> {{ race.course_no }}{% endif %}</p>
     </div>
     {% if course_shortened %}
     <p style="margin:0.4rem 0;padding:0.4rem 0.7rem;background:#fff3cd;border:1px solid #ffe69c;border-radius:6px;color:#664d03;"><strong>Shortened course</strong> — round mark {{ shorten_mark }}, then proceed directly to the finish.</p>
