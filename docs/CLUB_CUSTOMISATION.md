@@ -33,6 +33,9 @@ One entry per mark, keyed by the code the club uses on its course boards (`O`, `
 }
 ```
 
+- **`buoy` and `top_mark` are what the 3D race view draws.** It knows a barrel, can, cone,
+  "West cardinal" (or north, east, south) and "red and white striped"; a colour; and a ball
+  ("Yellow Spherical") or an `X` on top. Anything else is a can in the colour named.
 - **The name is what the race office hears.** A course announced on the VHF says each
   lettered mark by its name ("Pluckington to port"); a numbered mark is "mark four".
   A mark whose name is only its code again is announced as "mark G11".

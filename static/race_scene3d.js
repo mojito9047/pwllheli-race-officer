@@ -29,7 +29,7 @@ const LOW_M = 14;               // below this, the heights alone do not say what
 const UPRIGHT = 1.8;            // how much taller than life the land is drawn
 const BOAT_M = 12;              // the length the boat model is built at
 const BOAT_PX = 46;             // ...and the smallest it is drawn, in screen pixels
-const MARK_PX = 30;
+const MARK_M = 4.3, MARK_PX = 40;   // the same for a mark, to the top of its ball
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mix = (a, b, r) => a + (b - a) * r;
@@ -139,6 +139,90 @@ function sailGeometry(luff, leech, belly) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setIndex(idx); geo.computeVertexNormals();
+  return geo;
+}
+
+// --- The marks --------------------------------------------------------------
+// Drawn as the club describes them on Marks & lines ("Large Barrel", "Yellow Spherical").
+
+const PAINT = {yellow: 0xffd21a, orange: 0xff7a1a, red: 0xe0202e, green: 0x12a150, black: 0x1b1d22, white: 0xf4f6f8};
+const HULL = 0x4a2430;               // the dark band at a float's waterline
+const POINTS = {n: ['up', 'up'], s: ['down', 'down'], e: ['up', 'down'], w: ['down', 'up']};    // a cardinal's cones, top first
+const BANDS = {n: ['black', 'yellow'], s: ['yellow', 'black'], e: ['black', 'yellow', 'black'], w: ['yellow', 'black', 'yellow']};
+
+// What to draw for a mark's two descriptions; null where there is no buoy, only the corner of an island.
+export function markLook(buoy, topMark) {
+  const body = String(buoy || '').toLowerCase(), top = String(topMark || '').toLowerCase(), all = body + ' ' + top;
+  if (/component of/.test(top)) return null;
+  const paint = text => (text.match(/yellow|orange|red|green|black|white/) || [])[0];
+  const cardinal = all.match(/\b(north|east|south|west)\w*\s+cardinal/);
+  if (cardinal) return {body: 'cardinal', quarter: cardinal[1][0]};
+  if (/safe.?water|fairway/.test(all) || (/strip/.test(all) && /red/.test(all) && /white/.test(all))) return {body: 'striped'};
+  const colour = paint(body) || 'yellow';
+  const look = {body: /\bcone|conical/.test(body) ? 'cone' : !body.trim() || /barrel/.test(body) ? 'barrel' : 'can', colour};
+  if (/spher|ball/.test(top) || !all.trim()) look.top = 'ball';       // nothing said: the usual racing mark
+  else if (/\bx\b|cross/.test(top)) look.top = 'x';
+  if (look.top) look.topColour = paint(top) || colour;
+  return look;
+}
+
+// One geometry, coloured by its vertices, standing on the water at y = 0.
+export function markGeometry(look) {
+  const pos = [], normal = [], colour = [], c = new THREE.Color();
+  const add = (geo, hex) => {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    pos.push(...g.attributes.position.array); normal.push(...g.attributes.normal.array);
+    c.set(hex);
+    for (let i = 0; i < g.attributes.position.count; i++) colour.push(c.r, c.g, c.b);
+    g.dispose(); geo.dispose();
+  };
+  const drum = (r0, r1, y0, y1, hex, from, sweep) =>
+    add(new THREE.CylinderGeometry(r1, r0, y1 - y0, from === undefined ? 24 : 6, 1, false, from || 0, sweep || Math.PI * 2).translate(0, (y0 + y1) / 2, 0), hex);
+  const turned = (line, hex) => add(new THREE.LatheGeometry(line.map(q => new THREE.Vector2(q[0], q[1])), 24), hex);
+  const float = hex => {
+    drum(1.13, 1.15, -0.4, 0.42, HULL);
+    turned([[1.16, 0.42], [1.18, 0.5], [1.18, 0.74], [1.08, 0.84], [0, 0.86]], hex);
+    drum(0.17, 0.12, 0.84, 1.1, PAINT.black);
+  };
+  const ball = (y, hex) => {                                          // rounder above than below, on a short post
+    turned([[0.07, 0], [0.16, 0.1], [0.36, 0.42], [0.43, 0.66], [0.4, 0.82], [0.26, 0.97], [0, 1.02]].map(q => [q[0], y + q[1]]), hex);
+    drum(0.05, 0.05, y + 1, y + 1.32, PAINT.black);
+  };
+  const cross = (y, hex) => [1, -1].forEach(s =>
+    add(new THREE.BoxGeometry(0.2, 1.3, 0.2).rotateZ(s * Math.PI / 4).translate(0, y + 0.5, 0), hex));
+  let head;                                                           // where a top mark stands
+  if (look.body === 'cardinal') {
+    const bands = BANDS[look.quarter], tall = 2.5 / bands.length;
+    float(PAINT[bands[bands.length - 1]]);
+    bands.forEach((name, i) => drum(0.42, 0.42, 3.4 - (i + 1) * tall, 3.4 - i * tall, PAINT[name]));
+    POINTS[look.quarter].forEach((way, i) => {
+      const y = 4.35 - i * 0.62;
+      drum(way === 'up' ? 0.38 : 0, way === 'up' ? 0 : 0.38, y, y + 0.55, PAINT.black);
+    });
+    drum(0.05, 0.05, 3.4, 4.6, PAINT.black);
+  } else if (look.body === 'striped') {
+    for (let i = 0; i < 8; i++) drum(1.0, 0.8, -0.4, 3.0, PAINT[i % 2 ? 'white' : 'red'], i * Math.PI / 4, Math.PI / 4);
+    drum(0.05, 0.05, 3.0, 3.3, PAINT.black);
+    add(new THREE.SphereGeometry(0.48, 20, 14).translate(0, 3.75, 0), PAINT.red);
+  } else if (look.body === 'barrel') {
+    float(PAINT[look.colour]);
+    turned([[0, 1.02], [0.6, 1.02], [0.66, 1.1], [0.66, 1.5], [0.7, 1.62], [0.7, 2.7], [0.66, 2.82], [0.66, 3.16], [0.6, 3.24], [0, 3.24]], PAINT[look.colour]);
+    head = 3.24;
+  } else if (look.body === 'cone') {
+    drum(1.05, 1.05, -0.4, 0.5, PAINT[look.colour]); drum(1.05, 0.08, 0.5, 3.0, PAINT[look.colour]);
+    head = 2.95;
+  } else {
+    drum(0.95, 0.95, -0.4, 2.6, PAINT[look.colour]);
+    head = 2.6;
+  }
+  if (head && look.top) {
+    drum(0.06, 0.06, head, head + 0.2, PAINT.black);
+    (look.top === 'x' ? cross : ball)(head + 0.1, PAINT[look.topColour]);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
   return geo;
 }
 
@@ -549,15 +633,18 @@ export function create(host, course, options) {
   const esc = t => String(t || '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const PORT = new THREE.Color('#ff3b4f'), STARBOARD = new THREE.Color('#1fd673'), PLAIN = new THREE.Color('#ffffff');
   const legColour = r => (/^p/.test(r || '') ? PORT : (/^s/.test(r || '') && r !== 'start' ? STARBOARD : PLAIN));
-  const buoy = new THREE.CylinderGeometry(1.5, 1.9, 4.2, 18).translate(0, 1.9, 0);
-  const band = new THREE.CylinderGeometry(1.75, 1.8, 1.0, 18).translate(0, 2.2, 0);
+  const painted = new THREE.MeshLambertMaterial({vertexColors: true, side: THREE.DoubleSide});
+  painted.onBeforeCompile = sh => {                 // a little of its own colour, so the shaded side is not black
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * 0.3;');
+  };
   const buoys = [], seen = new Set();
   course.route.forEach(p => {
     if (p.virtual || p.waypoint || seen.has(p.mark)) return;
     seen.add(p.mark);
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(buoy, new THREE.MeshLambertMaterial({color: 0xffc400, emissive: 0x4a3300})),
-          new THREE.Mesh(band, new THREE.MeshLambertMaterial({color: legColour(p.rounding), emissive: legColour(p.rounding), emissiveIntensity: 0.35})));
+    const look = markLook(p.meta && p.meta.buoy, p.meta && p.meta.top_mark);
+    if (look) g.add(new THREE.Mesh(markGeometry(look), painted));
     const at = xz(p);
     g.position.set(at[0], 0, at[1]);
     scene.add(g);
@@ -796,8 +883,8 @@ export function create(host, course, options) {
       });
     }
     buoys.forEach(m => {
-      const far = m.g.position.distanceTo(eye), size = Math.max(1, far * perPx * MARK_PX / 4.2);
-      m.g.scale.setScalar(size); m.t.at.set(m.g.position.x, size * 4.4, m.g.position.z);
+      const far = m.g.position.distanceTo(eye), size = Math.max(1, far * perPx * MARK_PX / MARK_M);
+      m.g.scale.setScalar(size); m.t.at.set(m.g.position.x, size * (MARK_M + 0.6), m.g.position.z);
     });
     lines.forEach(l => l.ribbon.draw(l.pts, l.colour, l.look, eye, perPx));
     drawWeather(dt);

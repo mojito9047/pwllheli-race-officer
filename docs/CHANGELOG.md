@@ -10,6 +10,12 @@ year, so on 1 January every race would have disappeared from it.
 - **A series sailed over New Year is shown whole** under both years.
 - With only one year of racing there are no tabs, just the heading as before.
 
+**The marks in the 3D race view look like the real ones.** Each is drawn from its *Buoy* and
+*Top mark* on Marks & lines: the club's yellow barrel on its float with the ball on top, a can,
+a cone, a red and white fairway buoy, or a cardinal with its bands and cones. A mark with no
+description is drawn as the barrel with the ball. The corners of an island have a label and no
+buoy. The rounding side is the red or green of the label, no longer a band round the buoy.
+
 ## v1.026
 
 **The guides and their pictures, checked against the app.** Nothing in how the app runs races has changed.
