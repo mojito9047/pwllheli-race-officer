@@ -15,6 +15,7 @@ year, so on 1 January every race would have disappeared from it.
 a cone, a red and white fairway buoy, or a cardinal with its bands and cones. A mark with no
 description is drawn as the barrel with the ball. The corners of an island have a label and no
 buoy. The rounding side is the red or green of the label, no longer a band round the buoy.
+Marks are in proportion to the boats, and both get smaller with distance.
 
 ## v1.026
 

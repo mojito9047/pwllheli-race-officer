@@ -28,8 +28,8 @@ const IMAGE_URL = 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default
 const LOW_M = 14;               // below this, the heights alone do not say what is land
 const UPRIGHT = 1.8;            // how much taller than life the land is drawn
 const BOAT_M = 12;              // the length the boat model is built at
-const BOAT_PX = 46;             // ...and the smallest it is drawn, in screen pixels
-const MARK_M = 4.3, MARK_PX = 40;   // the same for a mark, to the top of its ball
+const BOAT_PX = 46;             // ...and how long it is drawn at the middle of the view, in screen pixels
+const MARK_M = 4.3;             // a mark, to the top of its ball
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mix = (a, b, r) => a + (b - a) * r;
@@ -841,6 +841,11 @@ export function create(host, course, options) {
     if (!width || !height) return;
     moveCamera(dt);
     const eye = camera.position, perPx = 2 * Math.tan(camera.fov * RAD / 2) / height;
+    // Boats and marks are enlarged by the same amount, set by how far off the middle of
+    // the view is: a mark keeps its size beside a boat, and both shrink with distance.
+    // The limits keep the farthest findable and the nearest from filling the screen.
+    const middle = eye.distanceTo(controls.target);
+    const enlarged = far => Math.max(1.2, clamp(middle, far * 0.55, far * 2) * perPx * BOAT_PX / BOAT_M);
     if (latest) {
       light(latest.clock, latest.cloud);
       const twd = latest.twd === null ? 225 : latest.twd, tws = latest.tws === null ? 8 : latest.tws;
@@ -852,7 +857,7 @@ export function create(host, course, options) {
         const it = boatFor(b), at = xz(b);
         shown.add(b.entry_id);
         const far = Math.hypot(at[0] - eye.x, eye.y, at[1] - eye.z);
-        const size = Math.max(1.2, far * perPx * (b.selected ? BOAT_PX * 1.3 : BOAT_PX) / BOAT_M);
+        const size = enlarged(far) * (b.selected ? 1.3 : 1);
         const cog = b.cog === null || b.cog === undefined ? (it.cog || 0) : b.cog;
         it.cog = it.cog === null ? cog : it.cog + turn(it.cog, cog) * Math.min(1, dt * 4);
         const twa = turn(it.cog, twd), wide = Math.abs(twa);
@@ -883,7 +888,7 @@ export function create(host, course, options) {
       });
     }
     buoys.forEach(m => {
-      const far = m.g.position.distanceTo(eye), size = Math.max(1, far * perPx * MARK_PX / MARK_M);
+      const far = m.g.position.distanceTo(eye), size = enlarged(far);
       m.g.scale.setScalar(size); m.t.at.set(m.g.position.x, size * (MARK_M + 0.6), m.g.position.z);
     });
     lines.forEach(l => l.ribbon.draw(l.pts, l.colour, l.look, eye, perPx));

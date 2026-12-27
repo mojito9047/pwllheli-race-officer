@@ -88,6 +88,12 @@ class TestThreeD:
         buoys = SCENE[SCENE.index("course.route.forEach(p =>"):SCENE.index("const cut = ")]
         assert "material" not in buoys.lower(), "the rounding side is the label's colour, not the buoy's"
 
+    def test_marks_keep_their_size_beside_the_boats_and_shrink_with_distance(self):
+        """Peter, 27 December: every mark was drawn as tall as the next, near or far."""
+        assert "const size = enlarged(far) * (b.selected ? 1.3 : 1);" in SCENE
+        assert "size = enlarged(far);\n      m.g.scale.setScalar(size)" in SCENE
+        assert "clamp(middle, far * 0.55, far * 2)" in SCENE and "MARK_PX" not in SCENE
+
     def test_the_imagery_and_the_heights_are_credited(self):
         for source in ("OpenStreetMap contributors", "Sentinel-2 cloudless", "EOX", "Copernicus", "Tilezen"):
             assert source in SCENE
