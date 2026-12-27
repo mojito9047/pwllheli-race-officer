@@ -13,7 +13,7 @@ year, so on 1 January every race would have disappeared from it.
 - With only one year of racing there are no tabs, just the heading as before.
 
 **The top of the public home page takes much less room**, so the list of races starts near the
-top of the screen. The series, the wind, the race status and **Go to current race** are on one
+top of the screen. The series, the wind, the race status and the button, now just **Current race**, are on one
 line on a computer, under a third of the height they took, and about half on a phone. The wind
 dial is a small direction arrow with the direction and speed in figures beside it.
 

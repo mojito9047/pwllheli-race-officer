@@ -26,9 +26,9 @@ That redirects to the default competitor landing page:
 /public/current
 ```
 
-The landing page shows the club's burgee and name, the current series, the list of races in that series, a direct **Go to current race** button, current hut wind, wind history and an optional live camera view.
+The landing page shows the club's burgee and name, the current series, the list of races in that series, a direct **Current race** button, current hut wind, wind history and an optional live camera view.
 
-The **Go to current race** button opens the race page that *follows the current race*:
+The **Current race** button opens the race page that *follows the current race*:
 
 ```text
 /public/race
@@ -70,7 +70,7 @@ The same page serves phones, tablets and PCs (see **Phones and tablets** below);
 
 ## Competitor landing page
 
-The default competitor page is designed as the page to share publicly. The top of the page — the race-information header — carries the current race name, its first start, a **Go to current race** button, and two instruments. It is one slim band, so the list of races starts near the top: on one line on a computer, and on a phone the title, then the wind beside the race's status, then the button. A small **cog** at the top of the page opens **Settings**: notifications where the club has switched them on, the favourite boats with a **Clear** button, and the offer to add the pages to the home screen. Those used to be lines of their own on every page; they are now in one place and out of the way everywhere else.
+The default competitor page is designed as the page to share publicly. The top of the page — the race-information header — carries the current race name, its first start, a **Current race** button, and two instruments. It is one slim band, so the list of races starts near the top: on one line on a computer, and on a phone the title, then the wind beside the race's status, then the button. A small **cog** at the top of the page opens **Settings**: notifications where the club has switched them on, the favourite boats with a **Clear** button, and the offer to add the pages to the home screen. Those used to be lines of their own on every page; they are now in one place and out of the way everywhere else.
 
 - The **wind dial**: the same analog TWD/TWS instrument the race officer sees on the dashboard (`templates/partials/wind_gauge.html` driven by `static/wind_gauge.js`, refreshing from `/api/weather/current` every 5 seconds). It is deliberately *not* wired to the weather-station status line, so raw station errors stay off the public page; it is small here, an arrow for the direction, so the direction and speed are written beside it in figures; with no wind available they simply read `—`. The Wind tab has the detail and the history.
 - The **countdown** to the current race's first start, in the same words as the race page (*Counting down* / *Race started* / *Race finished* / *Start not set*). It is calculated in the browser from the server-rendered start time. With no current race, no countdown is shown.

@@ -262,7 +262,7 @@ story.append(Paragraph(
     "This is the page you land on first. It always shows the club's current racing at a glance:", styles["Body"]))
 story.append(bullets([
     "<b>Race information</b> - the current series (if any), the current race's name and first start time, and "
-    "a <b>Go to current race</b> button. That button opens a page which <i>keeps following</i> the current "
+    "a <b>Current race</b> button. That button opens a page which <i>keeps following</i> the current "
     "race: sail your race, finish, and when the race officer starts the next one the page moves on to it by "
     "itself, with no need to come back here. It says so at the top, and offers a link to stay on one race if "
     "you would rather. Opening a race from the Races tab pins you to that race instead, which is what you "

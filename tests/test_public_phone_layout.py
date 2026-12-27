@@ -187,16 +187,16 @@ class TestTheWayInToTheCurrentRaceIsUnderTheInstruments:
         summary = self._summary(client)
         assert summary.index("public-wind-instrument") < summary.index("public-action-row")
         assert summary.index('id="publicHomeCountdown"') < summary.index("public-action-row")
-        assert summary.rstrip().endswith("Go to current race</a></p>")
+        assert summary.rstrip().endswith("Current race</a></p>")
 
     def test_and_not_inside_the_text_block_any_more(self, client):
         summary = self._summary(client)
         text_block = summary.split('class="race-summary-main"')[1].split('class="public-wind-instrument"')[0]
-        assert "Go to current race" not in text_block
+        assert "Current race</a>" not in text_block
 
     def test_with_no_race_there_is_no_button(self, client):
         html = client.get("/public/current").get_data(as_text=True)
-        assert "Go to current race" not in html and "public-action-row" not in html
+        assert "Current race</a>" not in html and "public-action-row" not in html
 
     def test_it_shares_the_row_on_a_computer_and_has_its_own_on_a_phone(self):
         block, phone = _phone_css()

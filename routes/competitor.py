@@ -164,7 +164,7 @@ def competitor_current_race_sheet():
     A competitor on the water opens this from the home page, sails the race and
     finishes. The race officer finishes the fleet and moves on to the next race
     -- and until v0.277 that competitor sat on the race they had just sailed,
-    because "Go to current race" handed them /public/race/<id> and pinned them to
+    because the home page's button handed them /public/race/<id> and pinned them to
     it. Getting to the next race meant knowing to go back to the home page and
     press the same button again, which is not something to work out one-handed on
     a wet phone.
