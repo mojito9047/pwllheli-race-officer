@@ -31,7 +31,7 @@ import pytest
 
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 JS_FILES = sorted((_ROOT / "static").glob("*.js"))
-IS_MODULE = re.compile(r"^import\s", re.M)
+IS_MODULE = re.compile(r"^(import|export)\s", re.M)
 
 
 @pytest.fixture(scope="module")
@@ -57,7 +57,7 @@ def compile_js():
             def compile_source(source: str) -> str | None:
                 """Returns the error message, or None if it compiled."""
                 if IS_MODULE.search(source):
-                    # `new Function` cannot hold an import. A module is parsed whole
+                    # `new Function` cannot hold an import or export. A module is parsed whole
                     # before its imports are looked up, and "three" cannot be found
                     # from this blank page, so it is parsed and never run.
                     return page.evaluate(
