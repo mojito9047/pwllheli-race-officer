@@ -16,7 +16,10 @@ with the ball on top, the red and white fairway buoy, a can, a cone, or a cardin
 bands and cones. The outer distance mark is drawn as the outfall buoy it is. A mark with no
 description is drawn as the barrel with the ball, and the corner of an island has no buoy.
 
-- Marks are in proportion to the boats, and in the 3D race view both get smaller with distance.
+- Marks are in proportion to the boats, the club's at their real heights of 1.5 m and 2 m. In the
+  3D race view both get smaller with distance; far off, a mark is drawn a little larger than
+  life so it can still be found, and in the films marks are twice their size beside the boats
+  so the course line does not hide them.
 - The rounding side is the red or green of the label, no longer a band round the buoy.
 - Films already made keep their old marks until they are rendered again, and the render
   machine needs this version too.

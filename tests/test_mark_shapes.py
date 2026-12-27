@@ -48,8 +48,15 @@ def test_every_shape_stands_in_the_water_and_is_the_size_of_a_buoy():
         for top in (None, *mark_shapes.MARKS["topParts"]):
             parts = mark_shapes.parts({"shape": shape, "body": "yellow", "top": top, "top_paint": "red"})
             points = [p for _, faces in parts for face in faces for p in face]
-            assert min(p[2] for p in points) < 0 and 2 < max(p[2] for p in points) < 5, shape
-            assert max(abs(v) for p in points for v in p[:2]) < 1.5, shape
+            assert min(p[2] for p in points) < 0 and 1 < max(p[2] for p in points) < 2.6, shape
+            assert max(abs(v) for p in points for v in p[:2]) < 0.8, shape
+
+
+@pytest.mark.parametrize("code, height", [("1", 1.5), ("10", 1.5), ("O", 2), ("F", 2), ("M", 2), ("C", 2)])
+def test_the_clubs_marks_are_their_real_height(code, height):
+    """Peter, 27 December: marks 1 to 10 are about 1.5 m high; 0, F, M and C 2 m."""
+    parts = mark_shapes.parts(mark_shapes.look(CLUB[code]))
+    assert max(p[2] for _, faces in parts for face in faces for p in face) == pytest.approx(height, abs=0.02)
 
 
 def test_the_view_and_the_films_use_the_same_shapes():

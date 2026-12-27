@@ -869,8 +869,11 @@ export function create(host, course, options) {
       });
     }
     buoys.forEach(m => {
-      const far = m.g.position.distanceTo(eye), size = enlarged(far);
-      m.g.scale.setScalar(size); m.t.at.set(m.g.position.x, size * (m.tall + 0.6), m.g.position.z);
+      const far = m.g.position.distanceTo(eye), seen = 9 * clamp(Math.sqrt(middle / far), 0.8, 1.5);
+      // True to the boats close to; from far off a 1.5 m mark would be a speck, so it is
+      // never less than about 9 pixels, a little more near by and a little less far away.
+      const size = Math.max(enlarged(far), seen * far * perPx / 1.5);
+      m.g.scale.setScalar(size); m.t.at.set(m.g.position.x, size * m.tall + 5 * far * perPx, m.g.position.z);
     });
     lines.forEach(l => l.ribbon.draw(l.pts, l.colour, l.look, eye, perPx));
     drawWeather(dt);

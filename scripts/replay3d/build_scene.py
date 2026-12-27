@@ -74,7 +74,8 @@ BEAM_M = 3.4
 DRAFT_M = 1.9
 MAST_M = 15.0
 MAX_HEEL_DEG = 22.0
-MARK_LABEL_M = 26.0     # a mark's code, above the tallest of them (marks are drawn at BOAT_SCALE too)
+MARK_SCALE = 2 * BOAT_SCALE  # a 1.5 m buoy in scale with the yachts is lost behind the course line
+MARK_LABEL_M = 22.0     # a mark's code, above the tallest of them
 # Labels scale with their distance from the live camera so they keep the same
 # size on screen: this many metres of text per metre of distance (0.02 is about
 # 1.1 degrees tall, a comfortable caption).
@@ -872,7 +873,7 @@ def _fade_near_camera(mat: bpy.types.Material, near: float, far: float) -> None:
 
 def _mark_object(name: str, spec: Dict[str, Any], in_course: bool,
                  paints: Dict[Any, bpy.types.Material]) -> bpy.types.Object:
-    """One buoy at BOAT_SCALE, so it is in proportion to the yachts. Off the course, duller."""
+    """One buoy at MARK_SCALE. Off the course, duller."""
     verts: List[Tuple[float, float, float]] = []
     faces: List[List[int]] = []
     slots: List[int] = []
@@ -892,7 +893,7 @@ def _mark_object(name: str, spec: Dict[str, Any], in_course: bool,
             if len(corners) < 3:
                 continue
             faces.append(list(range(len(verts), len(verts) + len(corners))))
-            verts.extend(tuple(v * BOAT_SCALE for v in p) for p in corners)
+            verts.extend(tuple(v * MARK_SCALE for v in p) for p in corners)
             slots.append(slot)
     mesh.from_pydata(verts, [], faces)
     mesh.polygons.foreach_set("material_index", slots)

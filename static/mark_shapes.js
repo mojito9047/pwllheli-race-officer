@@ -3,7 +3,8 @@
 //
 // "rules" and "tops" pick a shape from the mark's own words on Marks & lines: the first whose
 // pattern is found in that field (lower case; "all" is buoy and top mark together) wins.
-// A shape is parts in metres above the water: "turn" is a profile of [radius, height] spun
+// A shape is parts, measured up from the water and brought to the real size by "scale" (the
+// club's barrel stands 1.5 m to the very top; its outfall, fairway and cardinal buoys 2 m): "turn" is a profile of [radius, height] spun
 // round the mast, a slice of it with "from" and "sweep" in degrees; "bar" is a rod between
 // two [x, up, z] points, or a disc when it is short and fat. A top mark stands at "head".
 export default {
@@ -26,19 +27,19 @@ export default {
     ["top", "\\bx\\b|cross", "x"]
   ],
   "shapes": {
-    "barrel": {"scale": 0.81, "head": 3.24, "parts": [
+    "barrel": {"scale": 0.322, "head": 3.24, "parts": [
       {"turn": [[1.13, -0.4], [1.15, 0.42]], "paint": "hull"},
       {"turn": [[1.16, 0.42], [1.18, 0.5], [1.18, 0.74], [1.08, 0.84], [0, 0.86]], "paint": "body"},
       {"turn": [[0.17, 0.84], [0.12, 1.1]], "paint": "black"},
       {"turn": [[0, 1.02], [0.6, 1.02], [0.66, 1.1], [0.66, 1.5], [0.7, 1.62], [0.7, 2.7], [0.66, 2.82], [0.66, 3.16], [0.6, 3.24], [0, 3.24]], "paint": "body"}
     ]},
-    "can": {"scale": 0.85, "head": 2.6, "parts": [
+    "can": {"scale": 0.403, "head": 2.6, "parts": [
       {"turn": [[0.95, -0.4], [0.95, 2.55], [0.9, 2.6], [0, 2.6]], "paint": "body"}
     ]},
-    "cone": {"scale": 0.85, "head": 2.95, "parts": [
+    "cone": {"scale": 0.5, "head": 2.95, "parts": [
       {"turn": [[1.05, -0.4], [1.05, 0.5], [0.08, 3.0], [0, 3.0]], "paint": "body"}
     ]},
-    "outfall": {"parts": [
+    "outfall": {"scale": 0.476, "parts": [
       {"turn": [[1.0, -0.3], [1.0, 0.12]], "paint": "hull"},
       {"turn": [[1.02, 0.12], [1.02, 0.46], [0.94, 0.52], [0, 0.52]], "paint": "yellow"},
       {"turn": [[0.44, 0.5], [0.4, 2.72], [0.3, 2.8], [0, 2.8]], "paint": "yellow"},
@@ -53,7 +54,7 @@ export default {
       {"bar": [[0, 3.55, -0.3], [0, 4.15, 0.3]], "r": 0.075, "paint": "yellow"},
       {"bar": [[0, 3.55, 0.3], [0, 4.15, -0.3]], "r": 0.075, "paint": "yellow"}
     ]},
-    "fairway": {"scale": 1.1, "parts": [
+    "fairway": {"scale": 0.476, "parts": [
       {"turn": [[1.0, -0.3], [1.05, 0.3]], "paint": "rust"},
       {"turn": [[1.07, 0.3], [1.07, 0.72], [0.98, 0.86], [0.44, 1.0]], "from": 0, "sweep": 90, "paint": "red"},
       {"turn": [[1.07, 0.3], [1.07, 0.72], [0.98, 0.86], [0.44, 1.0]], "from": 90, "sweep": 90, "paint": "white"},
@@ -77,7 +78,7 @@ export default {
       {"turn": [[0.12, 3.5], [0.12, 4.1]], "paint": "grey"},
       {"turn": [[0.13, 4.1], [0.11, 4.2], [0, 4.2]], "paint": "white"}
     ]},
-    "north": {"scale": 0.9, "parts": [
+    "north": {"scale": 0.408, "parts": [
       {"turn": [[1.13, -0.4], [1.15, 0.42]], "paint": "hull"},
       {"turn": [[1.16, 0.42], [1.18, 0.5], [1.18, 0.74], [1.08, 0.84], [0, 0.86]], "paint": "yellow"},
       {"turn": [[0.42, 0.86], [0.42, 2.11]], "paint": "yellow"},
@@ -86,7 +87,7 @@ export default {
       {"turn": [[0, 3.73], [0.38, 3.73], [0, 4.28]], "paint": "black"},
       {"turn": [[0, 4.35], [0.38, 4.35], [0, 4.9]], "paint": "black"}
     ]},
-    "south": {"scale": 0.9, "parts": [
+    "south": {"scale": 0.408, "parts": [
       {"turn": [[1.13, -0.4], [1.15, 0.42]], "paint": "hull"},
       {"turn": [[1.16, 0.42], [1.18, 0.5], [1.18, 0.74], [1.08, 0.84], [0, 0.86]], "paint": "black"},
       {"turn": [[0.42, 0.86], [0.42, 2.11]], "paint": "black"},
@@ -95,7 +96,7 @@ export default {
       {"turn": [[0, 3.73], [0.38, 4.28], [0, 4.28]], "paint": "black"},
       {"turn": [[0, 4.35], [0.38, 4.9], [0, 4.9]], "paint": "black"}
     ]},
-    "east": {"scale": 0.9, "parts": [
+    "east": {"scale": 0.408, "parts": [
       {"turn": [[1.13, -0.4], [1.15, 0.42]], "paint": "hull"},
       {"turn": [[1.16, 0.42], [1.18, 0.5], [1.18, 0.74], [1.08, 0.84], [0, 0.86]], "paint": "black"},
       {"turn": [[0.42, 0.86], [0.42, 1.693]], "paint": "black"},
@@ -105,7 +106,7 @@ export default {
       {"turn": [[0, 3.73], [0.38, 4.28], [0, 4.28]], "paint": "black"},
       {"turn": [[0, 4.35], [0.38, 4.35], [0, 4.9]], "paint": "black"}
     ]},
-    "west": {"scale": 0.9, "parts": [
+    "west": {"scale": 0.408, "parts": [
       {"turn": [[1.13, -0.4], [1.15, 0.42]], "paint": "hull"},
       {"turn": [[1.16, 0.42], [1.18, 0.5], [1.18, 0.74], [1.08, 0.84], [0, 0.86]], "paint": "yellow"},
       {"turn": [[0.42, 0.86], [0.42, 1.693]], "paint": "yellow"},
