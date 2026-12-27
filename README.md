@@ -29,12 +29,10 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 ## Recent releases
 
 ### v1.028 update
-- **Boats drawn at their own length** in the 3D race view and the 3D replay films, from the hull lengths in
-  the IRC and YTC lists. A boat with no length is drawn at 10.5 m.
-
-### v1.027 update
 - **Earlier years' races stay on the public home page**, with a tab for each year that has races. A series
   sailed over New Year is shown whole under both years.
+- **Boats drawn at their own length** in the 3D race view and the 3D replay films, from the hull lengths in
+  the IRC and YTC lists. A boat with no length is drawn at 10.5 m.
 - **The marks in the 3D race view and the 3D replay films look like the real ones**, drawn from their
   descriptions on Marks & lines, at twice the scale of the boats so they can be seen.
 

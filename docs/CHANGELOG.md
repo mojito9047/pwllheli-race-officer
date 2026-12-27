@@ -2,6 +2,16 @@
 
 ## v1.028
 
+The first release since v1.026; v1.027 was not published.
+
+**Earlier years' races stay on the public home page.** It listed only the current calendar
+year, so on 1 January every race would have disappeared from it.
+
+- **A tab for each year that has races**, newest first, beside *Races in*. It opens on this
+  year. Until the new year has a race, it opens on the last year that had one.
+- **A series sailed over New Year is shown whole** under both years.
+- With only one year of racing there are no tabs, just the heading as before.
+
 **Boats are drawn at their own length in the 3D race view and the 3D replay films**, mast and
 sails in proportion, so a 7 m boat beside a 12 m one looks it. Every boat used to be the same.
 
@@ -11,17 +21,6 @@ sails in proportion, so a 7 m boat beside a 12 m one looks it. Every boat used t
 - **Hull length (m)** is a new box on the boat form, for a boat in neither list. Looking a boat
   up and importing a rating fill it in too.
 - A boat with no length is drawn at 10.5 m in both. The 3D race view used 12 m for every boat.
-- Films already made stay as they are, and the render machine needs this version too.
-
-## v1.027
-
-**Earlier years' races stay on the public home page.** It listed only the current calendar
-year, so on 1 January every race would have disappeared from it.
-
-- **A tab for each year that has races**, newest first, beside *Races in*. It opens on this
-  year. Until the new year has a race, it opens on the last year that had one.
-- **A series sailed over New Year is shown whole** under both years.
-- With only one year of racing there are no tabs, just the heading as before.
 
 **The marks in the 3D race view and the 3D replay films look like the real ones.** Each is
 drawn from its *Buoy* and *Top mark* on Marks & lines: the club's yellow barrel on its float
@@ -33,8 +32,13 @@ description is drawn as the barrel with the ball, and the corner of an island ha
   boats so they can be seen beside them. In the 3D race view boats and marks both get smaller
   with distance, and a mark far off is never drawn too small to find.
 - The rounding side is the red or green of the label, no longer a band round the buoy.
-- Films already made keep their old marks until they are rendered again, and the render
-  machine needs this version too.
+
+**When upgrading**
+
+- **Before 1 January 2027**, or the public home page lists no races until the new year's first.
+- **The render machine needs this version too.** Films already made keep the old boats and marks
+  until they are rendered again.
+- **Open the Boats page once**, with the hut online, to fill in the hull lengths.
 
 ## v1.026
 
