@@ -237,8 +237,8 @@ class TestTheRacePagesTimesAreBesideItsName:
         assert self._facts(client, "2026-11-28T11:40:30") == "First start: 28 Nov 2026 11:45:30"
 
     def test_a_pursuit_ends_on_the_same_day_or_says_which(self, client):
+        rid = _race()
         with ro.get_db() as db:
-            rid = _race()
             db.execute("UPDATE races SET race_type='pursuit', pursuit_duration_min=90, start_time='2026-07-18T10:30:00' WHERE id=?", (rid,))
             db.commit()
             page = lambda: " ".join(client.get(f"/public/race/{rid}").get_data(as_text=True).split())
@@ -248,9 +248,9 @@ class TestTheRacePagesTimesAreBesideItsName:
             assert "<strong>Finish signal:</strong> 19 Jul 2026 01:05</p>" in page()
 
     def test_the_series_is_small_beside_the_name_and_never_a_line_more(self, client):
+        rid = _race()
         with ro.get_db() as db:
             sid = db.execute("INSERT INTO race_series (name, created_at, updated_at) VALUES ('Winter Series', '2026-01-01', '2026-01-01')").lastrowid
-            rid = _race()
             db.execute("UPDATE races SET series_id=? WHERE id=?", (sid, rid))
             db.commit()
         html = client.get(f"/public/race/{rid}").get_data(as_text=True)

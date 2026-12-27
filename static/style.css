@@ -3679,13 +3679,13 @@ dialog.public-settings { width: min(26rem, calc(100vw - 2rem)); }
   .competitor-race-page .countdown .time { font-size: 1.6rem; line-height: 1.25; }
 }
 /* No room for the flags and the clock beside the race: side by side under it. */
-@media (min-width: 701px) and (max-width: 980px) {
+@media (min-width: 701px) and (max-width: 1020px) {
   .competitor-race-page .public-summary { flex-direction: row; align-items: stretch; gap: 10px 16px; }
   .competitor-race-page .public-summary > .race-summary-main { flex: 1 1 100%; }
   .competitor-race-page .public-summary > .race-header-flags,
   .competitor-race-page .public-summary > .countdown { flex: 1 1 0; width: auto; align-content: center; }
 }
-@media (min-width: 701px) and (max-width: 980px) {
+@media (min-width: 701px) and (max-width: 1020px) {
   .public-page:not(.competitor-race-page) .race-summary-main { flex-basis: 100%; }
   .public-page:not(.competitor-race-page) .public-wind-instrument { margin-right: auto; }
 }
