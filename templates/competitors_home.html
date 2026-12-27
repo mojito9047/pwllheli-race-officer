@@ -64,10 +64,13 @@
     {# No status target here on purpose: the gauge's status line would carry raw
        weather-station messages, which the public pages keep to themselves. With
        no wind the dial simply reads —° / — kt. The Wind tab has the detail. #}
-    {% with gauge_id='publicWindGauge', gauge_class='public-wind-gauge' %}
+    {% with gauge_id='publicWindGauge', gauge_class='public-wind-gauge',
+            gauge_twd_target='publicWindTwd', gauge_tws_target='publicWindTws' %}
       {% include 'partials/wind_gauge.html' %}
     {% endwith %}
-    <p class="small muted" id="publicWindGaugeStatus">Wind at the start hut</p>
+    {# The dial is too small here to read figures from, so they are beside it. #}
+    <p class="public-wind-now"><strong id="publicWindTwd">—</strong> <strong id="publicWindTws">—</strong>
+      <span class="small muted" id="publicWindGaugeStatus">Wind at the start hut</span></p>
   </div>
   {% if current_race and current_race_card %}
   <div class="countdown" id="publicHomeCountdown"
@@ -81,7 +84,7 @@
   </div>
   {% endif %}
   {% if current_race %}
-  {# Under the wind and the clock, not between them and the race they describe:
+  {# After the wind and the clock, not between them and the race they describe:
      what the race is, how it stands, then the way in. It opens the page that
      FOLLOWS the current race, not a link pinned to today's id: a competitor who
      sails a race and finishes is otherwise left on it when the race officer

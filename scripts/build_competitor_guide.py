@@ -267,8 +267,8 @@ story.append(bullets([
     "itself, with no need to come back here. It says so at the top, and offers a link to stay on one race if "
     "you would rather. Opening a race from the Races tab pins you to that race instead, which is what you "
     "want for a race already sailed.",
-    "<b>Wind dial and countdown</b> - at the top of the page, beside the race details: an analog dial showing "
-    "the wind direction and speed at the start hut (the same instrument the race officer uses), and a countdown "
+    "<b>Wind and race status</b> - at the top of the page, with the race details: a small dial whose arrow shows "
+    "the wind direction at the start hut, the direction and speed in figures beside it, and a countdown "
     "to the current race's first start. Both update themselves, so the page can be left open on a phone.",
     "<b>Races tab</b> - the races, grouped into their series, with a tab for <b>each year</b> that has any. It opens on this year; until the new year has a race, it opens on the last one. Each series is a folded-up section you "
     "can tap to open; the <b>current series is first</b>, with the <b>current race highlighted</b> inside it. Each "

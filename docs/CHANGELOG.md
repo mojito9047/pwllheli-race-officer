@@ -12,6 +12,11 @@ year, so on 1 January every race would have disappeared from it.
 - **A series sailed over New Year is shown whole** under both years.
 - With only one year of racing there are no tabs, just the heading as before.
 
+**The top of the public home page takes much less room**, so the list of races starts near the
+top of the screen. The series, the wind, the race status and **Go to current race** are on one
+line on a computer, under a third of the height they took, and about half on a phone. The wind
+dial is a small direction arrow with the direction and speed in figures beside it.
+
 **Boats are drawn at their own length in the 3D race view and the 3D replay films**, mast and
 sails in proportion, so a 7 m boat beside a 12 m one looks it. Every boat used to be the same.
 

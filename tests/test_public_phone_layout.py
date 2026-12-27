@@ -198,10 +198,28 @@ class TestTheWayInToTheCurrentRaceIsUnderTheInstruments:
         html = client.get("/public/current").get_data(as_text=True)
         assert "Go to current race" not in html and "public-action-row" not in html
 
-    def test_it_has_a_row_to_itself_at_every_width(self):
+    def test_it_shares_the_row_on_a_computer_and_has_its_own_on_a_phone(self):
         block, phone = _phone_css()
-        assert ".public-summary > .public-action-row { flex: 1 1 100%; margin: 0; }" in block
+        assert ".public-page .public-summary > .public-action-row { flex: 0 0 auto; width: auto; margin: 0; }" in block
         assert ".public-summary > .public-action-row," in phone, "and the full width of the phone's grid"
+
+
+class TestTheHomeSummaryIsOneSlimBand:
+    """Peter, 27 December: the wind and race status took a lot of room, on a phone too."""
+
+    def test_the_dial_is_small_and_its_figures_are_beside_it(self, client):
+        html = client.get("/public/current").get_data(as_text=True)
+        assert 'data-twd-target="publicWindTwd"' in html and 'data-tws-target="publicWindTws"' in html
+        assert 'id="publicWindTwd"' in html and 'id="publicWindTws"' in html
+        block, phone = _phone_css()
+        home = ".public-page:not(.competitor-race-page) .public-wind-instrument .wind-dial"
+        assert home + " { display: block; width: 84px; }" in block
+        assert home + " { width: 60px; }" in phone
+
+    def test_the_race_page_keeps_its_own_clock(self):
+        block, _ = _phone_css()
+        rules = [line for line in block.splitlines() if "min-width: 150px" in line]
+        assert rules and all(":not(.competitor-race-page)" in line for line in rules)
 
 
 class TestTheDocumentationNamesNoOtherTracker:
@@ -483,9 +501,11 @@ class TestAPhoneGetsTheRaceSooner:
 
     def test_only_the_phone_layout_is_touched(self):
         """Everything above is inside the one media query; a wide screen keeps
-        its tables, its flag board and its clock."""
+        its tables, its flag board and its clock. The home page's own band is
+        meant for every width."""
         block, phone = _phone_css()
-        before = block.split("@media (max-width: 700px) {", 1)[0]
+        before = block.split("@media (max-width: 700px) {", 1)[0].replace(
+            ".public-page:not(.competitor-race-page) .countdown", "")
         for phone_only in (".stack-table", ".countdown", ".no-flags-up", ".tab-nav"):
             assert phone_only not in before, phone_only
         assert phone.rstrip().endswith("}")

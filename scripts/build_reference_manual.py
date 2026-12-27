@@ -1325,7 +1325,7 @@ story += note_box(
 story.append(Paragraph(
     "One responsive page serves phones, tablets and PCs. On a phone the wide tables become one card per boat. "
     "The <b>competitor home page</b> carries the analog wind dial (the same instrument and script as the "
-    "dashboard, from <b>templates/partials/wind_gauge.html</b>) and a countdown to the current race in its "
+    "dashboard, from <b>templates/partials/wind_gauge.html</b>, drawn small with its figures beside it) and a countdown to the current race in its "
     "header, then three tabs — <b>Races</b> (the whole year grouped into rolled-up "
     "series, the current one first and its current race highlighted), <b>Wind</b> and <b>Live camera</b> (which starts "
     "on opening the tab, with no checkbox). A <b>race page</b> is four tabs — <b>Entries</b> (or <b>Start "

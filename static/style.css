@@ -3628,9 +3628,35 @@ dialog.public-settings { width: min(26rem, calc(100vw - 2rem)); }
 .result-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .current-race-link { margin: 6px 0; }
 
-/* The way in to the current race, across the foot of the home page's summary:
-   under the wind and the clock at every width. */
-.public-summary > .public-action-row { flex: 1 1 100%; margin: 0; }
+/* The home page's summary is one slim band: the race, the wind, how the race stands,
+   and the way in, in that order. Everything in it is above the list people came for. */
+.public-page .public-summary > .public-action-row { flex: 0 0 auto; width: auto; margin: 0; }
+.public-page:not(.competitor-race-page) .public-summary { flex-direction: row; align-items: center; padding-top: 12px; padding-bottom: 12px; gap: 10px 24px; }
+.public-page:not(.competitor-race-page) .race-summary-main { flex: 1 1 320px; }
+.public-page:not(.competitor-race-page) .race-summary-main h2 { margin: 0; }
+.public-page:not(.competitor-race-page) .race-summary-main p { margin: 4px 0 0; }
+.public-page:not(.competitor-race-page) .public-wind-instrument { display: flex; align-items: center; gap: 10px; width: auto; }
+.public-page:not(.competitor-race-page) .public-wind-instrument .wind-dial { display: block; width: 84px; }
+/* At this size the dial is a direction arrow, and the figures are beside it. */
+.public-page:not(.competitor-race-page) .wind-dial text,
+.public-page:not(.competitor-race-page) .wind-dial .speed-needle,
+.public-page:not(.competitor-race-page) .wind-dial .direction-minor-tick,
+.public-page:not(.competitor-race-page) .wind-dial .speed-minor-tick { display: none; }
+.public-page:not(.competitor-race-page) .wind-dial .direction-needle polygon { stroke-width: 7; stroke: #ff3b18; stroke-linejoin: round; }
+.public-page:not(.competitor-race-page) .wind-dial .direction-major-tick { stroke-width: 4; }
+.public-wind-now { line-height: 1.25; }
+.public-page .public-wind-instrument .public-wind-now { text-align: left; }
+.public-wind-now strong { font-size: 1.35rem; white-space: nowrap; }
+#publicWindTwd { margin-right: 0.3em; }
+.public-wind-now span { display: block; }
+.public-page:not(.competitor-race-page) .countdown { width: auto; min-width: 150px; padding: 8px 14px; gap: 0; }
+.public-page:not(.competitor-race-page) .countdown .label,
+.public-page:not(.competitor-race-page) .countdown[data-race-finished="1"] .state { display: none; }
+.public-page:not(.competitor-race-page) .countdown .time { font-size: 1.6rem; line-height: 1.25; }
+@media (min-width: 701px) and (max-width: 980px) {
+  .public-page:not(.competitor-race-page) .race-summary-main { flex-basis: 100%; }
+  .public-page:not(.competitor-race-page) .public-wind-instrument { margin-right: auto; }
+}
 
 /* "Competitor home" on a wide screen, "Home" on a phone. */
 .nav-short { display: none; }
@@ -3689,11 +3715,11 @@ dialog.public-settings { width: min(26rem, calc(100vw - 2rem)); }
   .competitor-race-page .countdown:not([data-race-finished="1"]) .label,
   .competitor-race-page .countdown[data-race-finished="1"] .state { display: none; }
 
-  /* The home page: its title across the top, then the wind and the clock side
-     by side instead of one above the other. */
+  /* The home page: its title across the top, the wind and the clock side by side,
+     then the button. */
   .public-page:not(.competitor-race-page) .public-summary {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: center; gap: 8px 14px;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center; gap: 8px 12px; padding: 10px 12px;
   }
   /* The title and the button take the full width. So does the dial when it
      has no clock beside it: last, or followed only by the button. */
@@ -3702,9 +3728,11 @@ dialog.public-settings { width: min(26rem, calc(100vw - 2rem)); }
   .public-page:not(.competitor-race-page) .public-summary > .public-wind-instrument:last-child,
   .public-page:not(.competitor-race-page) .public-summary > .public-wind-instrument:nth-last-child(2):not(:has(+ .countdown)) { grid-column: 1 / -1; }
   .public-page:not(.competitor-race-page) .public-summary > * { width: auto; }
-  .public-page .public-wind-instrument .wind-dial { width: min(100%, 160px); }
-  .public-page:not(.competitor-race-page) .countdown { min-width: 0; padding: 10px 8px; }
-  .public-page:not(.competitor-race-page) .countdown .time { font-size: 24px; }
+  .public-page:not(.competitor-race-page) .public-wind-instrument .wind-dial { width: 60px; }
+  .public-page:not(.competitor-race-page) .public-wind-now strong { font-size: 1.15rem; }
+  .public-page:not(.competitor-race-page) .countdown { min-width: 0; padding: 6px 12px; }
+  .public-page:not(.competitor-race-page) .countdown .time { font-size: 1.3rem; }
+  .public-page:not(.competitor-race-page) .public-action-row .button { display: block; padding: 7px 12px; text-align: center; }
 
   /* The wind figures as chips side by side, not three bars the width of the
      page one above the other. */

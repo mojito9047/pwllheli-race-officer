@@ -144,6 +144,7 @@
 .public-page .no-flags-up { color: var(--dim); }
 .public-page .countdown .time { color: #fff; font-weight: 600; }
 .public-page .countdown .state { color: var(--hot); }
+.public-page .public-wind-now strong { color: #fff; font-family: var(--mono); font-weight: 600; }
 .public-page .public-action-row .button { background: var(--hot); border-color: var(--hot); color: var(--night); font-size: 0.95rem; padding: 10px 22px; }
 .public-page .public-action-row .button:hover { background: #fff; border-color: #fff; }
 
@@ -257,6 +258,7 @@
   .public-page .race-header, .public-page .card { margin-bottom: 0; }
   .public-page .public-summary { padding: 14px 12px; }
   .public-page .race-summary-main h2 { font-size: 1.95rem; line-height: 1.05; }
+  .public-page:not(.competitor-race-page) .race-summary-main h2 { font-size: 1.6rem; }
   .public-page .public-tabs .tab-button { padding: 11px 4px; font-size: 0.82rem; }
   .public-page .tab-pane h3 { font-size: 1.25rem; }
   .public-page .result-card { margin: 0 -10px 4px; }
