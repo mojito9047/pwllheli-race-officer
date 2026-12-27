@@ -29,7 +29,6 @@ const LOW_M = 14;               // below this, the heights alone do not say what
 const UPRIGHT = 1.8;            // how much taller than life the land is drawn
 const BOAT_M = 12;              // the length the boat model is built at
 const BOAT_PX = 46;             // ...and how long it is drawn at the middle of the view, in screen pixels
-const MARK_M = 4.3;             // a mark, to the top of its ball
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const mix = (a, b, r) => a + (b - a) * r;
@@ -143,86 +142,68 @@ function sailGeometry(luff, leech, belly) {
 }
 
 // --- The marks --------------------------------------------------------------
-// Drawn as the club describes them on Marks & lines ("Large Barrel", "Yellow Spherical").
+// Drawn as the club describes them on Marks & lines; the shapes are in mark_shapes.js.
 
-const PAINT = {yellow: 0xffd21a, orange: 0xff7a1a, red: 0xe0202e, green: 0x12a150, black: 0x1b1d22, white: 0xf4f6f8};
-const HULL = 0x4a2430;               // the dark band at a float's waterline
-const POINTS = {n: ['up', 'up'], s: ['down', 'down'], e: ['up', 'down'], w: ['down', 'up']};    // a cardinal's cones, top first
-const BANDS = {n: ['black', 'yellow'], s: ['yellow', 'black'], e: ['black', 'yellow', 'black'], w: ['yellow', 'black', 'yellow']};
+const {default: MARKS} = await import('./mark_shapes.js' + new URL(import.meta.url).search);
 
-// What to draw for a mark's two descriptions; null where there is no buoy, only the corner of an island.
-export function markLook(buoy, topMark) {
-  const body = String(buoy || '').toLowerCase(), top = String(topMark || '').toLowerCase(), all = body + ' ' + top;
-  if (/component of/.test(top)) return null;
-  const paint = text => (text.match(/yellow|orange|red|green|black|white/) || [])[0];
-  const cardinal = all.match(/\b(north|east|south|west)\w*\s+cardinal/);
-  if (cardinal) return {body: 'cardinal', quarter: cardinal[1][0]};
-  if (/safe.?water|fairway/.test(all) || (/strip/.test(all) && /red/.test(all) && /white/.test(all))) return {body: 'striped'};
-  const colour = paint(body) || 'yellow';
-  const look = {body: /\bcone|conical/.test(body) ? 'cone' : !body.trim() || /barrel/.test(body) ? 'barrel' : 'can', colour};
-  if (/spher|ball/.test(top) || !all.trim()) look.top = 'ball';       // nothing said: the usual racing mark
-  else if (/\bx\b|cross/.test(top)) look.top = 'x';
-  if (look.top) look.topColour = paint(top) || colour;
-  return look;
+// {shape, body, top, topPaint} for a mark, or null where there is no buoy: the corner of an island.
+export function markLook(mark) {
+  const text = {name: String((mark && mark.name) || '').toLowerCase(), buoy: String((mark && mark.buoy) || '').toLowerCase(),
+                top: String((mark && mark.top_mark) || '').toLowerCase()};
+  text.all = `${text.buoy} ${text.top}`;
+  const pick = rules => (rules.find(([field, pattern]) => new RegExp(pattern).test(text[field])) || [])[2] || null;
+  const paint = words => (words.match(/yellow|orange|red|green|black|white/) || [])[0];
+  const shape = pick(MARKS.rules);
+  if (!shape) return null;
+  const body = paint(text.buoy) || 'yellow';
+  return {shape, body, top: pick(MARKS.tops), topPaint: paint(text.top) || body};
 }
 
 // One geometry, coloured by its vertices, standing on the water at y = 0.
 export function markGeometry(look) {
   const pos = [], normal = [], colour = [], c = new THREE.Color();
-  const add = (geo, hex) => {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    pos.push(...g.attributes.position.array); normal.push(...g.attributes.normal.array);
-    c.set(hex);
-    for (let i = 0; i < g.attributes.position.count; i++) colour.push(c.r, c.g, c.b);
-    g.dispose(); geo.dispose();
-  };
-  const drum = (r0, r1, y0, y1, hex, from, sweep) =>
-    add(new THREE.CylinderGeometry(r1, r0, y1 - y0, from === undefined ? 24 : 6, 1, false, from || 0, sweep || Math.PI * 2).translate(0, (y0 + y1) / 2, 0), hex);
-  const turned = (line, hex) => add(new THREE.LatheGeometry(line.map(q => new THREE.Vector2(q[0], q[1])), 24), hex);
-  const float = hex => {
-    drum(1.13, 1.15, -0.4, 0.42, HULL);
-    turned([[1.16, 0.42], [1.18, 0.5], [1.18, 0.74], [1.08, 0.84], [0, 0.86]], hex);
-    drum(0.17, 0.12, 0.84, 1.1, PAINT.black);
-  };
-  const ball = (y, hex) => {                                          // rounder above than below, on a short post
-    turned([[0.07, 0], [0.16, 0.1], [0.36, 0.42], [0.43, 0.66], [0.4, 0.82], [0.26, 0.97], [0, 1.02]].map(q => [q[0], y + q[1]]), hex);
-    drum(0.05, 0.05, y + 1, y + 1.32, PAINT.black);
-  };
-  const cross = (y, hex) => [1, -1].forEach(s =>
-    add(new THREE.BoxGeometry(0.2, 1.3, 0.2).rotateZ(s * Math.PI / 4).translate(0, y + 0.5, 0), hex));
-  let head;                                                           // where a top mark stands
-  if (look.body === 'cardinal') {
-    const bands = BANDS[look.quarter], tall = 2.5 / bands.length;
-    float(PAINT[bands[bands.length - 1]]);
-    bands.forEach((name, i) => drum(0.42, 0.42, 3.4 - (i + 1) * tall, 3.4 - i * tall, PAINT[name]));
-    POINTS[look.quarter].forEach((way, i) => {
-      const y = 4.35 - i * 0.62;
-      drum(way === 'up' ? 0.38 : 0, way === 'up' ? 0 : 0.38, y, y + 0.55, PAINT.black);
+  const shape = MARKS.shapes[look.shape], scale = shape.scale || 1, AROUND = 24;
+  const spin = (line, from, sweep, smooth, place) => {
+    const n = Math.max(2, Math.round(AROUND * sweep / 360));
+    const flat = line.slice(1).map((q, i) => {                        // which way each stretch of the profile faces
+      const dr = q[0] - line[i][0], dy = q[1] - line[i][1], l = Math.hypot(dr, dy) || 1;
+      return [dy / l, -dr / l];
     });
-    drum(0.05, 0.05, 3.4, 4.6, PAINT.black);
-  } else if (look.body === 'striped') {
-    for (let i = 0; i < 8; i++) drum(1.0, 0.8, -0.4, 3.0, PAINT[i % 2 ? 'white' : 'red'], i * Math.PI / 4, Math.PI / 4);
-    drum(0.05, 0.05, 3.0, 3.3, PAINT.black);
-    add(new THREE.SphereGeometry(0.48, 20, 14).translate(0, 3.75, 0), PAINT.red);
-  } else if (look.body === 'barrel') {
-    float(PAINT[look.colour]);
-    turned([[0, 1.02], [0.6, 1.02], [0.66, 1.1], [0.66, 1.5], [0.7, 1.62], [0.7, 2.7], [0.66, 2.82], [0.66, 3.16], [0.6, 3.24], [0, 3.24]], PAINT[look.colour]);
-    head = 3.24;
-  } else if (look.body === 'cone') {
-    drum(1.05, 1.05, -0.4, 0.5, PAINT[look.colour]); drum(1.05, 0.08, 0.5, 3.0, PAINT[look.colour]);
-    head = 2.95;
-  } else {
-    drum(0.95, 0.95, -0.4, 2.6, PAINT[look.colour]);
-    head = 2.6;
-  }
-  if (head && look.top) {
-    drum(0.06, 0.06, head, head + 0.2, PAINT.black);
-    (look.top === 'x' ? cross : ball)(head + 0.1, PAINT[look.topColour]);
-  }
+    const facing = (i, end) => {
+      const a = flat[i], b = smooth ? flat[clamp(i + (end ? 1 : -1), 0, flat.length - 1)] : a;
+      const l = Math.hypot(a[0] + b[0], a[1] + b[1]) || 1;
+      return [(a[0] + b[0]) / l, (a[1] + b[1]) / l];
+    };
+    flat.forEach((_, i) => {
+      for (let k = 0; k < n; k++) {
+        const corner = (end, step) => {
+          const a = (from + sweep * (k + step) / n) * RAD, q = line[i + end], f = facing(i, end);
+          const p = place(new THREE.Vector3(q[0] * Math.cos(a), q[1], q[0] * Math.sin(a)), true);
+          const d = place(new THREE.Vector3(f[0] * Math.cos(a), f[1], f[0] * Math.sin(a)), false);
+          pos.push(p.x * scale, p.y * scale, p.z * scale); normal.push(d.x, d.y, d.z); colour.push(c.r, c.g, c.b);
+        };
+        corner(0, 0); corner(1, 0); corner(1, 1); corner(0, 0); corner(1, 1); corner(0, 1);
+      }
+    });
+  };
+  const draw = (parts, lift) => parts.forEach(part => {
+    c.set(MARKS.paint[part.paint === 'body' ? look.body : part.paint === 'top' ? look.topPaint : part.paint]);
+    if (part.turn) {
+      spin(part.turn, part.from || 0, part.sweep || 360, part.smooth, (v, at) => (at ? v.setY(v.y + lift) : v));
+      return;
+    }
+    const a = new THREE.Vector3(...part.bar[0]), along = new THREE.Vector3(...part.bar[1]).sub(a), long = along.length();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.normalize());
+    spin([[0, 0], [part.r, 0], [part.r, long], [0, long]], 0, 360, false,
+         (v, at) => (at ? v.applyQuaternion(q).add(a).setY(v.y + lift) : v.applyQuaternion(q)));
+  });
+  draw(shape.parts, 0);
+  if (shape.head && look.top) draw(MARKS.topParts[look.top], shape.head);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colour, 3));
+  geo.computeBoundingBox();
   return geo;
 }
 
@@ -643,12 +624,12 @@ export function create(host, course, options) {
     if (p.virtual || p.waypoint || seen.has(p.mark)) return;
     seen.add(p.mark);
     const g = new THREE.Group();
-    const look = markLook(p.meta && p.meta.buoy, p.meta && p.meta.top_mark);
-    if (look) g.add(new THREE.Mesh(markGeometry(look), painted));
+    const look = markLook(p.meta), shape = look && markGeometry(look);
+    if (shape) g.add(new THREE.Mesh(shape, painted));
     const at = xz(p);
     g.position.set(at[0], 0, at[1]);
     scene.add(g);
-    buoys.push({g, t: tag('mark ' + (legColour(p.rounding) === PORT ? 'port' : legColour(p.rounding) === STARBOARD ? 'starboard' : ''),
+    buoys.push({g, tall: shape ? shape.boundingBox.max.y : 0, t: tag('mark ' + (legColour(p.rounding) === PORT ? 'port' : legColour(p.rounding) === STARBOARD ? 'starboard' : ''),
                           esc(p.label || p.mark))});
   });
   const cut = (a, b, most) => { const k = most || 24; return Array.from({length: k + 1}, (_, i) => [mix(a[0], b[0], i / k), mix(a[1], b[1], i / k)]); };
@@ -889,7 +870,7 @@ export function create(host, course, options) {
     }
     buoys.forEach(m => {
       const far = m.g.position.distanceTo(eye), size = enlarged(far);
-      m.g.scale.setScalar(size); m.t.at.set(m.g.position.x, size * (MARK_M + 0.6), m.g.position.z);
+      m.g.scale.setScalar(size); m.t.at.set(m.g.position.x, size * (m.tall + 0.6), m.g.position.z);
     });
     lines.forEach(l => l.ribbon.draw(l.pts, l.colour, l.look, eye, perPx));
     drawWeather(dt);

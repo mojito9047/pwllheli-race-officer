@@ -16,7 +16,7 @@ What it makes, all inside one new scene named after the race:
   imagery when there is any, otherwise coloured by height;
 * the sun where it actually was for that race (computed from the race time and
   the origin's latitude and longitude), a matching sky, and distance haze;
-* every mark that had a position that day as a barrel buoy with its code above
+* every mark that had a position that day as its own buoy (mark_shapes.py) with its code above
   it, the course marks highlighted, the course as an orange path, the finish
   line in red;
 * one yacht per tracked boat, keyframed from the resampled track: position and
@@ -57,6 +57,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from replay_time import TimeWarp, finish_shot_times  # noqa: E402
 from replay_style import BOAT_COLOURS, to_linear  # noqa: E402
+import mark_shapes  # noqa: E402
 from terrain import HAZE_FAR, land_mesh  # noqa: E402  (no numpy at import)
 from wind import Wind  # noqa: E402
 
@@ -73,8 +74,7 @@ BEAM_M = 3.4
 DRAFT_M = 1.9
 MAST_M = 15.0
 MAX_HEEL_DEG = 22.0
-BUOY_RADIUS_M = 6.0     # also larger than life, for the same reason
-BUOY_HEIGHT_M = 8.0
+MARK_LABEL_M = 26.0     # a mark's code, above the tallest of them (marks are drawn at BOAT_SCALE too)
 # Labels scale with their distance from the live camera so they keep the same
 # size on screen: this many metres of text per metre of distance (0.02 is about
 # 1.1 degrees tall, a comfortable caption).
@@ -870,15 +870,51 @@ def _fade_near_camera(mat: bpy.types.Material, near: float, far: float) -> None:
         mat.blend_method = "BLEND"
 
 
+def _mark_object(name: str, spec: Dict[str, Any], in_course: bool,
+                 paints: Dict[Any, bpy.types.Material]) -> bpy.types.Object:
+    """One buoy at BOAT_SCALE, so it is in proportion to the yachts. Off the course, duller."""
+    verts: List[Tuple[float, float, float]] = []
+    faces: List[List[int]] = []
+    slots: List[int] = []
+    mesh = bpy.data.meshes.new(name)
+    for rgb, part in mark_shapes.parts(spec):
+        key = (rgb, in_course)
+        if key not in paints:
+            linear = tuple((v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4)
+                           * (1.0 if in_course else 0.45) for v in rgb)
+            paints[key] = _material(f"Mark paint {len(paints)}", linear, roughness=0.4)
+        if paints[key].name not in mesh.materials:
+            mesh.materials.append(paints[key])
+        slot = mesh.materials.find(paints[key].name)
+        for face in part:
+            # A point at the middle of a ring is there twice over: one corner, not two.
+            corners = [p for i, p in enumerate(face) if math.dist(p, face[i - 1]) > 1e-6]
+            if len(corners) < 3:
+                continue
+            faces.append(list(range(len(verts), len(verts) + len(corners))))
+            verts.extend(tuple(v * BOAT_SCALE for v in p) for p in corners)
+            slots.append(slot)
+    mesh.from_pydata(verts, [], faces)
+    mesh.polygons.foreach_set("material_index", slots)
+    mesh.update()
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for edge in bm.edges:                        # round the barrel smooth, its edges sharp
+        edge.smooth = len(edge.link_faces) == 2 and edge.calc_face_angle(0.0) < math.radians(35)
+    for face in bm.faces:
+        face.smooth = True
+    bm.to_mesh(mesh)
+    bm.free()
+    return bpy.data.objects.new(name, mesh)
+
+
 def build_marks(scene: bpy.types.Scene, coll: bpy.types.Collection, data: Dict[str, Any],
                 label_mat: bpy.types.Material, eye: bpy.types.Object, reach: float,
                 with_labels: bool = True) -> int:
     """Buoys for every mark within ``reach`` metres of the origin. Returns how many."""
-    buoy_course = _material("Buoy course", (0.95, 0.75, 0.05), roughness=0.4)
-    buoy_other = _material("Buoy other", (0.55, 0.50, 0.30), roughness=0.6)
-    # The start mark is drawn a little bigger. Its code comes with the export's
-    # start line; an export that names none has no mark drawn bigger.
-    start_mark = (data.get("start_line") or {}).get("mark") or ""
+    paints: Dict[Any, bpy.types.Material] = {}
     drawn = 0
     for m in data["marks"]:
         x, y = m["xy"]
@@ -886,14 +922,15 @@ def build_marks(scene: bpy.types.Scene, coll: bpy.types.Collection, data: Dict[s
         if not in_course and math.hypot(x, y) > reach:
             continue     # a passage mark far beyond the sea plane
         drawn += 1
-        r = BUOY_RADIUS_M * (1.3 if m["code"] == start_mark else 1.0)
-        buoy = _cylinder(f"Mark {m['code']}", r, BUOY_HEIGHT_M, (x, y, BUOY_HEIGHT_M / 2.0 - 1.0),
-                         buoy_course if in_course else buoy_other, segments=20)
-        _link(scene, coll, buoy)
+        spec = mark_shapes.look(m)
+        if spec:                                 # None: the corner of an island, with no buoy
+            buoy = _mark_object(f"Mark {m['code']}", spec, in_course, paints)
+            buoy.location = (x, y, 0.0)
+            _link(scene, coll, buoy)
         if with_labels:
             label = _label(f"Label {m['code']}", m["code"], label_mat, eye,
                            LABEL_PER_METRE * (1.0 if in_course else 0.7))
-            label.location = (x, y, BUOY_HEIGHT_M + 12.0)
+            label.location = (x, y, MARK_LABEL_M)
             _link(scene, coll, label)
     return drawn
 
@@ -2780,7 +2817,7 @@ def write_overlay_track(result: Dict[str, Any], json_path: str, out_path: str) -
     marks = [m for m in data["marks"]
              if m.get("in_course") or math.hypot(m["xy"][0], m["xy"][1]) <= reach]
     mark_names = [m["code"] for m in marks]
-    mark_points = [Vector((m["xy"][0], m["xy"][1], BUOY_HEIGHT_M + 12.0)) for m in marks]
+    mark_points = [Vector((m["xy"][0], m["xy"][1], MARK_LABEL_M)) for m in marks]
 
     frames: Dict[str, Dict[str, List[List[float]]]] = {}
     started = time.time()

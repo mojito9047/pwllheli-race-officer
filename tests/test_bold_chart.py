@@ -79,12 +79,7 @@ class TestThreeD:
     def test_the_marks_are_drawn_as_the_club_describes_them(self):
         """Peter, 27 December: the marks did not look like the ones at Pwllheli. The kinds
         come from Marks & lines, so another club's marks look like its own."""
-        assert "markLook(p.meta && p.meta.buoy, p.meta && p.meta.top_mark)" in SCENE
-        look = SCENE[SCENE.index("export function markLook"):SCENE.index("export function markGeometry")]
-        assert "if (/component of/.test(top)) return null;" in look, "no buoy on the corner of an island"
-        for kind in ("cardinal", "striped", "cone", "barrel", "can"):
-            assert f"'{kind}'" in look
-        assert "!all.trim()) look.top = 'ball'" in look, "a mark nobody described is the usual one"
+        assert "markLook(p.meta)" in SCENE and "'./mark_shapes.js'" in SCENE
         buoys = SCENE[SCENE.index("course.route.forEach(p =>"):SCENE.index("const cut = ")]
         assert "material" not in buoys.lower(), "the rounding side is the label's colour, not the buoy's"
 
