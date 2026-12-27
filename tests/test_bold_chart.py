@@ -86,7 +86,7 @@ class TestThreeD:
     def test_marks_keep_their_size_beside_the_boats_and_shrink_with_distance(self):
         """Peter, 27 December: every mark was drawn as tall as the next, near or far."""
         assert "const size = enlarged(far) * (b.selected ? 1.3 : 1);" in SCENE
-        assert "const size = Math.max(enlarged(far), seen * far * perPx / 1.5);" in SCENE
+        assert "const size = Math.max(2 * enlarged(far), seen * far * perPx / 1.5);" in SCENE
         assert "clamp(middle, far * 0.55, far * 2)" in SCENE and "MARK_PX" not in SCENE
 
     def test_the_imagery_and_the_heights_are_credited(self):

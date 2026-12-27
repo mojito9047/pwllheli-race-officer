@@ -32,7 +32,7 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 - **Earlier years' races stay on the public home page**, with a tab for each year that has races. A series
   sailed over New Year is shown whole under both years.
 - **The marks in the 3D race view and the 3D replay films look like the real ones**, drawn from their
-  descriptions on Marks & lines and in proportion to the boats.
+  descriptions on Marks & lines, at twice the scale of the boats so they can be seen.
 
 ### v1.026 update
 - **The guides checked against the app**: about sixty corrections, and every race-office picture in the PDF
