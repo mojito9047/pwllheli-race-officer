@@ -21,7 +21,7 @@ This means Start 2's warning signal can occur at the same instant as Start 1's s
 - Series setup limits class flags to **Numeral 0** through **Numeral 9**.
 - The graphical setup page shows a preview of each numeral pennant.
 - The live race-office and competitor/public flag panels use the uploaded numeral pennant images.
-- If several classes start together, their numeral pennants are displayed together, stacked when required by the layout.
+- If several classes start together, their numeral pennants are displayed together: beside each other on the public race page, stacked elsewhere when required by the layout.
 - Flags that are not currently up are not displayed.
 
 ## Preparatory flag

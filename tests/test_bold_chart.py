@@ -89,6 +89,11 @@ class TestThreeD:
         assert "const size = Math.max(2 * enlarged(far), seen * far * perPx / 1.5);" in SCENE
         assert "clamp(middle, far * 0.55, far * 2)" in SCENE and "MARK_PX" not in SCENE
 
+    def test_the_race_is_named_above_the_chart_only_in_full_screen(self):
+        """Peter, 27 December: the page had the race's name twice."""
+        css = (ROOT / "static" / "chart_bold.css").read_text(encoding="utf-8")
+        assert ".chart-bold:not(.replay-fullscreen) .section-head h3 { display: none; }" in css
+
     def test_the_imagery_and_the_heights_are_credited(self):
         for source in ("OpenStreetMap contributors", "Sentinel-2 cloudless", "EOX", "Copernicus", "Tilezen"):
             assert source in SCENE

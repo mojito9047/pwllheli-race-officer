@@ -170,6 +170,12 @@ def dt_full_display(value: Optional[str]) -> str:
     return f"{date_display(value)} {dt.strftime('%H:%M:%S')}" if dt else ""
 
 
+def dt_brief_display(value: Optional[str]) -> str:
+    """A date/time to read at a glance: the seconds only where there are some."""
+    full = dt_full_display(value)
+    return full[:-3] if full.endswith(":00") else full
+
+
 def seconds_display(seconds: Optional[float]) -> str:
     """Format a duration in seconds as h:mm:ss or m:ss text."""
     if seconds is None:

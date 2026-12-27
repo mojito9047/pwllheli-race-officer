@@ -17,6 +17,14 @@ top of the screen. The series, the wind, the race status and the button, now jus
 line on a computer, under a third of the height they took, and about half on a phone. The wind
 dial is a small direction arrow with the direction and speed in figures beside it.
 
+**So does the top of a race's page**, under half its height on a computer, so the chart starts higher.
+
+- **The first start is beside the race's name**, with the series in small text. The warning time,
+  the course number and *Made up course* are gone: the course is on the board below.
+- **The race is named once.** The bar above the chart is gone, and the boats and fixes are in the
+  chart's corner. Full screen keeps the bar, because it covers the page's heading.
+- The course board, the counts and the link to the current race share a line where they fit.
+
 **Boats are drawn at their own length in the 3D race view and the 3D replay films**, mast and
 sails in proportion, so a 7 m boat beside a 12 m one looks it. Every boat used to be the same.
 

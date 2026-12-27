@@ -97,7 +97,7 @@ If the current race is not assigned to a series, the page still shows the curren
 
 ## Specific race page
 
-The page is organised into **tabs** below the race header, so it stays short — especially on a phone. The race name, warning/start times, course sequence, flag panel and countdown sit above the tabs and are always visible.
+The page is organised into **tabs** below the race header, so it stays short — especially on a phone. The race name with its series in small text, the first start, the course sequence, the flag panel and the countdown sit above the tabs, in as little height as they fit in, and are always visible.
 
 While the race is on there are three: **Entries** (or **Start times** for a pursuit race), **Chart** and **Course analysis** &mdash; and, where the hut has a camera, a fourth, **Start photo** (v1.014). Once every boat has stopped racing, **Provisional results** takes the place of **Entries**: every boat on the entries list is in the results with its class, its rating and its status, so after the finish the list was the same boats again with less to say. A pursuit race keeps its **Start times**, which its results do not show. Chart and Course analysis stay as a record of the race. **The page opens on the Chart**, before, during and after the race: it is what people come to look at. (The live handicap-corrected order during a race is the **Leaderboard** under the chart, next to the boats it is about; the *Provisional results* tab holds the result. That tab was called *Leader board* until November 2026, and two things with one name on one page was one too many.)
 
@@ -108,7 +108,7 @@ The selected tab is remembered in the page address (`#ptab-entries`, `#ptab-char
 The specific race page shows race-level information before and during racing:
 
 - Race name and summary.
-- First warning-signal time, actual start timing and race timer/status.
+- The first start (the warning is five minutes before it) and the race timer/status. A pursuit race gives its finish signal too.
 - Dynamic flag panel using the current signal plan.
 - An **Entries** list showing each boat in the race: boat name, sail number, class, IRC rating, YTC rating and current status. This is shown above the course analysis while the race is in progress and is hidden once every competitor has finished (the same behaviour as the course analysis), so the results take its place. The ratings shown are the per-race entry rating snapshots.
 - Course chart and course sequence.

@@ -216,10 +216,50 @@ class TestTheHomeSummaryIsOneSlimBand:
         assert home + " { display: block; width: 84px; }" in block
         assert home + " { width: 60px; }" in phone
 
-    def test_the_race_page_keeps_its_own_clock(self):
-        block, _ = _phone_css()
-        rules = [line for line in block.splitlines() if "min-width: 150px" in line]
-        assert rules and all(":not(.competitor-race-page)" in line for line in rules)
+
+class TestTheRacePagesTimesAreBesideItsName:
+    """Peter, 27 December: they took a line or two of their own, with empty space beside
+    the race's name. The course is on the board below, and everybody knows the start is
+    five minutes after the warning."""
+
+    def _facts(self, client, start):
+        rid = _race()
+        with ro.get_db() as db:
+            db.execute("UPDATE races SET start_time=? WHERE id=?", (start, rid))
+            db.commit()
+        html = client.get(f"/public/race/{rid}").get_data(as_text=True)
+        row = html.split('class="race-title-row"')[1].split('class="race-board-row"')[0]
+        assert "<h2>" in row
+        return " ".join(re.sub(r"<[^>]+>", "", row.split('class="race-facts">')[1].split("</p>")[0]).split())
+
+    def test_the_first_start_and_no_empty_seconds(self, client):
+        assert self._facts(client, "2026-11-28T11:40:00") == "First start: 28 Nov 2026 11:45"
+        assert self._facts(client, "2026-11-28T11:40:30") == "First start: 28 Nov 2026 11:45:30"
+
+    def test_a_pursuit_ends_on_the_same_day_or_says_which(self, client):
+        with ro.get_db() as db:
+            rid = _race()
+            db.execute("UPDATE races SET race_type='pursuit', pursuit_duration_min=90, start_time='2026-07-18T10:30:00' WHERE id=?", (rid,))
+            db.commit()
+            page = lambda: " ".join(client.get(f"/public/race/{rid}").get_data(as_text=True).split())
+            assert "<strong>Finish signal:</strong> 12:05</p>" in page()
+            db.execute("UPDATE races SET start_time='2026-07-18T23:30:00' WHERE id=?", (rid,))
+            db.commit()
+            assert "<strong>Finish signal:</strong> 19 Jul 2026 01:05</p>" in page()
+
+    def test_the_series_is_small_beside_the_name_and_never_a_line_more(self, client):
+        with ro.get_db() as db:
+            sid = db.execute("INSERT INTO race_series (name, created_at, updated_at) VALUES ('Winter Series', '2026-01-01', '2026-01-01')").lastrowid
+            rid = _race()
+            db.execute("UPDATE races SET series_id=? WHERE id=?", (sid, rid))
+            db.commit()
+        html = client.get(f"/public/race/{rid}").get_data(as_text=True)
+        line = html.split('class="race-name-line"')[1].split("</div>")[0]
+        assert '<span class="race-series small" title="Winter Series">Winter Series</span>' in line
+        assert "white-space: nowrap" in _phone_css()[0].split(".race-series {")[1].split("}")[0]
+
+    def test_with_no_time_set(self, client):
+        assert self._facts(client, "") == "First start: Not set"
 
 
 class TestTheDocumentationNamesNoOtherTracker:
@@ -501,11 +541,9 @@ class TestAPhoneGetsTheRaceSooner:
 
     def test_only_the_phone_layout_is_touched(self):
         """Everything above is inside the one media query; a wide screen keeps
-        its tables, its flag board and its clock. The home page's own band is
-        meant for every width."""
+        its tables and its flag board."""
         block, phone = _phone_css()
-        before = block.split("@media (max-width: 700px) {", 1)[0].replace(
-            ".public-page:not(.competitor-race-page) .countdown", "")
-        for phone_only in (".stack-table", ".countdown", ".no-flags-up", ".tab-nav"):
+        before = block.split("@media (max-width: 700px) {", 1)[0]
+        for phone_only in (".stack-table", ".no-flags-up", ".tab-nav"):
             assert phone_only not in before, phone_only
         assert phone.rstrip().endswith("}")

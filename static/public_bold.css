@@ -127,7 +127,7 @@
 }
 .public-page .public-summary p { color: #c3d0dd; }
 .public-page .public-summary p strong { color: #fff; font-weight: 600; }
-.public-page .public-summary .muted { color: var(--dim); }
+.public-page .public-summary .muted, .public-page .race-series { color: var(--dim); }
 .public-page .public-summary .current-race-link a { color: var(--hot); }
 .public-page .public-summary .help-link { color: var(--lit); border-color: var(--edge); background: var(--night-2); }
 .public-page .public-summary .help-dialog,
@@ -257,8 +257,7 @@
   .public-page main { padding: 0; }
   .public-page .race-header, .public-page .card { margin-bottom: 0; }
   .public-page .public-summary { padding: 14px 12px; }
-  .public-page .race-summary-main h2 { font-size: 1.95rem; line-height: 1.05; }
-  .public-page:not(.competitor-race-page) .race-summary-main h2 { font-size: 1.6rem; }
+  .public-page .race-summary-main h2 { font-size: 1.6rem; line-height: 1.05; }
   .public-page .public-tabs .tab-button { padding: 11px 4px; font-size: 0.82rem; }
   .public-page .tab-pane h3 { font-size: 1.25rem; }
   .public-page .result-card { margin: 0 -10px 4px; }

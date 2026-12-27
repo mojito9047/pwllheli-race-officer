@@ -82,7 +82,7 @@ class TestNothingClaimsACourseNobodyPicked:
         with ro.get_db() as db:
             created = create_race(db, RaceSpec(name="Fresh"))
         page = client.get(f"/public/race/{created.race_id}").get_data(as_text=True)
-        assert "not set yet" in page
+        assert "has not set the course yet" in page
 
     def test_once_chosen_the_race_sheet_names_it(self, logged_in_client):
         with ro.get_db() as db:

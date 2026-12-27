@@ -3653,6 +3653,38 @@ dialog.public-settings { width: min(26rem, calc(100vw - 2rem)); }
 .public-page:not(.competitor-race-page) .countdown .label,
 .public-page:not(.competitor-race-page) .countdown[data-race-finished="1"] .state { display: none; }
 .public-page:not(.competitor-race-page) .countdown .time { font-size: 1.6rem; line-height: 1.25; }
+/* The race page's: the times beside the race's name where there
+   is room, under it where there is not, then the course board and the counts. */
+.race-title-row, .race-board-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.race-title-row { align-items: baseline; }
+.public-page .race-title-row h2 { margin: 0; }
+/* The series is small beside the name and gives way to it: cut short, never a line more. */
+.race-name-line { display: flex; align-items: baseline; min-width: 0; max-width: 100%; overflow-x: clip; }
+.race-name-line h2 { flex: 0 0 auto; max-width: 100%; }
+.race-series { flex: 0 1 auto; min-width: 0; padding-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.public-page .race-title-row .race-facts { flex: 1 1 240px; margin: 0; line-height: 1.4; }
+.public-page .race-board-row { margin-top: 10px; gap: 8px 16px; }
+.public-page .race-board-row > .sequence, .public-page .race-board-row > .muted,
+.public-page .race-board-row > .summary-grid,
+.public-page .race-board-row > .current-race-link { margin: 0; }
+/* The flags beside each other, not one over the other. */
+.competitor-race-page .race-header-flags { padding: 7px 14px; }
+.competitor-race-page .race-header-flags .flag-row { flex-flow: row wrap; gap: 6px 14px; }
+.competitor-race-page .race-header-flags .signal-flag.numeral-flag { width: 98px; height: 60px; }
+@media (min-width: 701px) {
+  .competitor-race-page .public-summary { padding-top: 14px; padding-bottom: 14px; }
+  .competitor-race-page .countdown { min-width: 150px; padding: 8px 14px; gap: 0; }
+  .competitor-race-page .countdown .label,
+  .competitor-race-page .countdown[data-race-finished="1"] .state { display: none; }
+  .competitor-race-page .countdown .time { font-size: 1.6rem; line-height: 1.25; }
+}
+/* No room for the flags and the clock beside the race: side by side under it. */
+@media (min-width: 701px) and (max-width: 980px) {
+  .competitor-race-page .public-summary { flex-direction: row; align-items: stretch; gap: 10px 16px; }
+  .competitor-race-page .public-summary > .race-summary-main { flex: 1 1 100%; }
+  .competitor-race-page .public-summary > .race-header-flags,
+  .competitor-race-page .public-summary > .countdown { flex: 1 1 0; width: auto; align-content: center; }
+}
 @media (min-width: 701px) and (max-width: 980px) {
   .public-page:not(.competitor-race-page) .race-summary-main { flex-basis: 100%; }
   .public-page:not(.competitor-race-page) .public-wind-instrument { margin-right: auto; }
@@ -3699,7 +3731,8 @@ dialog.public-settings { width: min(26rem, calc(100vw - 2rem)); }
   .public-page .race-summary-main h2 { margin: 0 0 2px; font-size: 1.25rem; line-height: 1.2; }
   .public-page .race-summary-main p { margin: 4px 0; }
   .public-page .race-summary-main > p:first-of-type { font-size: 0.9rem; line-height: 1.4; }
-  .public-page .race-summary-main .sequence { margin: 6px 0 4px; }
+  .public-page .race-summary-main .sequence { margin: 0; }
+  .public-page .race-board-row { margin-top: 6px; }
   /* Four short facts on one line where they fit, not four half-width boxes. */
   .public-page .summary-grid { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
   /* A board with nothing flying is a box of nothing. It comes back with the

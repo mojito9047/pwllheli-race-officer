@@ -51,8 +51,12 @@
 {% macro boat_attrs(e) %}{% set bi = public_boat_info.get(e.id|string) if public_boat_info is defined else none %}{% if bi and bi.key %} data-boat-key="{{ bi.key }}" data-boat-name="{{ e.boat_name }}"{% endif %}{% endmacro %}
 <section class="race-header race-summary public-summary">
   <div class="race-summary-main">
+    <div class="race-title-row">
+    <div class="race-name-line">
     <h2>{{ race.name }}{% if not pinned_race %}
       <button type="button" class="help-link" data-help="followHelp" aria-label="Why this page changes race by itself">?</button>{% endif %}</h2>
+    {% if current_series %}<span class="race-series small" title="{{ current_series.name }}">{{ current_series.name }}</span>{% endif %}
+    </div>
     {% if not pinned_race %}
     {# Three lines of explanation across a 390px phone pushed the race name, the
        course board, the flags and the clock down the screen. It is read once and
@@ -68,13 +72,14 @@
         That one stays put, and is the link to share with somebody.</p>
     </dialog>
     {% endif %}
-    <p><strong>First warning:</strong> {{ dt_full_display(first_warning_time) or 'Not set' }} · <strong>First start:</strong> {{ dt_full_display(first_start_time) or 'Not set' }} · {% if is_pursuit %}<strong>Finish signal:</strong> {{ dt_full_display(pursuit_finish_time) or 'Not set' }} · {% endif %}<strong>Course:</strong> {% if is_custom_course %}Made up course{% elif not course_set %}<em>not set yet</em>{% else %}{{ race.course_no }}{% endif %} · <strong>Series:</strong> {{ current_series.name if current_series else '—' }}</p>
+    {# The first start alone: the warning is the usual five minutes before it. A pursuit
+       ends at a time as well, on the same day unless it says otherwise. #}
+    <p class="race-facts"><strong>First start:</strong> {{ dt_brief_display(first_start_time) or 'Not set' }}{% if is_pursuit %} · <strong>Finish signal:</strong> {% if pursuit_finish_time and (pursuit_finish_time|string)[:10] == (first_start_time|string)[:10] %}{{ dt_brief_display(pursuit_finish_time).split(' ')[-1] }}{% else %}{{ dt_brief_display(pursuit_finish_time) or 'Not set' }}{% endif %}{% endif %}</p>
+    </div>
     {% if course_shortened %}
     <p style="margin:0.4rem 0;padding:0.4rem 0.7rem;background:#fff3cd;border:1px solid #ffe69c;border-radius:6px;color:#664d03;"><strong>Shortened course</strong> — round mark {{ shorten_mark }}, then proceed directly to the finish.</p>
     {% endif %}
-    {% if pinned_race and not is_current_race %}
-    <p class="small current-race-link"><a href="{{ url_for('competitor_current_race_sheet') }}">Go to the current race</a></p>
-    {% endif %}
+    <div class="race-board-row">
     {% if course_shown %}
     <p class="sequence">
       {% for m in (course.board_marks or course.marks) %}<span class="mark {{ m.rounding[0] }}">{{ m.mark }}{{ m.rounding[0] }}</span>{% endfor %}{% if (course.laps or 1) > 1 %}<span class="mark laps">&times;{{ course.laps }}</span>{% endif %}
@@ -88,6 +93,10 @@
       <span><strong>{{ finished_count }}</strong> finished</span>
       <span><strong>{{ racing_count }}</strong> racing</span>
       <span>Predicted: <strong id="publicPredictedTime">{% if course_shown %}{{ course_analysis.predicted_display }}{% else %}&mdash;{% endif %}</strong></span>
+    </div>
+    {% if pinned_race and not is_current_race %}
+    <p class="small current-race-link"><a href="{{ url_for('competitor_current_race_sheet') }}">Go to the current race</a></p>
+    {% endif %}
     </div>
   </div>
   <div class="flag-status-panel race-header-flags" data-start="{{ first_start_time }}" data-race-finished="{{ 1 if race_finished else 0 }}" data-course-shortened="{{ 1 if course_shortened else 0 }}" data-postponed="{{ postponed_flag or '' }}" data-postponement-ends-at="{{ postponement_ends_at or '' }}">

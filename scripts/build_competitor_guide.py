@@ -304,8 +304,8 @@ story.append(Paragraph(
     "Opening a race - either from the home page or a direct link - shows that race's own page. Before "
     "racing starts, you'll see the start sequence in progress:", styles["Body"]))
 story.append(bullets([
-    "<b>Race name and summary</b> - first warning-signal time, first start time, course number and "
-    "series.",
+    "<b>Race name and first start</b> - with the series in small text beside the name. The first warning "
+    "signal is five minutes before the first start.",
     "<b>Course board</b> - the marks in order, each with the hand you leave it on: <b>p</b> for port, "
     "<b>s</b> for starboard. A dark <b>x2</b> or <b>x3</b> chip at the end means sail that lap that many "
     "times before finishing.",

@@ -31,8 +31,8 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 ### v1.028 update
 - **Earlier years' races stay on the public home page**, with a tab for each year that has races. A series
   sailed over New Year is shown whole under both years.
-- **The top of the public home page takes much less room**, on a computer and a phone, so the races start
-  higher up.
+- **The top of the public home page and the race pages takes much less room**, on a computer and a phone, so
+  the races and the chart start higher up.
 - **Boats drawn at their own length** in the 3D race view and the 3D replay films, from the hull lengths in
   the IRC and YTC lists. A boat with no length is drawn at 10.5 m.
 - **The marks in the 3D race view and the 3D replay films look like the real ones**, drawn from their

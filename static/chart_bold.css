@@ -41,6 +41,17 @@
   background: var(--flag-red, #c8102e); color: #fff; font-weight: 700; letter-spacing: 0.08em;
 }
 
+/* In the page the race's name is the heading above, so there is no bar: what the
+   chart has to say is in its corner, above the map's credits. Full screen covers
+   the heading, and keeps the bar. */
+.chart-bold:not(.replay-fullscreen) .section-head {
+  position: absolute; right: 8px; z-index: 1020; border: 0; padding: 0; max-width: calc(100% - 16px);
+  bottom: calc(var(--replay-controls-h, 58px) + var(--order-h, 0px) + 26px); pointer-events: none;
+}
+.chart-bold:not(.replay-fullscreen) .section-head h3 { display: none; }
+.chart-bold:not(.replay-fullscreen) .replay-status:not(:empty) { padding: 3px 8px; background: rgba(7, 17, 29, 0.8); color: var(--lit); }
+.chart-bold:not(.replay-fullscreen) .replay-status.warn { color: var(--hot); }
+
 /* --- The map ---------------------------------------------------------------- */
 [data-replay].chart-bold .replay-map { margin: 0; overflow: hidden; }
 .chart-bold .course-map { border: 0; border-radius: 0; background: #0a1a2a; box-shadow: none; }
@@ -157,7 +168,7 @@
 /* --- The order ------------------------------------------------------------------- */
 .chart-order {
   position: absolute; right: 12px; top: 158px; z-index: 1030; width: 214px;
-  max-height: calc(100% - 200px); overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+  max-height: calc(100% - 222px); overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
 }
 .chart-order[hidden] { display: none; }
 .chart-bold .chart-order button {
@@ -261,7 +272,10 @@
 @media (max-width: 700px) {
   .chart-bold { --order-h: 40px; }
   [data-replay].chart-bold { height: calc(100vh - 92px); height: calc(100dvh - 92px); min-height: 440px; }
-  .public-page #ptab-chart .section-head { margin: 0; padding: 7px 10px; }
+  .public-page #ptab-chart .replay-fullscreen .section-head { margin: 0; padding: 7px 58px 7px 10px; }
+  .public-page #ptab-chart .section-head { margin: 0; }
+  .chart-bold:not(.replay-fullscreen) .section-head { bottom: calc(var(--replay-controls-h, 88px) + var(--order-h) + 42px); }
+  .chart-bold:not(.replay-fullscreen):has(.boat-card:not([hidden])) .section-head { visibility: hidden; }
   .chart-bold .section-head h3 { font-size: 1rem; }
   .chart-bold .replay-status { font-size: 0.74rem; }
   .chart-bold .leaflet-control-zoom { display: none; }

@@ -53,7 +53,7 @@
   <div class="race-summary-main">
     <h2>{% if current_series %}{{ current_series.name }}{% else %}Race information{% endif %}</h2>
     {% if current_race %}
-      <p><strong>Current race:</strong> {{ current_race.name }} · <strong>First start:</strong> {{ dt_full_display(current_race_card.first_start_time) if current_race_card else 'Not set' }}</p>
+      <p><strong>Current race:</strong> {{ current_race.name }} · <strong>First start:</strong> {{ (dt_brief_display(current_race_card.first_start_time) if current_race_card) or 'Not set' }}</p>
     {% else %}
       <p class="muted">No current race has been created yet.</p>
     {% endif %}
