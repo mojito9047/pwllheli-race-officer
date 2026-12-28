@@ -8,7 +8,7 @@ used are read off the running app module (see routes.app_module) rather than
 app.py`` (module ``__main__``) or imported.
 """
 from core.assistant_llm import interpreter_status
-from core import notify
+from core import notify, redact
 from routes import app_module
 
 _app = app_module()
@@ -81,11 +81,15 @@ def settings_page():
         offsite_backups = list_offsite_backups()
     except Exception:
         offsite_backups = []
+    # Saved keys and passwords are not sent to the page, whoever is looking:
+    # each field shows "Saved" instead, and the camera's stream address has its
+    # password masked (core/redact.py). The same goes for the FFmpeg command
+    # and log tail in the recorder's status, which quote that address.
     return render_template(
         "settings.html",
         assistant_status=interpreter_status(hardware_config()),
-        config=hardware_config(),
-        offsite=offsite_config(),
+        config=redact.for_display(hardware_config()),
+        offsite=redact.for_display(offsite_config()),
         offsite_status=offsite_dashboard_status(),
         push_status=notify.notify_runtime_status(),
         offsite_backups=offsite_backups,
@@ -94,11 +98,11 @@ def settings_page():
         weather=weather_config(),
         weather_status=weather_status,
         course_chart=course_chart_config(),
-        video=video_config(),
-        video_status=video_runtime_status(),
+        video=redact.for_display(video_config()),
+        video_status=redact.for_display(video_runtime_status()),
         r2_test_result=read_r2_test_result(),
         public_live_r2_status=public_live_r2_status(),
-        ptz_status=ptz_runtime_status(),
+        ptz_status=redact.for_display(ptz_runtime_status()),
         public_branding=branding_assets_for_template(),
         video_usb_sources=list_usb_video_sources(),
         polar_files=list_polar_files(),
@@ -122,6 +126,7 @@ def settings_page():
 def settings_save():
     """Save settings from the grouped Settings page."""
     listing_settings, hardware_settings = read_settings_form()
+    ffmpeg_refusal = _app.ffmpeg_path_refusal(listing_settings.get("video_ffmpeg_path"))
     # The two summaries together are what actually changed, redacted; see
     # core/activitylog.settings_change_summary. Logged even when nothing changed,
     # so "who was in Settings" stays answerable.
@@ -133,6 +138,8 @@ def settings_save():
     start_public_live_r2_uploader()
     audit("settings saved", "; ".join(changes) if changes else "no changes")
     flash("Settings saved.", "success")
+    if ffmpeg_refusal:
+        flash(f"{ffmpeg_refusal} The FFmpeg path was left as it was.", "error")
     return redirect(url_for("settings_page"))
 
 
@@ -232,6 +239,10 @@ def settings_user_password(user_id: int):
             )
             flash(f"User {user['username']} updated.", "success")
         db.commit()
+    if password and int(session.get("user_id") or 0) == int(user_id):
+        # An administrator changing their own password here stays signed in on
+        # this browser; their other browsers are signed out.
+        session[_app.SESSION_PASSWORD_STAMP_KEY] = _app.password_stamp(get_user(user_id))
     audit("user updated",
           f"username={user['username']} role={role} status={status} marks={can_set_marks}"
           f" onwater={can_race_remotely}")
@@ -278,6 +289,7 @@ def hardware_save():
     # Backwards-compatible endpoint for older templates/bookmarks. Saves the settings page form.
     """Save hardware settings from the legacy Hardware route."""
     listing_settings, hardware_settings = read_settings_form()
+    ffmpeg_refusal = _app.ffmpeg_path_refusal(listing_settings.get("video_ffmpeg_path"))
     # The two summaries together are what actually changed, redacted; see
     # core/activitylog.settings_change_summary. Logged even when nothing changed,
     # so "who was in Settings" stays answerable.
@@ -289,4 +301,6 @@ def hardware_save():
     start_public_live_r2_uploader()
     audit("settings saved", "; ".join(changes) if changes else "no changes")
     flash("Settings saved.", "success")
+    if ffmpeg_refusal:
+        flash(f"{ffmpeg_refusal} The FFmpeg path was left as it was.", "error")
     return redirect(url_for("settings_page") + "#hardware")

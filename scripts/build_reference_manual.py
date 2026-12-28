@@ -503,8 +503,8 @@ story.append(figure("s_users.png", "Settings → Users: existing accounts and th
 story.append(Paragraph("The three roles", styles["H2"]))
 story.append(Paragraph(
     "<b>Admin</b> changes everything, including Settings and restoring a backup. <b>Race officer</b> runs "
-    "races and uses everything race day needs, but sees Settings read-only and cannot restore a backup "
-    "(they can still download one). <b>Mark layer</b> is much smaller than either: it reaches the phone page "
+    "races and uses everything race day needs, but sees Settings read-only and cannot download or restore "
+    "a backup. <b>Mark layer</b> is much smaller than either: it reaches the phone page "
     "for re-measuring a mark and nothing else. Signing in lands straight on that page, and any other page "
     "sends them back to it.", styles["Body"]))
 story.append(Paragraph(
@@ -517,8 +517,10 @@ story.append(Paragraph("Changing your own password", styles["H2"]))
 story.append(Paragraph(
     "Because Settings is read-only for race officers, every signed-in user has a <b>My account</b> page for "
     "changing their <i>own</i> password — open it from the username in the top bar (or go to <b>/account</b>). It "
-    "asks for the current password to confirm the change, enforces a minimum length, and keeps you signed in. "
-    "Administrators can still reset anyone's password from Settings &#8594; Users.", styles["Body"]))
+    "asks for the current password to confirm the change, enforces a minimum length, and keeps you signed in "
+    "on that browser; any other browser signed in to the same account is signed out. "
+    "Administrators can still reset anyone's password from Settings &#8594; Users. A user who is made "
+    "inactive, deleted or given a new password is signed out everywhere at their next click.", styles["Body"]))
 
 story.append(Paragraph("The Dashboard", styles["H2"]))
 story.append(Paragraph(
@@ -1251,7 +1253,8 @@ story += (field_table([
     ("Stream-copy buffer format", "Fragmented MP4 (recommended) or MPEG-TS as an advanced fallback."),
     ("RTSP timestamp mode", "Camera timestamps (recommended for Hikvision RTSP) vs wall-clock arrival time "
      "(fallback only — can show pause/jump artefacts if the camera's own timestamps are unusable)."),
-    ("FFmpeg path", "Defaults to relying on ffmpeg being on PATH; set an explicit path if it isn't."),
+    ("FFmpeg path", "Defaults to relying on ffmpeg being on PATH; set an explicit path if it isn't. It must "
+                    "name ffmpeg or ffmpeg.exe on this PC."),
     ("RTSP preview/sub-stream URL", "Optional second, lower-resolution stream (e.g. channel 102) so the "
      "live preview doesn't compete with the main recording stream for bandwidth/CPU."),
 ]))

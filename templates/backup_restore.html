@@ -14,6 +14,7 @@
 <div class="card-grid backup-restore-grid">
   <section class="card">
     <h3>Create backup ZIP</h3>
+    {% if is_admin %}
     <p class="muted">The default backup includes race data, settings, GPS tracks, hut power history, marks, courses, polars, sail charts and branding. Videos are not selected by default because they can make a very large file.</p>
     <form method="post" action="{{ url_for('backup_download') }}" class="stacked-form">
       {% for section in sections %}
@@ -30,6 +31,9 @@
         <button type="submit">Download backup ZIP</button>
       </div>
     </form>
+    {% else %}
+    <p class="muted">A backup holds every account and every saved key, so only an administrator can download one.</p>
+    {% endif %}
   </section>
 
   <section class="card" id="restore">
@@ -168,7 +172,7 @@
     </script>
     {% else %}
     <p class="muted">Restoring a backup overwrites current data, so it is limited to administrators.</p>
-    <p class="notice"><span class="pill readonly-pill">Administrator access required</span> Ask an administrator to restore a backup. You can still download a backup ZIP on the left.</p>
+    <p class="notice"><span class="pill readonly-pill">Administrator access required</span> Ask an administrator to restore a backup.</p>
     {% endif %}
   </section>
 </div>

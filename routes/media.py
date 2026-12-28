@@ -14,6 +14,7 @@ from pathlib import Path
 
 from flask import Response, jsonify, send_file, url_for
 
+from core import redact
 from routes import app_module
 
 _app = app_module()
@@ -207,5 +208,9 @@ def api_video_usb_sources():
 @app.route("/api/video/status")
 @app.route("/admin/api/video/status")
 def api_video_status():
-    """Return recorder health and live-preview status."""
-    return video_runtime_status()
+    """Return recorder health and live-preview status.
+
+    Without the saved keys, and with the camera password masked wherever the
+    stream address appears (the settings, the FFmpeg command, the log).
+    """
+    return redact.for_display(video_runtime_status())

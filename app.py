@@ -100,6 +100,7 @@ from core import marks as core_marks
 from core import notify
 from core import publicapp
 from core import raceweather
+from core import redact
 from core import replay3d
 from core import resultspublish
 from core.courses import course_leg_analysis  # noqa: F401 — re-exported for routes/templates
@@ -402,6 +403,8 @@ from core.video import (
     abandon_stuck_public_video_uploads,
     retry_public_video_uploads_once,
     safe_delete_race_video_file,
+    ffmpeg_path_refusal,
+    safe_ffmpeg_path,
     safe_ptz_camera_base_url,
     safe_public_video_base_url,
     safe_r2_account_id,
@@ -2123,7 +2126,10 @@ def save_app_settings(settings: Dict[str, Any]) -> str:
         "video_preview_fps": str(int_in_range(settings.get("video_preview_fps"), 2, 1, 10)),
         "video_preview_jpeg_quality": str(int_in_range(settings.get("video_preview_jpeg_quality"), 3, 2, 12)),
         "video_preview_keyframes_only": bool_to_text(text_to_bool(settings.get("video_preview_keyframes_only"), False)),
-        "video_ffmpeg_path": str(settings.get("video_ffmpeg_path", "ffmpeg")).strip() or "ffmpeg",
+        # A path that is refused (core.video.ffmpeg_path_refusal) leaves the
+        # saved one as it was; settings_save says why.
+        "video_ffmpeg_path": safe_ffmpeg_path(settings.get("video_ffmpeg_path", "ffmpeg"),
+                                              fallback=safe_ffmpeg_path(existing.get("video_ffmpeg_path"))),
         "video_pre_seconds": str(int_in_range(settings.get("video_pre_seconds"), 60, 5, 300)),
         "video_post_seconds": str(int_in_range(settings.get("video_post_seconds"), 60, 5, 300)),
         "video_segment_seconds": str(int_in_range(settings.get("video_segment_seconds"), 5, 2, 30)),
@@ -2468,12 +2474,51 @@ def get_user(user_id: int) -> Optional[sqlite3.Row]:
         return db.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
 
 
+# What a sign-in remembers of the password it was made with: a short
+# fingerprint of the stored hash, never the hash itself. When the password is
+# changed the stored hash changes, the fingerprint no longer matches, and every
+# browser signed in with the old password is signed out at its next request.
+SESSION_PASSWORD_STAMP_KEY = "pw"
+
+
+def password_stamp(user: Optional[sqlite3.Row]) -> str:
+    """The fingerprint a sign-in carries of this user's current password."""
+    try:
+        stored = str(user["password_hash"] or "") if user else ""
+    except (KeyError, IndexError, TypeError):
+        stored = ""
+    return hashlib.sha256(("session-stamp|" + stored).encode("utf-8")).hexdigest()[:24]
+
+
+def start_user_session(user: sqlite3.Row) -> None:
+    """Sign this browser in as ``user``, replacing whatever session it had."""
+    session.clear()
+    session["user_id"] = int(user["id"])
+    session["username"] = user["username"]
+    session[SESSION_APP_VERSION_KEY] = APP_VERSION
+    session[SESSION_PASSWORD_STAMP_KEY] = password_stamp(user)
+
+
 def current_user() -> Optional[sqlite3.Row]:
-    """Return the logged-in user row for the active session."""
+    """Return the logged-in user row for the active session.
+
+    None unless the account still exists, is active, and has the password the
+    browser signed in with. A sign-in is a signed cookie the browser holds, so
+    removing a user, making one inactive or changing a password does nothing to
+    it by itself: this check, on every request, is what ends it.
+    """
     user_id = session.get("user_id")
     if not user_id:
         return None
-    return get_user(int(user_id))
+    try:
+        user = get_user(int(user_id))
+    except (TypeError, ValueError):
+        return None
+    if not user or str(user["status"] or "").upper() != "ACTIVE":
+        return None
+    if not secrets.compare_digest(str(session.get(SESSION_PASSWORD_STAMP_KEY) or ""), password_stamp(user)):
+        return None
+    return user
 
 
 # User roles. Admin can change everything; race_officer can do everything a race
@@ -2587,9 +2632,14 @@ def audit(action: str, details: str = "") -> None:
 # them as a backstop. Restoring a backup overwrites data, so it is admin-only.
 ADMIN_ONLY_ENDPOINTS = frozenset({
     "settings_save",
+    # The older address for the same form. It saves everything settings_save
+    # does, so it is held to the same rule.
+    "hardware_save",
     "settings_user_add", "settings_user_password", "settings_user_delete",
     "hardware_test_horn", "settings_test_audio",
     "settings_video_ptz_login_test", "settings_video_ptz_test",
+    # Saves the form before it takes the picture, like the other test buttons.
+    "settings_video_start_photo_test",
     "settings_video_r2_test", "settings_video_r2_retry", "settings_video_uploads_abandon",
     "settings_offsite_backup_now",
     # Sends a message to every subscribed phone.
@@ -2597,10 +2647,13 @@ ADMIN_ONLY_ENDPOINTS = frozenset({
     "settings_branding_club_logo_upload", "settings_branding_club_logo_delete",
     "settings_branding_public_header_upload", "settings_branding_public_header_delete",
     "settings_branding_sponsor_upload", "settings_branding_sponsor_delete",
+    "settings_branding_sponsor_website",
     "settings_weather_test",
     "settings_polar_upload", "settings_sail_chart_upload",
     "settings_polar_delete", "settings_sail_chart_delete",
     "backup_restore",
+    # A backup is the whole database: every account, and every saved key.
+    "backup_download",
     # Read-only, but it names the backups in the club's private bucket.
     "backup_restore_status",
     # Read-only, but it names who did what: administrators only.
@@ -2836,6 +2889,10 @@ def require_authenticated_user():
         if request.path.startswith(("/api/", "/admin/api/")) or request.accept_mimetypes.best == "application/json":
             return jsonify({"ok": False, "error": "Authentication required after app update"}), 401
         return redirect(url_for("login", next=request.full_path if request.query_string else request.path))
+    if session.get("user_id") and current_user() is None:
+        # The account has been removed or made inactive, or its password has
+        # changed since this browser signed in.
+        session.clear()
     if session.get("user_id"):
         return None
     if request.path.startswith(("/api/", "/admin/api/")) or request.accept_mimetypes.best == "application/json":
@@ -2853,7 +2910,8 @@ def require_admin_for_writes():
     if request.path.startswith(("/api/", "/admin/api/")) or request.accept_mimetypes.best == "application/json":
         return jsonify({"ok": False, "error": "Administrator access required"}), 403
     flash("This action requires administrator access.", "error")
-    redirect_endpoint = "backup_restore_page" if request.endpoint == "backup_restore" else "settings_page"
+    redirect_endpoint = ("backup_restore_page" if request.endpoint in ("backup_restore", "backup_download")
+                         else "settings_page")
     return redirect(url_for(redirect_endpoint))
 
 
@@ -4080,6 +4138,22 @@ def read_settings_form() -> Tuple[Dict[str, Any], Dict[str, Any]]:
         "assistant_base_url": request.form.get("assistant_base_url", ""),
         "forecast_url": request.form.get("forecast_url", ""),
     }
+    # Saved keys and passwords are never sent to the page (core/redact.py), so
+    # they come back blank from a form that did not touch them. Blank means
+    # keep; the tick box beside each field is how one is cleared.
+    # hardware_config, not the raw table: a value that so far comes from the
+    # environment has to survive a save as well.
+    saved_hardware = hardware_config()
+    for key in redact.FORM_KEPT_SECRET_KEYS:
+        if text_to_bool(request.form.get(f"{key}_clear"), False):
+            hardware_settings[key] = ""
+        elif not str(hardware_settings.get(key) or "").strip():
+            hardware_settings[key] = saved_hardware.get(key) or ""
+    # An address with a login in it is shown with the password masked, and
+    # comes back that way from a form that did not retype it.
+    saved_video = video_config()
+    for key in redact.URL_KEYS_WITH_LOGIN:
+        listing_settings[key] = redact.restore_url_password(listing_settings.get(key), saved_video.get(key) or "")
     return listing_settings, hardware_settings
 
 

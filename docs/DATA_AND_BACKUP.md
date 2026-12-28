@@ -99,7 +99,7 @@ Backup ZIPs include a small `race_officer_backup_manifest.json` file describing 
 
 Restore only replaces the sections ticked on the restore form and present in the uploaded ZIP. Sections not present in the ZIP are skipped. Make a fresh backup before restoring and avoid editing races/settings while a restore is in progress.
 
-**Restoring is admin only** — because it overwrites current data, only administrators see the Restore panel and the server refuses restore requests from race officers. Creating and downloading a backup is available to race officers as well.
+**Backup and restore are admin only.** Restoring overwrites current data, and a backup holds every user account and every saved key, so only administrators see the two panels and the server refuses both requests from race officers.
 
 **Every database is copied through SQLite's online backup API**, not copied as a file, so a backup taken while the tracker poller and power monitor are writing cannot catch a half-written transaction — nothing has to be stopped to take one. On Windows the temporary copies are explicitly closed before the temporary folder is cleaned up, which avoids the `[WinError 32]` file-in-use error. A database that does not exist yet (a hut that has never used tracking has no `track_positions.db`) is reported as nothing to back up rather than an error.
 

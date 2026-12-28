@@ -7,12 +7,20 @@ Open **Settings** for system configuration. The page is organised into collapsib
 Every login account has one of three roles:
 
 - **Admin** — full access to everything, including Settings and restoring backups.
-- **Race officer** — can run races and use everything needed on race day, but **Settings is read-only** and **restoring a backup is not allowed**. A race officer can still download a backup.
+- **Race officer** — can run races and use everything needed on race day, but **Settings is read-only** and **downloading or restoring a backup is not allowed**.
 - **Mark layer** — reaches the phone page for re-measuring a mark, and nothing else. Signing in lands straight on it, and any other page sends them back to it. It is for whoever takes the RIB out after a storm: that job needs one button on a phone, not the start sequence, the finish times and the results as well. Mark layers may always set marks, so the **Set marks** tickbox is not shown on their rows.
 
-When a race officer opens Settings, the page shows every value but the fields are greyed out and there is no **Save** button — a "Read-only · administrator access required" note appears instead. The restriction is also enforced on the server, so the settings-write actions are refused even if reached directly.
+When a race officer opens Settings, the page shows every setting except the saved keys and passwords, but the fields are greyed out and there is no **Save** button — a "Read-only · administrator access required" note appears instead. The restriction is also enforced on the server, so the settings-write actions are refused even if reached directly.
 
 Sign-in is protected against brute-force guessing: after several failed attempts for the same user from the same address, further attempts are blocked for a few minutes ("Too many failed sign-in attempts"). This clears on a successful login or an app restart.
+
+### Saved keys and passwords
+
+A key, a token or a password is typed into Settings once and is never shown again, to anyone. Its field is empty and reads **Saved — leave blank to keep**. Saving the page with the field left empty keeps the saved value; typing a new one replaces it; ticking **Clear saved** beside it removes it. This covers the R2 secret access key, the camera password, the off-site backup passphrase, the Traccar token, the two push tokens, the gateway feed token, the Hologram key, the Monogoto password and the Virtual Race Officer's API key.
+
+A camera stream address carries the camera's login, so it is shown with the password masked: `rtsp://admin:***@192.0.2.10/...`. Leave the `***` alone to keep the saved password, or type a new password over it. The recorder's command and log under **Recorder status**, and the activity log, show the address the same way.
+
+Keep a copy of each key where the club keeps its passwords. The app cannot show one back.
 
 ## Users
 
@@ -35,9 +43,11 @@ In **Settings → Users** (admin only) you can:
 
 At least one active administrator must always remain: the app refuses to demote, deactivate or delete the last admin so you cannot lock everyone out of Settings.
 
+Making a user inactive, deleting one or giving one a new password signs that user out everywhere, at their next click. Editing a user without typing a new password signs nobody out.
+
 ### Changing your own password
 
-Because Settings is read-only for race officers, every signed-in user has a **My account** page for changing their *own* password. Open it from the username shown in the top bar (or go to `/account`). It asks for the current password to confirm the change, enforces a minimum password length, and keeps you signed in. Administrators can still reset anyone's password from **Settings → Users**.
+Because Settings is read-only for race officers, every signed-in user has a **My account** page for changing their *own* password. Open it from the username shown in the top bar (or go to `/account`). It asks for the current password to confirm the change, enforces a minimum password length, and keeps you signed in on the browser you changed it from. Any other browser or phone signed in to the same account is signed out. Administrators can still reset anyone's password from **Settings → Users**.
 
 ### First-run administrator
 
@@ -104,7 +114,7 @@ Configure:
 - Recording mode: camera stream copy for RTSP/IP cameras, or re-encode with the app timestamp overlay.
 - Stream-copy buffer format: Fragmented MP4 recommended, MPEG-TS advanced fallback.
 - RTSP timestamp mode.
-- FFmpeg path.
+- FFmpeg path. It must name FFmpeg itself, on this PC: `ffmpeg` (found on PATH) or the full path of `ffmpeg.exe` on a local drive. Anything else is refused and the saved path is left as it was.
 
 ### Live preview and buffer
 
@@ -359,7 +369,7 @@ The **Backup / restore** page sits at the bottom of the side menu, just above th
 
 Backup and restore are selectable by section: database and activity log, GPS tracks, hut power history, phone notifications, tracker claims and status, marks/courses/start-finish files, polars and sail charts, branding images and videos. A restore comes from one of two places, chosen under **Restore from**: **an off-site backup in Cloudflare R2**, which the hut downloads from the backup bucket itself and checks before restoring, with a progress bar on the page (see [`DATA_AND_BACKUP.md`](DATA_AND_BACKUP.md#restoring-one)); or **a backup ZIP from this computer**. The **Backup passphrase** field is for an encrypted off-site archive, and for one from the bucket it can be left blank to use the passphrase saved in Settings; leave it blank for a ZIP downloaded from this page. The app keeps its data in five separate SQLite files (the race database, GPS tracks, power history, phone notifications, and tracker claims and status), and all five are backed up. Videos are not selected by default and show a warning because saved start/finish clips can make a large ZIP. Restore only replaces the sections ticked on the form and present in the uploaded Race Officer backup ZIP.
 
-**Restoring a backup is admin only**, because it overwrites the current data. Downloading a backup is available to race officers too; for them the Restore panel is replaced by an "administrator access required" note.
+**Backup and restore are admin only.** Restoring overwrites the current data, and a backup holds every user account and every saved key. For a race officer both panels are replaced by a note saying so.
 
 The database option uses SQLite's online backup API so it can copy the live race database safely while the app is running. Temporary database connections are closed explicitly before the temporary backup folder is removed, which avoids Windows file-lock errors during backup creation.
 

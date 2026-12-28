@@ -1,6 +1,14 @@
 {# Copyright © 2026 CapeNet Ltd. MIT licence; see LICENSE. #}
 {% extends "base.html" %}
 {% block title %}Settings - {{ club_brand.app_name }}{% endblock %}
+{# A key, token or password. The saved value is never put in the page: the
+   field is empty, says whether one is saved, and a blank field keeps it. #}
+{% macro secret_field(name, is_set, placeholder) -%}
+<input form="settingsSaveForm" type="password" name="{{ name }}" value="" placeholder="{% if is_set %}Saved — leave blank to keep{% else %}{{ placeholder }}{% endif %}" autocomplete="off" autocapitalize="none" spellcheck="false">
+{%- if is_set %}
+<span class="checkbox-inline small"><input form="settingsSaveForm" type="checkbox" name="{{ name }}_clear" value="1"> Clear saved</span>
+{%- endif %}
+{%- endmacro %}
 {% block content %}
 <section class="card settings-savebar" id="settings">
   <div class="section-head">
@@ -369,9 +377,7 @@
     understand.</p>
   <div class="three-col">
     <label>API key
-      <input form="settingsSaveForm" type="password" name="assistant_api_key"
-             value="{{ config.assistant_api_key }}" placeholder="sk-..." autocomplete="off"
-             autocapitalize="none" spellcheck="false">
+      {{ secret_field('assistant_api_key', config.assistant_api_key_set, 'sk-...') }}
       <span class="small muted">Empty means the VRO is unavailable.</span>
     </label>
     <label>Model
@@ -506,7 +512,7 @@
         <input form="settingsSaveForm" type="text" name="traccar_base_url" value="{{ config.traccar_base_url }}" placeholder="https://race.yourclub.org/traccar">
       </label>
       <label>Traccar API token
-        <input form="settingsSaveForm" type="password" name="traccar_token" value="{{ config.traccar_token }}" placeholder="Bearer token" autocomplete="off">
+        {{ secret_field('traccar_token', config.traccar_token_set, "Bearer token") }}
       </label>
       <label>Poll interval (seconds)
         <input form="settingsSaveForm" type="number" name="track_poll_seconds" min="2" max="60" value="{{ config.track_poll_seconds }}">
@@ -514,7 +520,7 @@
     </div>
     <div class="two-col">
       <label>Push ingest token
-        <input form="settingsSaveForm" type="password" name="track_ingest_secret" value="{{ config.track_ingest_secret }}" placeholder="shared secret" autocomplete="off">
+        {{ secret_field('track_ingest_secret', config.track_ingest_secret_set, "shared secret") }}
         <span class="small muted">Optional. Set the same value in the relay's <code>forward.header</code> so Traccar pushes each fix to this app the moment it arrives, instead of waiting for the next poll. Leave blank to poll only.</span>
       </label>
     </div>
@@ -540,7 +546,7 @@
         <span class="small muted">It must start with <code>https://</code>, unless the gateway runs on this PC.</span>
       </label>
       <label>Gateway feed token
-        <input form="settingsSaveForm" type="password" name="gateway_api_token" value="{{ config.gateway_api_token }}" placeholder="from the gateway's operator" autocomplete="off">
+        {{ secret_field('gateway_api_token', config.gateway_api_token_set, "from the gateway's operator") }}
         <span class="small muted">The token the gateway's operator issued to this club.</span>
       </label>
     </div>
@@ -550,7 +556,7 @@
         <span class="small muted">How long after the last start the trackers stay at race rates, for a race with no time limit of its own or from its series (with one, it is an hour after the time limit). A tracker stops ten minutes after its own finish anyway: this only stops a boat that never finishes from staying at race rates.</span>
       </label>
       <label>Gateway push token
-        <input form="settingsSaveForm" type="password" name="track_gateway_ingest_secret" value="{{ config.track_gateway_ingest_secret }}" placeholder="optional" autocomplete="off">
+        {{ secret_field('track_gateway_ingest_secret', config.track_gateway_ingest_secret_set, "optional") }}
         <span class="small muted">Optional, and not needed with the feed, which brings the positions. Only if the gateway is also set to push positions here; it must differ from the Traccar push ingest token.</span>
       </label>
     </div>
@@ -572,7 +578,7 @@
     </label>
     <div class="two-col">
       <label>Hologram API key
-        <input form="settingsSaveForm" type="password" name="hologram_api_key" value="{{ config.hologram_api_key }}" placeholder="API key" autocomplete="off">
+        {{ secret_field('hologram_api_key', config.hologram_api_key_set, "API key") }}
         <span class="small muted">From a Hologram user's <strong>Settings → My account → API</strong> card. Keys cannot be
           made read-only, so use a separate user with the <strong>Editor Limited</strong> role (or
           <strong>Editor</strong>), not an owner or admin login.</span>
@@ -594,7 +600,7 @@
           with the <strong>Monitor user</strong> profile (it can look, not change), not an admin login.</span>
       </label>
       <label>Monogoto password
-        <input form="settingsSaveForm" type="password" name="monogoto_password" value="{{ config.monogoto_password }}" placeholder="password" autocomplete="off">
+        {{ secret_field('monogoto_password', config.monogoto_password_set, "password") }}
       </label>
     </div>
   </section>

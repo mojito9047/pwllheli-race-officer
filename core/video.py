@@ -681,7 +681,7 @@ def video_config() -> Dict[str, Any]:
         "video_preview_fps": int_in_range(overrides.get("video_preview_fps"), 2, 1, 10),
         "video_preview_jpeg_quality": int_in_range(overrides.get("video_preview_jpeg_quality"), 3, 2, 12),
         "video_preview_keyframes_only": text_to_bool(overrides.get("video_preview_keyframes_only"), False),
-        "video_ffmpeg_path": (overrides.get("video_ffmpeg_path") or "ffmpeg").strip() or "ffmpeg",
+        "video_ffmpeg_path": safe_ffmpeg_path(overrides.get("video_ffmpeg_path")),
         "video_pre_seconds": int_in_range(overrides.get("video_pre_seconds"), 60, 5, 300),
         "video_post_seconds": int_in_range(overrides.get("video_post_seconds"), 60, 5, 300),
         "video_segment_seconds": int_in_range(overrides.get("video_segment_seconds"), 5, 2, 30),
@@ -768,10 +768,40 @@ def run_ffmpeg_list_command(cmd: List[str], timeout: int = 8) -> str:
     proc = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=timeout)
     return decode_ffmpeg_output(proc.stderr or b"")
 
+FFMPEG_PROGRAM_NAMES = ("ffmpeg", "ffmpeg.exe")
+
+
+def ffmpeg_path_refusal(value: Any) -> Optional[str]:
+    """Why this FFmpeg path will not be used, or None when it may be.
+
+    The setting names a program this PC runs, so it has to be FFmpeg and it has
+    to be on this PC: a file called ffmpeg or ffmpeg.exe, by name alone (found
+    on PATH) or by its full path on a local drive. A network share or a web
+    address is refused, and so is any other program.
+    """
+    text = str(value or "").strip().strip('"')
+    if not text:
+        return None
+    if text.startswith(("\\\\", "//")) or "://" in text:
+        return "The FFmpeg path must be on this PC, not on a network share or a web address."
+    name = re.split(r"[\\/]", text)[-1].lower()
+    if name not in FFMPEG_PROGRAM_NAMES:
+        return "The FFmpeg path must end in ffmpeg or ffmpeg.exe."
+    return None
+
+
+def safe_ffmpeg_path(value: Any, fallback: str = "ffmpeg") -> str:
+    """The FFmpeg path to use: ``value`` when it is acceptable, else ``fallback``."""
+    text = str(value or "").strip().strip('"')
+    if not text or ffmpeg_path_refusal(text):
+        return fallback
+    return text
+
+
 def ffmpeg_executable(cfg: Optional[Dict[str, Any]] = None) -> Optional[str]:
     """Return the configured FFmpeg executable path."""
     cfg = cfg or video_config()
-    configured = str(cfg.get("video_ffmpeg_path") or "ffmpeg").strip() or "ffmpeg"
+    configured = safe_ffmpeg_path(cfg.get("video_ffmpeg_path"))
     if Path(configured).exists():
         return configured
     found = shutil.which(configured)

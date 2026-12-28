@@ -151,8 +151,9 @@ class TestBackupRestoreGating:
         body = client.get("/admin/backup").get_data(as_text=True)
         assert "/backup/restore" not in body
         assert "Administrator access required" in body
-        # download (backup) is still available to race officers
-        assert "/backup/download" in body
+        # A backup holds every account and every saved key, so from v1.029
+        # downloading one is an administrator's too.
+        assert "/backup/download" not in body
 
     def test_race_officer_cannot_post_restore(self, client):
         _seed_user("ro_restore", "race_officer")

@@ -9,6 +9,7 @@ app.py`` (module ``__main__``) or imported.
 """
 import sqlite3
 
+from core import redact
 from routes import app_module
 
 _app = app_module()
@@ -430,7 +431,8 @@ def api_race_events(race_id: int):
 def api_hardware_status():
     """Return horn output configuration status."""
     cfg = hardware_config()
-    return {"configured": bool(cfg["serial_port"]), "config": cfg}
+    # Without the saved keys: this is read by pages, and they are not needed there.
+    return {"configured": bool(cfg["serial_port"]), "config": redact.for_display(cfg)}
 
 
 @app.route("/api/hardware/input_status")

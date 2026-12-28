@@ -23,6 +23,7 @@ from typing import Optional
 
 from core import appstate
 from core import logfiles
+from core import redact
 
 _LOGGER: Optional[logging.Logger] = None
 _LOCK = threading.Lock()
@@ -128,7 +129,9 @@ def log_activity(action: str, details: str = "", user: str = "system") -> None:
     if details:
         parts.append(str(details))
     try:
-        logger.info(" | ".join(parts))
+        # A camera's stream address carries its login. Whoever is logging, the
+        # password in an address never reaches the file.
+        logger.info(redact.mask_url_passwords(" | ".join(parts)))
     except Exception:
         pass
 
@@ -155,7 +158,9 @@ def is_secret_setting(name: str) -> bool:
 
 def _short(value: object) -> str:
     text = str(value if value is not None else "")
-    text = text.replace("\r", " ").replace("\n", " ").strip()
+    # Before the cut below, which could otherwise take the "@" that marks where
+    # the password ends.
+    text = redact.mask_url_passwords(text.replace("\r", " ").replace("\n", " ").strip())
     if not text:
         return "(blank)"
     return text if len(text) <= MAX_LOGGED_VALUE else text[:MAX_LOGGED_VALUE - 1] + "…"
@@ -249,7 +254,9 @@ def read_log(day: str = "") -> dict:
         except OSError:
             continue
         found = True
-        lines.extend(line for line in raw if line.strip())
+        # Masked again on the way out: days written before v1.029 quote a
+        # changed stream address in full.
+        lines.extend(redact.mask_url_passwords(line) for line in raw if line.strip())
     if not found:
         return {"day": day, "lines": [], "total": 0, "truncated": False, "missing": True}
     total = len(lines)

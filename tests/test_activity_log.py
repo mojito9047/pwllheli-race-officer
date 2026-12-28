@@ -301,3 +301,36 @@ class TestTheLineFormat:
 
         activitylog.log_activity("something", "details")      # must not raise
         assert activitylog._get_logger() is None
+
+
+# ---------------------------------------------------------------------------
+# A camera's stream address carries its login
+# ---------------------------------------------------------------------------
+
+class TestAStreamAddressLosesItsPassword:
+    ADDRESS = "rtsp://admin:camera-pw@192.0.2.10:554/Streaming/Channels/101"
+
+    def test_in_a_settings_change(self):
+        summary = activitylog.settings_change_summary({"video_rtsp_url": ""}, {"video_rtsp_url": self.ADDRESS})
+        assert "camera-pw" not in summary
+        assert "rtsp://admin:***@192.0.2.10" in summary
+
+    def test_however_long_the_password(self):
+        """Masked before the value is cut short, or the cut could take the "@"."""
+        long_one = "rtsp://admin:" + "x" * 80 + "@192.0.2.10/1"
+        summary = activitylog.settings_change_summary({"video_rtsp_url": ""}, {"video_rtsp_url": long_one})
+        assert "xxxx" not in summary
+
+    def test_in_any_line_whoever_writes_it(self, activity_log):
+        activitylog.log_activity("camera test", f"tried {self.ADDRESS}", user="admin")
+        written = "\n".join(activity_log())
+        assert "camera test" in written
+        assert "camera-pw" not in written and "rtsp://admin:***@" in written
+
+    def test_a_day_written_before_the_rule_is_masked_when_read(self, activity_log):
+        path = logfiles.dated_path(activitylog.log_dir(), "activity", logfiles.today())
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(f"2026-12-01 10:00:00 | user=admin | settings saved | video_rtsp_url: (blank) -> {self.ADDRESS}\n")
+        shown = "\n".join(activitylog.read_log()["lines"])
+        assert "rtsp://admin:***@192.0.2.10" in shown and "camera-pw" not in shown

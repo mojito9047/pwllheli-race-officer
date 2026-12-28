@@ -54,10 +54,7 @@ def login():
                 user = db.execute("SELECT * FROM users WHERE lower(username) = lower(?) AND status = 'ACTIVE'", (username,)).fetchone()
                 if user and check_password_hash(user["password_hash"], password):
                     loginguard.clear(guard_key)
-                    session.clear()
-                    session["user_id"] = int(user["id"])
-                    session["username"] = user["username"]
-                    session[SESSION_APP_VERSION_KEY] = APP_VERSION
+                    _app.start_user_session(user)
                     db.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (datetime.now().isoformat(timespec="seconds"), user["id"]))
                     db.commit()
                     audit("login", f"role={user['role']}")
@@ -124,6 +121,10 @@ def account_page():
                     (generate_password_hash(new_password), datetime.now().isoformat(timespec="seconds"), user["id"]),
                 )
                 db.commit()
+            # Every other browser signed in to this account is signed out by
+            # the change; this one, which has just proved the old password
+            # and chosen the new one, carries on.
+            session[_app.SESSION_PASSWORD_STAMP_KEY] = _app.password_stamp(_app.get_user(int(user["id"])))
             audit("password changed", "own account")
             flash("Your password has been changed.", "success")
             return redirect(url_for("account_page"))
