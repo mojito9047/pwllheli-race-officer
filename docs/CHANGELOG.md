@@ -1,5 +1,39 @@
 # Change log
 
+## v1.029
+
+**Saved keys and passwords are never shown again, and Settings and backups belong to
+administrators.** Nothing to re-enter after the upgrade: every saved key is kept.
+
+- **A key, a token or a password typed into Settings is not sent back to the page**, to anyone.
+  Its field is empty and reads *Saved — leave blank to keep*. A blank field keeps the saved
+  value, a typed one replaces it, and **Clear saved** beside it removes it. The R2 secret access
+  key, the camera password and the backup passphrase already worked this way. The Traccar token,
+  both push tokens, the gateway feed token, the Hologram key, the Monogoto password and the
+  Virtual Race Officer's API key now do too. Keep a copy of each where the club keeps its
+  passwords, because the app cannot show one back.
+- **A camera stream address is shown with its password masked**, as `rtsp://admin:***@...`, on
+  the Settings page, in the recorder's status and in the activity log. Leave the `***` alone to
+  keep the saved password, or type a new one over it. Days of the activity log written by
+  earlier versions are masked when they are read in the browser. The files are not rewritten.
+- **Downloading a backup is for administrators**, as restoring one already was. A backup holds
+  every user account and every saved key. A race officer sees a note in place of both panels.
+- **Settings is read-only for race officers throughout.** The start photo test and a sponsor's
+  website link are administrator actions like the rest of the page.
+- **The FFmpeg path must name FFmpeg on the hut PC**: `ffmpeg`, or the full path of
+  `ffmpeg.exe` on a local drive. Anything else is refused, with a message, and the saved path is
+  left as it was.
+
+**Removing a user signs them out.** Making a user inactive, deleting one or giving one a new
+password ends every sign-in for that account at its next click. Until now a browser that was
+already signed in stayed so until the next upgrade.
+
+- Changing your own password on **My account** keeps you signed in on that browser and signs
+  the account out everywhere else.
+- Editing a user without typing a new password signs nobody out.
+
+No database changes, no new requirements, and nothing for the relay or the render machine.
+
 ## v1.028
 
 The first release since v1.026; v1.027 was not published.

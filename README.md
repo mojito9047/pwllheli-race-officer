@@ -1,4 +1,4 @@
-# Pwllheli Race Officer v1.028
+# Pwllheli Race Officer v1.029
 
 A human-supervised race-management app for Pwllheli Sailing Club racing. It helps the race officer prepare races, recommend or build courses, manage entries, run configurable RRS 26-style start sequences, log horn events, record finish times, calculate IRC/YTC race results, score race series, publish competitor information pages and keep video evidence of starts and finishes.
 
@@ -28,6 +28,13 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 
 ## Recent releases
 
+### v1.029 update
+- **Saved keys and passwords are never shown again.** A key, token or password in Settings reads *Saved —
+  leave blank to keep*, and a camera stream address shows its password as `***`.
+- **Settings and backups belong to administrators.** Downloading a backup is an administrator's, like
+  restoring one, and Settings is read-only for race officers throughout.
+- **Removing a user signs them out**, and so does making one inactive or changing a password.
+
 ### v1.028 update
 - **Earlier years' races stay on the public home page**, with a tab for each year that has races. A series
   sailed over New Year is shown whole under both years.
@@ -53,13 +60,6 @@ Setup, hardware, video, tracking, the public pages and the rest are listed under
 - **Each club tracker's IMEI comes from its gateway**, shown read-only; its SIM is found without typing.
 - **SIM costs and balance has a tab per provider**: Monogoto's SIMs, fees, network and satellite data
   beside Hologram's, and Hologram's top-up date now counts every SIM's fee.
-
-### v1.023 update
-- **The club's own trackers** through a shared tracker gateway: each race's course goes to them by itself,
-  and a tracker's finish claim becomes the finish, provisional, with any reasons for doubt shown for review.
-- **A race's time limit** (or its series') sets how long the trackers stay at race rates; after a race they
-  stay at race rates for an hour, ready for the next.
-- **Monogoto SIMs** beside Hologram ones on the Trackers page, each tracker matched to its SIM by IMEI.
 
 ## Main features
 
